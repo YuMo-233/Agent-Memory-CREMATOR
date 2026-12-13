@@ -98,54 +98,6 @@ For OpenCode, its config keys and storage layout are in
 Install with `npm install cremator-dsh` or `npm install cremator-opencode`;
 `@cremator/core` installs as a dependency.
 
-## Changelog
-
-### 0.2.4 (2026-12-14)
-
-- On dsh, `forget` and `necromancy` appear as soon as the host supplies its tools after a cold start, and stay when a second mount takes over the same root (GitHub issue #12).
-- On dsh, a tool-result pruner the host publishes late is kept and used by the next removal.
-- On dsh, a command set that fails partway leaves nothing registered, and cleanup finishes even when one unregister throws.
-- On dsh, a command change the host announces re-registers the command set once; a refresh no longer re-enters itself.
-- On dsh, an answer that carries only an error sentence now appears on the press note as written, instead of "the command did not run in this chat."
-- On dsh, a window or model change in settings reaches a running session without a restart.
-- On dsh, a cremate press during an open turn is queued, not refused.
-- On opencode, a child session can no longer save its own settings when the parent lookup fails.
-- A refused core pass keeps its code and detail.
-
-### 0.2.3 (2026-12-12)
-
-- A held tier-2 stop now says "queued" on the status row, not "stood down".
-- A landed fold writes one message and no longer reprints what it replaced.
-- Two profiles on one root keep their own saved numbers.
-- Reset, save-as-default and the per-model record reach the running session when saved.
-- A window change resets only the settings it makes invalid; the status line names each.
-- Test fixtures carry the tool schema the wire sends, so exact fold counts are no longer 29 tokens low.
-
-### 0.2.2 (2026-12-12)
-
-- A keep that spans past a row keeps the whole row, and a later miss upgrades an unknown path.
-- The growth rule stands down on the line and fires at line + 1.
-- A fold receipt is judged by its tombstone shape, not its opening words.
-- Tier lines come from the stored share and land on exact tokens in the panel and the opencode mirror.
-- Tier 3 refuses a prefix it cannot project and a summary the stream never finished.
-- A rebuild mark dies with its baseline; a drop boundary defers the next one.
-- dsh: tier-1 rebuild copies are hidden from the transcript. opencode: a cold compaction applies its settled removals.
-- Smaller fixes in bench and checks.
-
-### 0.2.1 (2026-12-11)
-
-Bug fixes
-
-### 0.2.0 (2026-12-11)
-
-Expanded scope to burn not only tool-result memory, but also reasoning and tool-call args.
-
-Cremation now runs in three tiers, escalating when previous tier's result fails to bring down context to configured level.
-
-Added savable trigger settings, configurable for different sessions and models.
-
-Bug fixes.
-
 ## Limitations
 
 CREMATOR needs four seams: result interception, history rewrite or programmatic revert, additive
