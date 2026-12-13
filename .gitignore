@@ -31,6 +31,7 @@ scratchpad/*
 
 # Parallel-team worktrees (each is its own checkout; never tracked)
 .worktrees/
+worktrees/
 
 # Vendored read-only reference clones — example slot, one commented block per clone.
 # A vendored clone is neither this repo's code nor a dependency: nothing here builds
