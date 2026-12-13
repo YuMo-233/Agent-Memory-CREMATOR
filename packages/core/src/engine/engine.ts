@@ -330,6 +330,7 @@ export class RacoonsEngine {
       snapshot: () => o.port.snapshot(),
       apply: request => { if (fence.cancelled) refuse(); return o.port.apply(request); },
       lookupReceipt: intentId => o.port.lookupReceipt(intentId),
+      ...(o.port.refusal === undefined ? {} : { refusal: () => o.port.refusal!() }),
       ...(o.port.commit === undefined ? {}
         : { commit: () => { if (fence.cancelled) refuse(); return o.port.commit!(); } }),
     };

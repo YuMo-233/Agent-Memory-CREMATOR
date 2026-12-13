@@ -8,9 +8,11 @@
  * turn from a handler, and its idle maintenance phase opens none either, so the
  * command takes the one legal route: it registers the pass request, queues a
  * CREMATOR-owned marker message with `agent.followup` (a real host turn, the
- * same seam dsh's goal-round driver uses), and awaits the pass the marker
- * turn's `agent/pre-step` runs inside that open turn. The handler then returns
- * the outcome card, so the card is direct even though the append is in-turn.
+ * same seam dsh's goal-round driver uses), and returns the queued card at
+ * once. The pass runs in the marker turn's `agent/pre-step`. The handler must
+ * not await it: a marker queued behind an ongoing turn would then hold the
+ * command open and the host would show "Running..." for a command that has
+ * only queued (Defect A). The mount records the pass's own outcome.
  *
  * The marker message never reaches the model: the mount rejects the marker
  * step, which drops the claimed message and sends no request (dsh's own
@@ -67,6 +69,15 @@ const CREMATE_USAGE_TEXT = 'Use /cremate with no extra text.';
  */
 export const CREMATE_BUSY_TEXT = 'A cremation is already running in this chat;'
   + ' it reports when it finishes.';
+
+/**
+ * The card a command returns once its marker turn is queued (Defect A). The
+ * handler does not await the pass, so a marker queued behind an ongoing turn
+ * never holds the command open. "Queued", not "started": the host hands the
+ * handler no idle bit, so the marker may wait for the current turn to finish.
+ */
+export const CREMATE_QUEUED_TEXT =
+  'Cremation queued; it will run when the current turn finishes.';
 
 /** The failure when the host cannot queue the marker turn. */
 export const CREMATE_NO_FOLLOWUP = 'this host cannot open the turn the pass needs';
@@ -329,8 +340,7 @@ function markerTierOf(message: Record<string, unknown>): 't1' | 't2' {
 
 /**
  * Build the `/cremate` command. The handler records its request, opens the
- * marker turn, and awaits the pass that turn's pre-step runs; the card carries
- * the pass's own outcome.
+ * marker turn, and returns the queued card; the pass runs in that marker turn.
  */
 export function createCremateCommand(options: CremateCommandOptions): DshCommand {
   const tier: 't1' | 't2' = options.tier ?? 't1';
@@ -384,42 +394,14 @@ export function createCremateCommand(options: CremateCommandOptions): DshCommand
         options.cancel(sessionId, message.id, failure);
         return { kind: 'error', text: `${CREMATE_FAILED_PREFIX}${failure}` };
       }
-      return cremateCardFor(await waitOrAbort(wait, invocation.signal));
+      // The marker turn owns the pass now. Return as soon as the host has
+      // queued it: awaiting the pass would keep this command open for as long
+      // as the marker waits behind the current turn (Defect A). The waiter is
+      // settled by the mount and reports the pass's own outcome there.
+      void wait.result.catch(() => {});
+      return { kind: 'success', text: CREMATE_QUEUED_TEXT };
     },
   };
-}
-
-/**
- * The pass's outcome, or the named failure of the wait itself. An abort
- * abandons the request so the queued marker turn runs no pass; the handler
- * still returns a card instead of hanging.
- */
-function waitOrAbort(wait: CremateWait, signal: AbortSignal | undefined,
-): Promise<CrematePassResult> {
-  const pending = wait.result.catch(
-    (error: unknown): CrematePassResult =>
-      ({ status: 'failed', code: 'failed', message: messageOf(error) }));
-  if (signal === undefined) return pending;
-  if (signal.aborted) {
-    wait.abandon(CREMATE_CANCELLED);
-    return Promise.resolve(
-      { status: 'failed', code: 'cancelled', message: CREMATE_CANCELLED });
-  }
-  return new Promise<CrematePassResult>((resolve) => {
-    let settled = false;
-    const done = (result: CrematePassResult): void => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', onAbort);
-      resolve(result);
-    };
-    const onAbort = (): void => {
-      wait.abandon(CREMATE_CANCELLED);
-      done({ status: 'failed', code: 'cancelled', message: CREMATE_CANCELLED });
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    void pending.then(done);
-  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

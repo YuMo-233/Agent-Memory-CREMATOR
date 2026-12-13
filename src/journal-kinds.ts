@@ -181,11 +181,12 @@ export const CREMATOR_JOURNAL_KINDS = [
   // apply still completes (fail-open): a mount with no tools is a named state,
   // never silent.
   'tool-registration-error',
-  // the tool outcome when registration did NOT throw (ISSUE-454): `status` is
-  // `registered` or `absent`, `registered` counts the tools advertised (0 for
-  // `absent`), `offered` names the inventory the mount tried to advertise, and
-  // an absent service adds `reason: 'no-tools-service'`. One line per mount,
-  // so "no tools offered" is never byte-identical to "both offered".
+  // the tool outcome when registration did NOT throw (ISSUE-454 / ISSUE-1450):
+  // status is pending, registered or absent; registered counts the tools
+  // advertised (0 before registration or when absent), and offered names the
+  // inventory. A cold mount may write pending then registered when Cordis supplies
+  // the optional service; a context without injection reports absent with
+  // reason: 'no-tools-service'.
   'tool-registration',
   // a pending-append intent this session's round file carries is malformed
   // (ISSUE-430): on a fresh process the corrupt record is dropped fail-open,

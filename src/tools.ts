@@ -328,6 +328,22 @@ export function createDshTools(sources: DshToolSources): readonly DshToolRegistr
   ];
 }
 
+function unregisterAll(undo: (() => void)[]): void {
+  let failed = false;
+  let firstError: unknown;
+  for (const unregister of undo.reverse()) {
+    try {
+      unregister();
+    } catch (error) {
+      if (!failed) {
+        failed = true;
+        firstError = error;
+      }
+    }
+  }
+  if (failed) throw firstError;
+}
+
 /**
  * Register additively and return one disposable for the whole set. Registration
  * order follows `createDshTools`; disposal unregisters in reverse.
@@ -339,14 +355,18 @@ export function registerDshTools(
   try {
     for (const tool of tools) undo.push(host.register(tool));
   } catch (error) {
-    for (const unregister of undo.reverse()) unregister();
+    try {
+      unregisterAll(undo);
+    } catch {
+      // The registration error is the cause of this rollback and remains primary.
+    }
     throw error;
   }
   let disposed = false;
   return { dispose: () => {
     if (disposed) return;
     disposed = true;
-    for (const unregister of undo.reverse()) unregister();
+    unregisterAll(undo);
   } };
 }
 

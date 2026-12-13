@@ -453,6 +453,10 @@
     // defaults are one record per row, so clearing them needs no session, and
     // the page that carries the control has none to name.
     var DEFAULTS_WRITE_ROUTE = '/cremator/policy';
+    // ADR-0132: the third road a press holds. The route queues the same marker
+    // turn the command opens, so a chat whose command seams refuse because a
+    // turn is open can still start a cremation.
+    var CREMATE_ROUTE = '/cremator/cremate';
   var SAVE_DEBOUNCE_MS = 150;
   // ISSUE-1201: how long a defaults action waits for its own write (or the copy)
   // to answer before it says the write is still open. It is a recovery for a hung
@@ -1167,6 +1171,9 @@
       }, [open, sessionId, reloadCount]);
 
       React.useEffect(function () {
+        // ADR-0132: a note belongs to the session whose press left it. A switch
+        // clears it, so an old session's sentence never stands under a new one.
+        setManualWork({ busy: false, note: '' });
         return function () {
           cancelScheduledSave();
         };
@@ -1988,6 +1995,24 @@
             roads.push(function () { return commands.execute(id, line, []); });
           }
         } catch (error) { /* no namespace road */ }
+        try {
+          if (typeof fetch === 'function') {
+            // ADR-0132: the route road answers a busied command seam. It takes
+            // the session and the rung, and answers its own result as JSON.
+            roads.push(function () {
+              return fetch(CREMATE_ROUTE, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify({ sessionId: id,
+                  tier: line === '/cremate-t2' ? 't2' : 't1' })
+              }).then(function (response) {
+                return response && typeof response.json === 'function'
+                  ? response.json() : null;
+              });
+            });
+          }
+        } catch (error) { /* no route road */ }
         return roads;
       }
 
@@ -2026,6 +2051,11 @@
             return;
           }
           var id = typeof sessionId === 'string' ? sessionId : '';
+          // ADR-0132: a note belongs to the session whose press left it. An
+          // answer that lands after a switch must not write into the new one.
+          function noteManual(patch) {
+            if (sessionRef.current === id) setManualWork(patch);
+          }
           // The sentence a page with no live link leaves, or null when the link
           // is there (or unknown).
           function lostLink() {
@@ -2054,9 +2084,24 @@
           // namespace answers {ok, value: {commandId, result}}, or value
           // undefined for a line the host cannot resolve.
           function admitted(result) {
-            return !!(result && result.ok === true && result.value !== undefined
-              && result.value.matched !== false);
+            if (!result || result.ok !== true) return false;
+            // The command seams wrap their answer in `value`; the route answers
+            // its own result at the top. A wrapped `value: undefined` is the
+            // namespace's resolve miss, so it still admits nothing.
+            if (result.value === undefined) {
+              return !Object.prototype.hasOwnProperty.call(result, 'value');
+            }
+            return result.value.matched !== false;
           }
+          // ADR-0132: `session/agent-busy` is a seam refusing the press because
+          // a turn is open, not the chat answering. Another road may still
+          // stand, and the route queues the marker behind that turn.
+          function roadBusy(result) {
+            var error = result && typeof result === 'object' ? result.error : null;
+            return !!(error && typeof error === 'object'
+              && error.code === 'session/agent-busy');
+          }
+          var busyRoad = false;
           // ADR-0132: the command's own answer, when the road carries it. A
           // refusal — a cremation already running, a standdown — is a plain
           // sentence about this chat, never "started" and never "the command
@@ -2074,26 +2119,34 @@
           var unreached = lostLink()
             || label + ': ' + MANUAL_UNREACHED;
           function settled(result) {
+            if (roadBusy(result)) {
+              busyRoad = true;
+              next();
+              return;
+            }
             var refusal = refusalCard(result);
             if (refusal !== null) {
-              setManualWork({ busy: false, note: label + ': ' + refusal });
+              noteManual({ busy: false, note: label + ': ' + refusal });
               return;
             }
             if (admitted(result)) {
-              setManualWork({ busy: false,
+              noteManual({ busy: false,
                 note: label + ': started. Its answer is a turn of its own.' });
               return;
             }
             // The host answered and admitted nothing: that is a real answer
             // about this chat, and no other road changes it.
-            setManualWork({ busy: false,
+            noteManual({ busy: false,
               note: label + (lostLink() || ': the command did not run in this chat.') });
           }
           function refused() { next(); }
           function next() {
             var road = roads.shift();
             if (road === undefined) {
-              setManualWork({ busy: false, note: unreached });
+              // A seam that answered busy is a fact about this chat, not a
+              // page that could not reach dsh: say the cremation is running.
+              noteManual({ busy: false,
+                note: busyRoad ? label + ': ' + MANUAL_BUSY_NOTE : unreached });
               return;
             }
             var pending;

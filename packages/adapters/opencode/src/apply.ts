@@ -1944,247 +1944,392 @@ export function lostKeptNode(
 }
 
 /**
- * The array one approved revert leaves (plan §4). Pure: it reads `messages`,
- * never writes them, and the same inputs always produce a deep-equal array.
+ * One step of a revert derivation: the value the next step reads, or the refusal
+ * that ends the derivation. A step decides its refusal before it writes, so a
+ * refusal hands back an array this derivation never touched.
  */
-export function deriveOpencodeRevert(
-  request: ApplyRequest, messages: readonly OpencodeMessage[],
-  index: OpencodeAppliedPlanIndex = new Map(),
-  closedEpisodeNodes: ReadonlySet<NodeId> | null = null,
-): OpencodeDerivation {
+type RevertStep<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly refusal: OpencodeDerivationRefusal };
+
+/** The plan a request may act on, and the session its array belongs to. */
+interface AdmittedRevert {
+  readonly intent: ApplyRequest['intent'];
+  readonly revert: ValidatedRevert;
+  readonly sessionId: string;
+}
+
+/**
+ * The revert plan this request may act on (plan §4), proven before anything is
+ * read out of the array.
+ *
+ * ADR-0004: the host applies exactly what the ledger prepared. The plan digest
+ * is the one thing only the host can recompute, so a substituted cut, anchor or
+ * cost refuses here instead of moving a different prefix.
+ *
+ * One intent, one plan. A second plan under an applied intent would append a
+ * second receipt for work the first already claims (plan §4).
+ */
+function admitRevert(
+  request: ApplyRequest, index: OpencodeAppliedPlanIndex,
+): RevertStep<AdmittedRevert> {
   const { application, intent } = request;
   const revert = application.revert;
   if (revert === undefined) {
-    return refuse('host-error', 'plan-sha-mismatch', 'the application carries no revert plan');
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      'the application carries no revert plan') };
   }
-  // ADR-0004: the host applies exactly what the ledger prepared. The plan digest
-  // is the one thing only the host can recompute, so a substituted cut, anchor
-  // or cost refuses here instead of moving a different prefix.
   const { planSha256, ...approved } = revert;
   if (sha256Sync(revertBytes(approved)) !== planSha256) {
-    return refuse('host-error', 'plan-sha-mismatch',
-      'the revert plan does not hash to its approved digest');
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      'the revert plan does not hash to its approved digest') };
   }
-  // One intent, one plan. A second plan under an applied intent would append a
-  // second receipt for work the first already claims (plan §4).
   const prior = index.get(intent.intentId);
   if (prior !== undefined && prior.planSha256 !== planSha256) {
-    return refuse('host-error', 'intent-conflict',
-      `intent ${intent.intentId} already applied a different plan`);
+    return { ok: false, refusal: refuse('host-error', 'intent-conflict',
+      `intent ${intent.intentId} already applied a different plan`) };
   }
+  return { ok: true, value: { intent, revert, sessionId: application.sessionId } };
+}
 
-  const sessionId = application.sessionId;
-  // A call id on two call parts or two result parts is a pairing the array itself
-  // no longer states. No plan over such an array is safe, so this runs before the
-  // projection (which would throw on the duplicate node id).
+/** The partial keeps one validated application's verdict archives carry. */
+type DerivedPartialKeeps = Extract<OpencodePartialKeepSet, { readonly status: 'derived' }>;
+
+/**
+ * The partial keeps this request's archives carry, or the refusal a malformed
+ * archive earns.
+ *
+ * A `keeplines` verdict's archive names only the bytes it gives up. Those are
+ * the unit's dropped lines; their complement inside the archived body is the
+ * kept lines, which the derivation re-emits inside the typed result part. A
+ * malformed archive refuses the plan here, before any receipt is rendered.
+ */
+function admittedPartialKeeps(
+  application: ApplyRequest['application'],
+): RevertStep<DerivedPartialKeeps> {
+  const partialKeeps = opencodePartialKeeps(application.archives);
+  if (partialKeeps.status === 'invalid') {
+    return { ok: false, refusal: refuse('unsupported', partialKeeps.code, partialKeeps.detail) };
+  }
+  return { ok: true, value: partialKeeps };
+}
+
+/** The array's node list and where each node came from, plus the sites a receipt anchor reads. */
+interface ProjectedRevertArray {
+  readonly currentIds: readonly string[];
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+  /** The result sites per call id, so a receipt can land after its call group's last result. */
+  readonly results: ReadonlyMap<string, readonly ResultSite[]>;
+}
+
+/**
+ * The array's nodes in projection order.
+ *
+ * A call id on two call parts or two result parts is a pairing the array itself
+ * no longer states. No plan over such an array is safe, so this runs before the
+ * projection (which would throw on the duplicate node id).
+ */
+function projectRevertArray(
+  messages: readonly OpencodeMessage[], sessionId: string,
+): RevertStep<ProjectedRevertArray> {
   const { calls, results } = buildSites(messages);
   for (const [callId, list] of calls) {
     if (list.length > 1) {
-      return refuse('unsupported', 'tool-pair-split',
-        `tool call ${callId} is carried by ${String(list.length)} call parts`);
+      return { ok: false, refusal: refuse('unsupported', 'tool-pair-split',
+        `tool call ${callId} is carried by ${String(list.length)} call parts`) };
     }
   }
   for (const [callId, list] of results) {
     if (list.length > 1) {
-      return refuse('unsupported', 'tool-pair-split',
-        `tool call ${callId} is carried by ${String(list.length)} result parts`);
+      return { ok: false, refusal: refuse('unsupported', 'tool-pair-split',
+        `tool call ${callId} is carried by ${String(list.length)} result parts`) };
     }
   }
   let locations: readonly NodeLocation[];
   try {
     locations = projectEntries(messages, sessionId);
   } catch (error) {
-    return refuse('unsupported', 'unknown-part-shape', messageOf(error));
+    return { ok: false, refusal: refuse('unsupported', 'unknown-part-shape', messageOf(error)) };
   }
-  const currentIds = locations.map(location => location.nodeId);
-  const locationByNode = new Map(locations.map(location => [location.nodeId, location] as const));
+  return {
+    ok: true,
+    value: {
+      currentIds: locations.map(location => location.nodeId),
+      locationByNode: new Map(locations.map(location => [location.nodeId, location] as const)),
+      results,
+    },
+  };
+}
 
-  // A `keeplines` verdict's archive names only the bytes it gives up. Those are
-  // the unit's dropped lines; their complement inside the archived body is the
-  // kept lines, which the derivation re-emits inside the typed result part. A
-  // malformed archive refuses the plan here, before any receipt is rendered.
-  const partialKeeps = opencodePartialKeeps(application.archives);
-  if (partialKeeps.status === 'invalid') {
-    return refuse('unsupported', partialKeeps.code, partialKeeps.detail);
-  }
+/** What one append's receipt line is read and rendered against. */
+interface ReceiptRendering {
+  readonly revert: ValidatedRevert;
+  readonly intent: ApplyRequest['intent'];
+  readonly messages: readonly OpencodeMessage[];
+  /** The ledger records this application ships, keyed by record id. */
+  readonly records: ReadonlyMap<string, RenderedRecord>;
+  readonly index: OpencodeAppliedPlanIndex;
+  readonly currentIds: readonly string[];
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+  readonly restorations: ReadonlyMap<string, string>;
+  readonly existingReceipts: ReadonlyMap<string, ExistingReceipt>;
+}
 
-  // The receipts the plan ships, verified before anything is built.
-  const records = new Map(application.appendRecords.map(record => [record.recordId, record]));
-  const restorations = restorationsIn(messages, sessionId);
-  const existingReceipts = existingReceiptsByRecall(messages, intent.intentId);
-  const receiptTexts: string[] = [];
+/** One append's receipt line: the bytes this pass pins, and what they claim. */
+interface RenderedReceipt {
+  readonly text: string;
+  readonly recallId: string;
+  /** The observed array's own line for this recall, reused as a message when it carries one. */
+  readonly arrayReceipt: ExistingReceipt | undefined;
+}
+
+/** Every receipt line a plan ships, aligned with its appends. */
+interface RevertReceipts {
+  /** The exact line each append renders. */
+  readonly texts: readonly string[];
   /** The array line each append may reuse, aligned with the plan's appends. */
-  const arrayReceipts: (ExistingReceipt | undefined)[] = [];
+  readonly arrayReceipts: readonly (ExistingReceipt | undefined)[];
   /** The exact line each recall id got, so the port can persist it. */
-  const renderedByRecall = new Map<string, string>();
+  readonly renderedByRecall: ReadonlyMap<string, string>;
   /** The recall a forgotten unit is banked under, for the committed check. */
+  readonly recallByForgotten: ReadonlyMap<string, string>;
+}
+
+/**
+ * The receipt line one append renders, pinned to the pass it names.
+ *
+ * The receipt names the pass that first applied this removal (ISSUE-256 item 1),
+ * keyed by the recall id: the ledger record id changes with the event on every
+ * pass, the recall id does not. The exact line is pinned, not only the pass: the
+ * observed array's own line is copied byte for byte (found by its recall-id
+ * shape, since the host drops the marker field), and when the array carries
+ * none, the first applied-plan row's persisted text is. A line with no pass
+ * segment gains one; a line that names a pass — including the label an earlier
+ * verdict pass rendered — keeps every byte. Otherwise a later pass re-applying
+ * the same removal keeps the first pass id instead of rewriting it with this
+ * request's fresh intent id. A visible restore opens a new epoch only for a unit
+ * after the restore call: a line written for the removal the restore superseded
+ * keeps its bytes, and the first removal of a unit the restore made visible
+ * names its own pass and stays named.
+ *
+ * A line the observed array already carries is reused as a message, not copied
+ * into a second one: the host kept the line in its own store, so a new receipt
+ * beside it would be a duplicate claim for the same recall. A visible restore
+ * opens a new epoch, and a line for the removal it superseded is not this epoch's
+ * line.
+ *
+ * A write/edit/create receipt names the path its call wrote (1g FIX 2). The
+ * ledger line is rendered from the model's label, which may name only the
+ * basename; the call's own argument carries the directory. Only a line this pass
+ * renders gains the path: an earlier pass's line is pinned byte for byte, so a
+ * re-application never rewrites it.
+ */
+function revertReceiptOf(
+  context: ReceiptRendering, append: ValidatedRevert['appends'][number], n: number,
+): RevertStep<RenderedReceipt> {
+  const {
+    revert, intent, messages, records, index, currentIds, locationByNode, restorations,
+    existingReceipts,
+  } = context;
+  const record = records.get(append.noteId);
+  if (record === undefined || sha256Sync(record.bytes) !== record.sha256) {
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      `receipt ${append.noteId} is not an intact part of this application`) };
+  }
+  const text = textOfRecord(record);
+  if (text === null) {
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      `receipt ${append.noteId} is not UTF-8 text a message part can hold`) };
+  }
+  const recallId = recallIdOfReceiptLine(text);
+  if (recallId === null) {
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      `receipt ${append.noteId} is not the product's receipt line, so it cannot name a pass`) };
+  }
+  const forgottenNodeId = revert.perNode[n]?.nodeId ?? null;
+  const epoch = restoreEpochOf(recallId, forgottenNodeId ?? '', restorations, currentIds);
+  const restoreNodeId = epoch?.restoreNodeId ?? null;
+  const postRestore = epoch?.postRestore ?? false;
+  const passId = stableReceiptPass(recallId, append.noteId, forgottenNodeId,
+    intent.intentId, index, restoreNodeId, currentIds);
+  const arrayReceipt = postRestore ? undefined : existingReceipts.get(recallId);
+  const existing = arrayReceipt?.text
+    ?? firstPersistedReceiptText(index, recallId, append.noteId, forgottenNodeId, postRestore)
+    ?? undefined;
+  const target = existing === undefined
+    ? writeTargetOf(messages, locationByNode.get(forgottenNodeId ?? ''))
+    : null;
+  const withPass = existing === undefined
+    ? opencodeReceiptTextWithPass(writePathReceiptText(text, target), passId)
+    : pinnedReceiptText(existing, passId);
+  if (withPass === null) {
+    return { ok: false, refusal: refuse('host-error', 'plan-sha-mismatch',
+      `receipt ${append.noteId} is not the product's receipt line, so it cannot name a pass`) };
+  }
+  return { ok: true, value: { text: withPass, recallId, arrayReceipt } };
+}
+
+/** The receipt lines the plan ships, rendered and verified before anything is built. */
+function renderRevertReceipts(context: ReceiptRendering): RevertStep<RevertReceipts> {
+  const { revert } = context;
+  const texts: string[] = [];
+  const arrayReceipts: (ExistingReceipt | undefined)[] = [];
+  const renderedByRecall = new Map<string, string>();
   const recallByForgotten = new Map<string, string>();
   for (const [n, append] of revert.appends.entries()) {
-    const record = records.get(append.noteId);
-    if (record === undefined || sha256Sync(record.bytes) !== record.sha256) {
-      return refuse('host-error', 'plan-sha-mismatch',
-        `receipt ${append.noteId} is not an intact part of this application`);
-    }
-    const text = textOfRecord(record);
-    if (text === null) {
-      return refuse('host-error', 'plan-sha-mismatch',
-        `receipt ${append.noteId} is not UTF-8 text a message part can hold`);
-    }
-    const recallId = recallIdOfReceiptLine(text);
-    if (recallId === null) {
-      return refuse('host-error', 'plan-sha-mismatch',
-        `receipt ${append.noteId} is not the product's receipt line, so it cannot name a pass`);
-    }
-    // The receipt names the pass that first applied this removal (ISSUE-256
-    // item 1), keyed by the recall id: the ledger record id changes with the
-    // event on every pass, the recall id does not. The exact line is pinned, not
-    // only the pass: the observed array's own line is copied byte for byte
-    // (found by its recall-id shape, since the host drops the marker field), and
-    // when the array carries none, the first applied-plan row's persisted text
-    // is. A line with no pass segment gains one; a line that names a pass —
-    // including the label an earlier verdict pass rendered — keeps every byte.
-    // Otherwise a later pass re-applying the same removal keeps the first pass
-    // id instead of rewriting it with this request's fresh intent id. A visible
-    // restore opens a new epoch only for a unit after the restore call: a line
-    // written for the removal the restore superseded keeps its bytes, and the
-    // first removal of a unit the restore made visible names its own pass and
-    // stays named.
+    const receipt = revertReceiptOf(context, append, n);
+    if (!receipt.ok) return receipt;
     const forgottenNodeId = revert.perNode[n]?.nodeId ?? null;
-    const epoch = restoreEpochOf(recallId, forgottenNodeId ?? '', restorations, currentIds);
-    const restoreNodeId = epoch?.restoreNodeId ?? null;
-    const postRestore = epoch?.postRestore ?? false;
-    if (forgottenNodeId !== null) recallByForgotten.set(forgottenNodeId, recallId);
-    const passId = stableReceiptPass(recallId, append.noteId, forgottenNodeId,
-      intent.intentId, index, restoreNodeId, currentIds);
-    // A line the observed array already carries is reused as a message, not
-    // copied into a second one: the host kept the line in its own store, so a
-    // new receipt beside it would be a duplicate claim for the same recall.
-    // A visible restore opens a new epoch, and a line for the removal it
-    // superseded is not this epoch's line.
-    const arrayReceipt = postRestore ? undefined : existingReceipts.get(recallId);
-    arrayReceipts.push(arrayReceipt);
-    const existing = arrayReceipt?.text
-      ?? firstPersistedReceiptText(index, recallId, append.noteId, forgottenNodeId, postRestore)
-      ?? undefined;
-    // A write/edit/create receipt names the path its call wrote (1g FIX 2). The
-    // ledger line is rendered from the model's label, which may name only the
-    // basename; the call's own argument carries the directory. Only a line this
-    // pass renders gains the path: an earlier pass's line is pinned byte for
-    // byte, so a re-application never rewrites it.
-    const target = existing === undefined
-      ? writeTargetOf(messages, locationByNode.get(forgottenNodeId ?? ''))
-      : null;
-    const withPass = existing === undefined
-      ? opencodeReceiptTextWithPass(writePathReceiptText(text, target), passId)
-      : pinnedReceiptText(existing, passId);
-    if (withPass === null) {
-      return refuse('host-error', 'plan-sha-mismatch',
-        `receipt ${append.noteId} is not the product's receipt line, so it cannot name a pass`);
+    if (forgottenNodeId !== null) recallByForgotten.set(forgottenNodeId, receipt.value.recallId);
+    texts.push(receipt.value.text);
+    arrayReceipts.push(receipt.value.arrayReceipt);
+    if (!renderedByRecall.has(receipt.value.recallId)) {
+      renderedByRecall.set(receipt.value.recallId, receipt.value.text);
     }
-    receiptTexts.push(withPass);
-    if (!renderedByRecall.has(recallId)) renderedByRecall.set(recallId, withPass);
   }
+  return { ok: true, value: { texts, arrayReceipts, renderedByRecall, recallByForgotten } };
+}
 
-  // Idempotency, keyed by intent id (plan §4): this derivation's own output
-  // carries one marker per append. Every receipt present and every replaced host
-  // node already gone is the identity run — the array is its own result, so it is
-  // returned as it stands and nothing is appended twice.
-  //
-  // **Identity first.** This block runs before the revision match and before the
-  // archive-node check below, so a replay of this intent over its own output
-  // stages even when one of its archives names a node the array no longer holds.
-  // The array is already the plan's result and nothing is applied to return it;
-  // archive bytes may still be read for the identity check itself (a partial
-  // replay decodes the archived body to see whether the kept lines are in
-  // effect). The later checks guard a fresh application, not a replay.
-  {
-    const expected = revert.appends.map((_append, n) => opencodeReceiptEntryId(intent.intentId, n));
-    const present = expected.filter(id =>
-      messages.some(message => recordIdOf(message) === id)).length;
-    const stranger = messages.find((message) => {
-      const recordId = recordIdOf(message);
-      if (recordId === null) return false;
-      const prefix = `${OPENCODE_RECORD_PREFIX}${intent.intentId}:`;
-      return recordId.startsWith(prefix) && !expected.includes(recordId);
-    });
-    if (stranger !== undefined) {
+/** What the idempotency check reads: this intent's own receipts in the observed array. */
+interface ReplayView {
+  readonly messages: readonly OpencodeMessage[];
+  readonly intent: ApplyRequest['intent'];
+  readonly revert: ValidatedRevert;
+  readonly receiptTexts: readonly string[];
+  readonly renderedByRecall: ReadonlyMap<string, string>;
+  readonly restorations: ReadonlyMap<string, string>;
+  readonly currentIds: readonly string[];
+  readonly partialKeeps: DerivedPartialKeeps;
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+}
+
+/**
+ * Idempotency, keyed by intent id (plan §4): this derivation's own output
+ * carries one marker per append. Every receipt present and every replaced host
+ * node already gone is the identity run — the array is its own result, so it is
+ * returned as it stands and nothing is appended twice.
+ *
+ * **Identity first.** This step runs before the revision match and before the
+ * archive-node check, so a replay of this intent over its own output stages even
+ * when one of its archives names a node the array no longer holds. The array is
+ * already the plan's result and nothing is applied to return it; archive bytes
+ * may still be read for the identity check itself (a partial replay decodes the
+ * archived body to see whether the kept lines are in effect). The later checks
+ * guard a fresh application, not a replay.
+ *
+ * Returns the derivation this array stages when it is this intent's replay, or
+ * `null` when it is not.
+ */
+function replayDerivationOf(view: ReplayView): OpencodeDerivation | null {
+  const {
+    messages, intent, revert, receiptTexts, renderedByRecall, restorations, currentIds,
+    partialKeeps, locationByNode,
+  } = view;
+  const expected = revert.appends.map((_append, n) => opencodeReceiptEntryId(intent.intentId, n));
+  const present = expected.filter(id =>
+    messages.some(message => recordIdOf(message) === id)).length;
+  const stranger = messages.find((message) => {
+    const recordId = recordIdOf(message);
+    if (recordId === null) return false;
+    const prefix = `${OPENCODE_RECORD_PREFIX}${intent.intentId}:`;
+    return recordId.startsWith(prefix) && !expected.includes(recordId);
+  });
+  if (stranger !== undefined) {
+    return refuse('host-error', 'intent-conflict',
+      `the array carries receipt ${String(recordIdOf(stranger))}, which this plan never rendered`);
+  }
+  if (present === 0) return null;
+  if (present !== expected.length) {
+    return refuse('host-error', 'intent-conflict',
+      `${String(present)} of ${String(expected.length)} receipts of this intent are present`);
+  }
+  const forgottenIds: string[] = [];
+  for (const [n, id] of expected.entries()) {
+    const found = messages.filter(message => recordIdOf(message) === id);
+    const append = revert.appends[n];
+    const entry = found[0];
+    if (found.length > 1) {
+      return refuse('host-error', 'intent-conflict', `receipt ${id} appears more than once`);
+    }
+    if (entry === undefined || append === undefined) {
+      return refuse('host-error', 'intent-conflict', `receipt ${id} is missing`);
+    }
+    const forgottenId = entry[OPENCODE_FORGOTTEN_NODE_FIELD];
+    if (entry[OPENCODE_RECEIPT_OF_FIELD] !== append.noteId
+      || receiptTextOf(entry) !== receiptTexts[n]
+      || typeof forgottenId !== 'string' || forgottenId.length === 0) {
       return refuse('host-error', 'intent-conflict',
-        `the array carries receipt ${String(recordIdOf(stranger))}, which this plan never rendered`);
+        `receipt ${id} in the array is not the one this plan rendered`);
     }
-    if (present > 0) {
-      if (present !== expected.length) {
-        return refuse('host-error', 'intent-conflict',
-          `${String(present)} of ${String(expected.length)} receipts of this intent are present`);
-      }
-      const forgottenIds: string[] = [];
-      for (const [n, id] of expected.entries()) {
-        const found = messages.filter(message => recordIdOf(message) === id);
-        const append = revert.appends[n];
-        const entry = found[0];
-        if (found.length > 1) {
-          return refuse('host-error', 'intent-conflict', `receipt ${id} appears more than once`);
-        }
-        if (entry === undefined || append === undefined) {
-          return refuse('host-error', 'intent-conflict', `receipt ${id} is missing`);
-        }
-        const forgottenId = entry[OPENCODE_FORGOTTEN_NODE_FIELD];
-        if (entry[OPENCODE_RECEIPT_OF_FIELD] !== append.noteId
-          || receiptTextOf(entry) !== receiptTexts[n]
-          || typeof forgottenId !== 'string' || forgottenId.length === 0) {
-          return refuse('host-error', 'intent-conflict',
-            `receipt ${id} in the array is not the one this plan rendered`);
-        }
-        forgottenIds.push(forgottenId);
-      }
-      /**
-       * True when this forgotten node's removal no longer holds in the array:
-       * the node is readable again, and either it is a whole-unit removal (so
-       * its bytes being back contradicts the receipt) or a partial keep whose
-       * result no longer carries the kept lines. A partial keep's unit is
-       * SUPPOSED to stay: only a rebuilt full result contradicts its receipt.
-       */
-      const contradicted = (forgottenId: string): boolean => {
-        if (!currentIds.includes(forgottenId)) return false;
-        const partial = partialKeeps.keeps.get(forgottenId);
-        if (partial === undefined) return true;
-        return !carriesKeptLines(messages, locationByNode.get(forgottenId), partial);
-      };
-      const stillThere = forgottenIds.filter(contradicted);
-      if (stillThere.length > 0) {
-        // The array carries this intent's receipts while the content they say
-        // was not retained is readable in the same request. The receipt line is
-        // a false statement the model can contradict, so it leaves the wire:
-        // every receipt whose forgotten node is back is dropped, and the rest of
-        // the array keeps every byte. The port stages this cleanup and answers
-        // `not-applied`, so nothing claims the removal succeeded.
-        //
-        // **A partial keep's valid receipt is never dropped.** Its unit stays by
-        // design, so the same predicate decides both lists: a mixed plan (one
-        // rebuilt whole-unit removal beside a partial keep) drops only the
-        // receipt whose content actually came back.
-        const stale = new Set<string>();
-        expected.forEach((id, n) => {
-          const forgotten = forgottenIds[n];
-          if (forgotten !== undefined && contradicted(forgotten)) stale.add(id);
-        });
-        const cleaned = messages.filter((message) => {
-          const recordId = recordIdOf(message);
-          return recordId === null || !stale.has(recordId);
-        });
-        return refuse('host-error', 'intent-conflict',
-          `the plan is partially present: ${String(stillThere.length)} replaced node(s) `
-          + `are back while ${String(stale.size)} of its receipts are in the array; `
-          + 'the stale receipts are dropped', cleaned);
-      }
-      return {
-        status: 'staged', messages, receiptTexts: renderedByRecall,
-        restores: [...restorations.values()],
-      };
-    }
+    forgottenIds.push(forgottenId);
   }
+  /**
+   * True when this forgotten node's removal no longer holds in the array:
+   * the node is readable again, and either it is a whole-unit removal (so
+   * its bytes being back contradicts the receipt) or a partial keep whose
+   * result no longer carries the kept lines. A partial keep's unit is
+   * SUPPOSED to stay: only a rebuilt full result contradicts its receipt.
+   */
+  const contradicted = (forgottenId: string): boolean => {
+    if (!currentIds.includes(forgottenId)) return false;
+    const partial = partialKeeps.keeps.get(forgottenId);
+    if (partial === undefined) return true;
+    return !carriesKeptLines(messages, locationByNode.get(forgottenId), partial);
+  };
+  const stillThere = forgottenIds.filter(contradicted);
+  if (stillThere.length === 0) {
+    return {
+      status: 'staged', messages, receiptTexts: renderedByRecall,
+      restores: [...restorations.values()],
+    };
+  }
+  // The array carries this intent's receipts while the content they say
+  // was not retained is readable in the same request. The receipt line is
+  // a false statement the model can contradict, so it leaves the wire:
+  // every receipt whose forgotten node is back is dropped, and the rest of
+  // the array keeps every byte. The port stages this cleanup and answers
+  // `not-applied`, so nothing claims the removal succeeded.
+  //
+  // **A partial keep's valid receipt is never dropped.** Its unit stays by
+  // design, so the same predicate decides both lists: a mixed plan (one
+  // rebuilt whole-unit removal beside a partial keep) drops only the
+  // receipt whose content actually came back.
+  const stale = new Set<string>();
+  expected.forEach((id, n) => {
+    const forgotten = forgottenIds[n];
+    if (forgotten !== undefined && contradicted(forgotten)) stale.add(id);
+  });
+  const cleaned = messages.filter((message) => {
+    const recordId = recordIdOf(message);
+    return recordId === null || !stale.has(recordId);
+  });
+  return refuse('host-error', 'intent-conflict',
+    `the plan is partially present: ${String(stillThere.length)} replaced node(s) `
+    + `are back while ${String(stale.size)} of its receipts are in the array; `
+    + 'the stale receipts are dropped', cleaned);
+}
 
-  // The revision the plan was approved against. Nothing below this line trusts
-  // an index or a byte that this check has not first matched.
+/**
+ * The snapshot node list the plan was approved against, and the refusal the
+ * approved revision earns.
+ *
+ * Nothing after this step trusts an index or a byte that the check has not first
+ * matched.
+ *
+ * An archive names a node this request carries. A foreign node means the
+ * application and the array disagree, so no part of it is applied. The archive
+ * check runs after the revision match: a stale array is `stale-revision` (a
+ * retry, not a defect), while a matching revision with a foreign archive is a
+ * bad plan.
+ *
+ * It also runs after the idempotency check, which is the plan's identity-first
+ * rule: a replay of this intent over its own output stages above, before this
+ * check is reached, so a foreign archive never overrides an identity run.
+ */
+function approvedSnapshotIds(
+  messages: readonly OpencodeMessage[], sessionId: string, currentIds: readonly string[],
+  revert: ValidatedRevert, partialKeeps: DerivedPartialKeeps,
+): RevertStep<readonly string[]> {
   let snapshotIds: readonly string[];
   let revision: string;
   try {
@@ -2192,49 +2337,60 @@ export function deriveOpencodeRevert(
     snapshotIds = derived.snapshot.nodes.map(node => node.id);
     revision = derived.snapshot.revision;
   } catch (error) {
-    return refuse('unsupported', 'unknown-part-shape', messageOf(error));
+    return { ok: false, refusal: refuse('unsupported', 'unknown-part-shape', messageOf(error)) };
   }
   if (!sameIds(currentIds, snapshotIds)) {
-    return refuse('unsupported', 'unknown-part-shape',
-      'the projection and the snapshot disagree on the node list');
+    return { ok: false, refusal: refuse('unsupported', 'unknown-part-shape',
+      'the projection and the snapshot disagree on the node list') };
   }
   if (revision !== revert.baseRevision) {
-    return refuse('stale-revision', 'stale-revision',
-      `the array is at ${revision}, the plan was approved against ${revert.baseRevision}`);
+    return { ok: false, refusal: refuse('stale-revision', 'stale-revision',
+      `the array is at ${revision}, the plan was approved against ${revert.baseRevision}`) };
   }
-  // An archive names a node this request carries. A foreign node means the
-  // application and the array disagree, so no part of it is applied. This runs
-  // after the revision match: a stale array is `stale-revision` (a retry, not a
-  // defect), while a matching revision with a foreign archive is a bad plan.
-  //
-  // It also runs after the idempotency block, which is the plan's identity-first
-  // rule: a replay of this intent over its own output stages above, before this
-  // check is reached, so a foreign archive never overrides an identity run.
   for (const nodeId of partialKeeps.archived) {
     if (!currentIds.includes(nodeId)) {
-      return refuse('unsupported', 'partial-keep-unusable',
-        `a verdict archive names ${nodeId}, which this array does not hold`);
+      return { ok: false, refusal: refuse('unsupported', 'partial-keep-unusable',
+        `a verdict archive names ${nodeId}, which this array does not hold`) };
     }
   }
+  return { ok: true, value: snapshotIds };
+}
 
+/** The cut a plan names, and the nodes it forgets after it. */
+interface RevertCut {
+  readonly cut: number;
+  readonly forgotten: readonly string[];
+}
+
+/**
+ * The nodes the plan forgets, proven against the cut, the survivors it names and
+ * the anchor each append carries.
+ *
+ * A revert carries exactly one receipt per forgotten node, anchored at the
+ * prefix tail or the survivor before it.
+ */
+function forgottenNodesOf(
+  revert: ValidatedRevert, snapshotIds: readonly string[],
+): RevertStep<RevertCut> {
   const cut = revert.cutIndex;
   if (!Number.isSafeInteger(cut) || cut < 0 || cut > snapshotIds.length) {
-    return refuse('host-error', 'node-missing',
-      `cut ${String(cut)} is not a node boundary of this array`);
+    return { ok: false, refusal: refuse('host-error', 'node-missing',
+      `cut ${String(cut)} is not a node boundary of this array`) };
   }
   const survivors = new Set(revert.survivors);
   const tail = snapshotIds.slice(cut);
   if (!sameIds(tail.filter(id => survivors.has(id)), revert.survivors)) {
-    return refuse('host-error', 'node-missing',
-      'the plan\'s survivors are not the nodes after its cut minus the forgotten ones');
+    return { ok: false, refusal: refuse('host-error', 'node-missing',
+      "the plan's survivors are not the nodes after its cut minus the forgotten ones") };
   }
   const forgotten = tail.filter(id => !survivors.has(id));
   if (forgotten.length === 0) {
-    return refuse('host-error', 'node-missing', 'the plan names no removable node');
+    return { ok: false, refusal: refuse('host-error', 'node-missing',
+      'the plan names no removable node') };
   }
   if (revert.appends.length !== forgotten.length) {
-    return refuse('host-error', 'node-missing',
-      'a revert carries exactly one receipt per forgotten node');
+    return { ok: false, refusal: refuse('host-error', 'node-missing',
+      'a revert carries exactly one receipt per forgotten node') };
   }
   let anchor: string | null = cut > 0 ? (snapshotIds[cut - 1] ?? null) : null;
   let forgottenIndex = 0;
@@ -2245,150 +2401,251 @@ export function deriveOpencodeRevert(
     }
     const append = revert.appends[forgottenIndex];
     if (append === undefined || append.afterNodeId !== anchor) {
-      return refuse('host-error', 'node-missing',
-        `receipt ${String(forgottenIndex)} does not anchor at the prefix tail or the survivor before it`);
+      return { ok: false, refusal: refuse('host-error', 'node-missing',
+        `receipt ${String(forgottenIndex)} does not anchor at the prefix tail `
+        + 'or the survivor before it') };
     }
     forgottenIndex += 1;
   }
+  return { ok: true, value: { cut, forgotten } };
+}
 
-  const removedParts = new Map<number, Set<number>>();
-  const removePart = (entryIndex: number, partIndex: number): void => {
-    const parts = removedParts.get(entryIndex) ?? new Set<number>();
-    parts.add(partIndex);
-    removedParts.set(entryIndex, parts);
-  };
+/** What the removal plan reads: the nodes it drops, and the facts that gate each one. */
+interface RemovalSource {
+  readonly messages: readonly OpencodeMessage[];
+  readonly sessionId: string;
+  readonly forgotten: readonly string[];
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+  readonly partialKeeps: DerivedPartialKeeps;
+  readonly recallByForgotten: ReadonlyMap<string, string>;
+  readonly restorations: ReadonlyMap<string, string>;
+  readonly currentIds: readonly string[];
+  readonly index: OpencodeAppliedPlanIndex;
+  /** The nodes a closed-episode proof covers; supplied only for the in-flight prune apply. */
+  readonly closedEpisodeNodes: ReadonlySet<NodeId> | null;
+}
+
+/** The parts one derivation drops or rewrites, keyed by the input message they sit in. */
+interface RevertRemovals {
+  readonly removedParts: ReadonlyMap<number, ReadonlySet<number>>;
   /**
    * The parts a partial `keeplines` rewrites instead of removing, keyed by the
    * input message they sit in. Only a unit's result part ever lands here; its
    * call part is what keeps the provider pair intact.
    */
-  const replacedParts = new Map<number, Map<number, OpencodeToolResultPart>>();
+  readonly replacedParts: ReadonlyMap<number, ReadonlyMap<number, OpencodeToolResultPart>>;
   /** The exact kept-lines text each partial keep renders, by node id. */
+  readonly keptTexts: ReadonlyMap<NodeId, string>;
+}
+
+/**
+ * The parts the plan drops, and the result parts a partial keep rewrites.
+ *
+ * The retention rules read the request's own live results (ISSUE-259). Every
+ * lane — the at-rest rules and the ask — passes through this derivation, so a
+ * plan that would take the recall answer or a contained result is refused here
+ * even when an earlier eligibility check missed it.
+ *
+ * The rules gate a **first-time offer** only. The host rebuilds every request
+ * from its own store, so a unit a prior pass banked is present again and its
+ * removal is re-derived; that is the removal staying in effect, not a new
+ * offer, and a live result that now contains its text must not reverse it. The
+ * applied-plan index names every unit a prior pass forgot, and `restoreEpochOf`
+ * dates the epoch: a unit the array places after a visible restore of its recall
+ * is a new instance and the rules apply again.
+ */
+function planRevertRemovals(source: RemovalSource): RevertStep<RevertRemovals> {
+  const removedParts = new Map<number, Set<number>>();
+  const replacedParts = new Map<number, Map<number, OpencodeToolResultPart>>();
   const keptTexts = new Map<NodeId, string>();
-  // ISSUE-259: the retention rules read the request's own live results. Every
-  // lane — the at-rest rules and the ask — passes through this derivation, so a
-  // plan that would take the recall answer or a contained result is refused
-  // here even when an earlier eligibility check missed it.
-  //
-  // The rules gate a **first-time offer** only. The host rebuilds every request
-  // from its own store, so a unit a prior pass banked is present again and its
-  // removal is re-derived; that is the removal staying in effect, not a new
-  // offer, and a live result that now contains its text must not reverse it.
-  // The applied-plan index names every unit a prior pass forgot, and
-  // `restoreEpochOf` dates the epoch: a unit the array places after a visible
-  // restore of its recall is a new instance and the rules apply again.
-  const liveResults = opencodeLiveResults(messages, sessionId);
-  for (const id of forgotten) {
-    const location = locationByNode.get(id);
+  const liveResults = opencodeLiveResults(source.messages, source.sessionId);
+  for (const id of source.forgotten) {
+    const location = source.locationByNode.get(id);
     if (location === undefined) {
-      return refuse('host-error', 'node-missing', `${id} is not in this array`);
+      return { ok: false, refusal: refuse('host-error', 'node-missing',
+        `${id} is not in this array`) };
     }
-    const message = messages[location.entryIndex];
+    const message = source.messages[location.entryIndex];
     if (location.kind === 'entry') {
       if (message !== undefined && (isPromptEntry(message) || message.role === 'system')) {
         // A prompt's or the system message's bytes are neither tool output nor
         // the plan's to remove.
-        return refuse('unsupported', 'system-head',
-          `the plan would remove ${id}, which belongs to a prompt or the system message`);
+        return { ok: false, refusal: refuse('unsupported', 'system-head',
+          `the plan would remove ${id}, which belongs to a prompt or the system message`) };
       }
-      return refuse('unsupported', 'tool-pair-split',
-        `${id} is not a host part; removing it would drop the rest of its message`);
+      return { ok: false, refusal: refuse('unsupported', 'tool-pair-split',
+        `${id} is not a host part; removing it would drop the rest of its message`) };
     }
     if (location.kind === 'declaration') {
-      return refuse('unsupported', 'tool-pair-split',
-        `${id} is not a host part; removing it would drop the rest of its message`);
+      return { ok: false, refusal: refuse('unsupported', 'tool-pair-split',
+        `${id} is not a host part; removing it would drop the rest of its message`) };
     }
     if (location.kind === 'unit' && location.parts.length !== 2) {
-      return refuse('unsupported', 'tool-pair-split',
-        `${id} names a tool result whose call is not in this array`);
+      return { ok: false, refusal: refuse('unsupported', 'tool-pair-split',
+        `${id} names a tool result whose call is not in this array`) };
     }
     if (location.kind === 'unit') {
-      const recallId = recallByForgotten.get(id) ?? null;
-      const epoch = recallId === null
-        ? null : restoreEpochOf(recallId, id, restorations, currentIds);
-      // A banked removal is re-applied: the rules below guard a first-time
-      // offer, and this unit's bytes are already archived under its recall.
-      const committed = opencodeIsCommittedRemoval(id, index, epoch);
-      /**
-       * A closed-episode proof is the one first-time offer that may remove an
-       * error result, and it exempts EXACTLY that rule. The miss body IS the
-       * closed episode's removable content, and ADR-0049 plans the rule on this
-       * host even though the appended negative fact is the part it does not pay
-       * for. The proof says the bytes are absent, not that they are contained in
-       * a live result, so `contained-in-live-result` still refuses the removal.
-       * A recall answer is an ordinary result (ADR-0118) and reaches this check
-       * like any other. The set is supplied only for the in-flight prune apply;
-       * every other lane (`committed` false, no entry here) keeps both rules.
-       */
-      const closedEpisode = closedEpisodeNodes?.has(id) === true;
-      const retention = committed ? null : opencodeRetentionOf(id, liveResults);
-      if (retention !== null
-        && !(closedEpisode && retention.code === 'error-result-retained')) {
-        return refuse('unsupported', retention.code,
-          retention.code === 'error-result-retained'
-            ? `the plan would remove ${id}, a tool result whose envelope is an error or a `
-              + 'cancelled-tool failure; a failure is never removed, and a tool called once has '
-              + 'no other result to control the removal'
-            : `the plan would remove ${id}, whose exact result text is contained in `
-              + `the live result ${String(retention.containedInNodeId)}`);
-      }
+      const retained = retentionRefusalOf(source, id, liveResults);
+      if (retained !== null) return { ok: false, refusal: retained };
     }
-    const partialKeep = partialKeeps.keeps.get(id);
+    const partialKeep = source.partialKeeps.keeps.get(id);
     if (partialKeep !== undefined) {
       // A partial `keeplines`: the unit's call and result parts both stay, and
       // the result part carries only the kept lines. The archive and receipt
       // still name the dropped lines and the recall id that restores them.
-      //
-      // The retention rules ran just above, so on the first-offer lane an error
-      // result refuses `error-result-retained` before this text check is
-      // reached: a failure statement keeps its exact shape, not only its text.
-      const receiptRecall = recallByForgotten.get(id) ?? null;
-      if (receiptRecall !== null && receiptRecall !== partialKeep.recallId) {
-        return refuse('unsupported', 'partial-keep-unusable',
-          `the receipt for ${id} names ${receiptRecall}, not the archive's recall `
-            + `${partialKeep.recallId}`);
-      }
-      const resultSite = location.kind === 'unit' && location.parts.length === 2
-        ? location.parts[1] : undefined;
-      const resultPart = resultSite === undefined
-        ? undefined : messages[resultSite.entryIndex]?.content[resultSite.partIndex];
-      if (resultSite === undefined || !isToolResultPart(resultPart)) {
-        return refuse('unsupported', 'unknown-part-shape',
-          `${id} does not name a tool-result part a partial keep could rewrite`);
-      }
-      const payload = opencodeTextPayload(resultPart);
-      if (payload === null) {
-        return refuse('unsupported', 'partial-keep-non-text',
-          `the plan would keep lines of ${id}, whose result is not text this host can carry; `
-            + 'the unit keeps whole');
-      }
-      // The kept lines come out of the archive, never out of the model's answer:
-      // the archive's dropped ranges split the unit's own text, and the kept
-      // lines are the complement. A body that is not the result text this part
-      // carries means the archive and the live result disagree, so the plan is
-      // refused rather than shipping invented bytes.
-      const kept = partialKeepText(partialKeep);
-      if (kept.status === 'refused') {
-        return refuse('unsupported', kept.code, `${id}: ${kept.detail}; the unit keeps whole`);
-      }
-      if (kept.sourceText !== payload.text) {
-        return refuse('unsupported', 'partial-keep-unrepresentable',
-          `the archive of ${id} describes other text than its live result, so the kept lines `
-            + 'cannot be re-emitted; the unit keeps whole');
-      }
-      const parts = replacedParts.get(resultSite.entryIndex) ?? new Map<number, OpencodeToolResultPart>();
-      parts.set(resultSite.partIndex, withResultText(resultPart,
-        { text: kept.text, encoding: payload.encoding }));
-      replacedParts.set(resultSite.entryIndex, parts);
-      keptTexts.set(id, kept.text);
+      const rewrite = partialKeepRewriteOf(source, id, partialKeep, location);
+      if (!rewrite.ok) return rewrite;
+      const parts = replacedParts.get(rewrite.value.entryIndex)
+        ?? new Map<number, OpencodeToolResultPart>();
+      parts.set(rewrite.value.partIndex, rewrite.value.part);
+      replacedParts.set(rewrite.value.entryIndex, parts);
+      keptTexts.set(id, rewrite.value.keptText);
       continue;
     }
-    for (const part of location.parts) removePart(part.entryIndex, part.partIndex);
+    for (const part of location.parts) {
+      const parts = removedParts.get(part.entryIndex) ?? new Set<number>();
+      parts.add(part.partIndex);
+      removedParts.set(part.entryIndex, parts);
+    }
   }
+  return { ok: true, value: { removedParts, replacedParts, keptTexts } };
+}
 
+/**
+ * The retention rule a first-time offer of this unit breaks, or `null` when it
+ * breaks none.
+ *
+ * A banked removal is re-applied: the rules below guard a first-time offer, and
+ * this unit's bytes are already archived under its recall.
+ *
+ * A closed-episode proof is the one first-time offer that may remove an error
+ * result, and it exempts EXACTLY that rule. The miss body IS the closed
+ * episode's removable content, and ADR-0049 plans the rule on this host even
+ * though the appended negative fact is the part it does not pay for. The proof
+ * says the bytes are absent, not that they are contained in a live result, so
+ * `contained-in-live-result` still refuses the removal. A recall answer is an
+ * ordinary result (ADR-0118) and reaches this check like any other. The set is
+ * supplied only for the in-flight prune apply; every other lane (`committed`
+ * false, no entry here) keeps both rules.
+ */
+function retentionRefusalOf(
+  source: RemovalSource, id: NodeId, liveResults: readonly OpencodeLiveResult[],
+): OpencodeDerivationRefusal | null {
+  const recallId = source.recallByForgotten.get(id) ?? null;
+  const epoch = recallId === null
+    ? null : restoreEpochOf(recallId, id, source.restorations, source.currentIds);
+  const committed = opencodeIsCommittedRemoval(id, source.index, epoch);
+  const closedEpisode = source.closedEpisodeNodes?.has(id) === true;
+  const retention = committed ? null : opencodeRetentionOf(id, liveResults);
+  if (retention === null
+    || (closedEpisode && retention.code === 'error-result-retained')) {
+    return null;
+  }
+  return refuse('unsupported', retention.code,
+    retention.code === 'error-result-retained'
+      ? `the plan would remove ${id}, a tool result whose envelope is an error or a `
+        + 'cancelled-tool failure; a failure is never removed, and a tool called once has '
+        + 'no other result to control the removal'
+      : `the plan would remove ${id}, whose exact result text is contained in `
+        + `the live result ${String(retention.containedInNodeId)}`);
+}
+
+/** The result part a partial keep rewrites, and the kept-lines text it carries. */
+interface PartialKeepRewrite {
+  readonly entryIndex: number;
+  readonly partIndex: number;
+  readonly part: OpencodeToolResultPart;
+  readonly keptText: string;
+}
+
+/**
+ * The result part one partial `keeplines` rewrites, carrying only the kept lines
+ * of its unit, or the refusal the archive earns.
+ *
+ * The receipt for the unit must name the archive's recall: a line claiming a
+ * different recall would restore bytes that are not this unit's.
+ *
+ * The retention rules ran before this step, so on the first-offer lane an error
+ * result refuses `error-result-retained` before this text check is reached: a
+ * failure statement keeps its exact shape, not only its text.
+ *
+ * The kept lines come out of the archive, never out of the model's answer: the
+ * archive's dropped ranges split the unit's own text, and the kept lines are the
+ * complement. A body that is not the result text this part carries means the
+ * archive and the live result disagree, so the plan is refused rather than
+ * shipping invented bytes.
+ */
+function partialKeepRewriteOf(
+  source: RemovalSource, id: NodeId, partialKeep: OpencodePartialKeep, location: NodeLocation,
+): RevertStep<PartialKeepRewrite> {
+  const receiptRecall = source.recallByForgotten.get(id) ?? null;
+  if (receiptRecall !== null && receiptRecall !== partialKeep.recallId) {
+    return { ok: false, refusal: refuse('unsupported', 'partial-keep-unusable',
+      `the receipt for ${id} names ${receiptRecall}, not the archive's recall `
+      + `${partialKeep.recallId}`) };
+  }
+  const resultSite = location.kind === 'unit' && location.parts.length === 2
+    ? location.parts[1] : undefined;
+  const resultPart = resultSite === undefined
+    ? undefined : source.messages[resultSite.entryIndex]?.content[resultSite.partIndex];
+  if (resultSite === undefined || !isToolResultPart(resultPart)) {
+    return { ok: false, refusal: refuse('unsupported', 'unknown-part-shape',
+      `${id} does not name a tool-result part a partial keep could rewrite`) };
+  }
+  const payload = opencodeTextPayload(resultPart);
+  if (payload === null) {
+    return { ok: false, refusal: refuse('unsupported', 'partial-keep-non-text',
+      `the plan would keep lines of ${id}, whose result is not text this host can carry; `
+      + 'the unit keeps whole') };
+  }
+  const kept = partialKeepText(partialKeep);
+  if (kept.status === 'refused') {
+    return { ok: false, refusal: refuse('unsupported', kept.code,
+      `${id}: ${kept.detail}; the unit keeps whole`) };
+  }
+  if (kept.sourceText !== payload.text) {
+    return { ok: false, refusal: refuse('unsupported', 'partial-keep-unrepresentable',
+      `the archive of ${id} describes other text than its live result, so the kept lines `
+      + 'cannot be re-emitted; the unit keeps whole') };
+  }
+  return {
+    ok: true,
+    value: {
+      entryIndex: resultSite.entryIndex,
+      partIndex: resultSite.partIndex,
+      part: withResultText(resultPart, { text: kept.text, encoding: payload.encoding }),
+      keptText: kept.text,
+    },
+  };
+}
+
+/**
+ * Where a receipt anchored in one input message lands: before the j-th output
+ * message, or after it.
+ */
+interface OutputSlot {
+  readonly index: number;
+  readonly side: 'before' | 'after';
+}
+
+/** The array the removal leaves, and where each input message's slot landed in it. */
+interface RevertOutput {
+  readonly output: readonly OpencodeMessage[];
+  readonly slotOfInputEntry: ReadonlyMap<number, OutputSlot>;
+}
+
+/**
+ * The array the plan's removals leave, in input order. An untouched message is
+ * the input's own object; a message that lost or rewrote parts is rebuilt around
+ * its surviving part objects, so no prefix byte changes — only the wrapper.
+ */
+function buildRevertOutput(
+  messages: readonly OpencodeMessage[],
+  removedParts: ReadonlyMap<number, ReadonlySet<number>>,
+  replacedParts: ReadonlyMap<number, ReadonlyMap<number, OpencodeToolResultPart>>,
+): RevertOutput {
   const output: OpencodeMessage[] = [];
-  /** Where a receipt anchored in one input message lands: before the j-th output message, or after it. */
-  const slotOfInputEntry = new Map<number, { readonly index: number; readonly side: 'before' | 'after' }>();
+  const slotOfInputEntry = new Map<number, OutputSlot>();
   for (let entryIndex = 0; entryIndex < messages.length; entryIndex += 1) {
     const message = messages[entryIndex];
     if (message === undefined) continue; // unreachable: index < messages.length
@@ -2410,18 +2667,24 @@ export function deriveOpencodeRevert(
     slotOfInputEntry.set(entryIndex, { index: output.length, side: 'after' });
     output.push({ ...message, content: kept });
   }
+  return { output, slotOfInputEntry };
+}
 
-  /**
-   * Where a receipt anchored on this input message lands. An assistant message
-   * with tool calls and the `tool` messages that answer them are one
-   * provider-shape group: a user receipt inside it makes the host rebuild the
-   * call as `Tool result missing` and emit the real result after the receipt,
-   * where it is an orphan `tool` message. An anchor on any node of that
-   * assistant message therefore lands after the group's last result message.
-   */
-  const receiptSlotOf = (
-    entryIndex: number,
-  ): { readonly index: number; readonly side: 'before' | 'after' } | undefined => {
+/**
+ * The finder that places a receipt anchored on an input message (plan §4).
+ *
+ * An assistant message with tool calls and the `tool` messages that answer them
+ * are one provider-shape group: a user receipt inside it makes the host rebuild
+ * the call as `Tool result missing` and emit the real result after the receipt,
+ * where it is an orphan `tool` message. An anchor on any node of that assistant
+ * message therefore lands after the group's last result message.
+ */
+function receiptSlotsOf(
+  messages: readonly OpencodeMessage[],
+  results: ReadonlyMap<string, readonly ResultSite[]>,
+  slotOfInputEntry: ReadonlyMap<number, OutputSlot>,
+): (entryIndex: number) => OutputSlot | undefined {
+  return (entryIndex: number): OutputSlot | undefined => {
     const message = messages[entryIndex];
     if (message?.role === 'assistant') {
       let lastResult = -1;
@@ -2437,36 +2700,69 @@ export function deriveOpencodeRevert(
     }
     return slotOfInputEntry.get(entryIndex);
   };
+}
 
+/** One receipt this pass appends, at the boundary where it lands. */
+interface PendingReceipt {
+  readonly message: OpencodeMessage;
+  readonly recallId: string;
+  /** The append's plan index: the tie-break when one recall appears twice. */
+  readonly order: number;
+}
+
+/** What the receipt placement reads: this pass's lines and the array they land in. */
+interface ReceiptPlacementView {
+  readonly revert: ValidatedRevert;
+  readonly intent: ApplyRequest['intent'];
+  readonly forgotten: readonly string[];
+  readonly receiptTexts: readonly string[];
+  readonly arrayReceipts: readonly (ExistingReceipt | undefined)[];
+  readonly output: readonly OpencodeMessage[];
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+  readonly receiptSlotOf: (entryIndex: number) => OutputSlot | undefined;
+}
+
+/** The receipts this pass places, and the array they were placed in. */
+interface ReceiptPlacement {
+  /** The receipt message each append contributes, aligned with the plan's appends. */
+  readonly appendMessages: readonly (OpencodeMessage | null)[];
+  /** The receipt messages at each boundary index of `output`. */
+  readonly placements: ReadonlyMap<number, readonly OpencodeMessage[]>;
+  /** The array with every reused line whose bytes this pass pins replaced in its own slot. */
+  readonly output: readonly OpencodeMessage[];
+}
+
+/**
+ * One receipt message per append, each placed at the boundary its anchor names.
+ *
+ * A line the observed array already carries is the append's receipt: reusing the
+ * message keeps one line per recall id across a host rebuild. A line whose bytes
+ * this pass must change (an older writer's line with no pass segment) is replaced
+ * in its own slot, never appended beside itself.
+ */
+function placeRevertReceipts(view: ReceiptPlacementView): RevertStep<ReceiptPlacement> {
+  const {
+    revert, intent, forgotten, receiptTexts, arrayReceipts, output, locationByNode, receiptSlotOf,
+  } = view;
   /**
    * Where a receipt lands, as one boundary index in `output`: `k` means
    * "before output[k]". A slot that lands after output[i] and one that lands
    * before output[i + 1] are the same boundary, and therefore one group.
    */
-  const pendingAt = new Map<number, {
-    readonly message: OpencodeMessage;
-    readonly recallId: string;
-    /** The append's plan index: the tie-break when one recall appears twice. */
-    readonly order: number;
-  }[]>();
-  /**
-   * One receipt message per append. A line the observed array already carries
-   * is the append's receipt: reusing the message keeps one line per recall id
-   * across a host rebuild. A line whose bytes this pass must change (an older
-   * writer's line with no pass segment) is replaced in its own slot, never
-   * appended beside itself.
-   */
+  const pendingAt = new Map<number, PendingReceipt[]>();
   const appendMessages: (OpencodeMessage | null)[] = revert.appends.map(() => null);
   const replacedReceipts = new Map<OpencodeMessage, OpencodeMessage>();
   for (const [n, append] of revert.appends.entries()) {
     const forgottenId = forgotten[n];
     const text = receiptTexts[n];
     if (forgottenId === undefined || text === undefined) {
-      return refuse('host-error', 'node-missing', 'a receipt names no forgotten node');
+      return { ok: false, refusal: refuse('host-error', 'node-missing',
+        'a receipt names no forgotten node') };
     }
     const recallId = recallIdOfReceiptLine(text);
     if (recallId === null) {
-      return refuse('host-error', 'node-missing', `receipt ${append.noteId} names no recall id`);
+      return { ok: false, refusal: refuse('host-error', 'node-missing',
+        `receipt ${append.noteId} names no recall id`) };
     }
     const arrayReceipt = arrayReceipts[n];
     if (arrayReceipt !== undefined) {
@@ -2493,8 +2789,8 @@ export function deriveOpencodeRevert(
       const location = locationByNode.get(append.afterNodeId);
       const slot = location === undefined ? undefined : receiptSlotOf(location.entryIndex);
       if (slot === undefined) {
-        return refuse('host-error', 'node-missing',
-          `receipt ${append.noteId} anchors on a node this array does not hold`);
+        return { ok: false, refusal: refuse('host-error', 'node-missing',
+          `receipt ${append.noteId} anchors on a node this array does not hold`) };
       }
       boundary = slot.side === 'before' ? slot.index : slot.index + 1;
     }
@@ -2503,91 +2799,145 @@ export function deriveOpencodeRevert(
     pendingAt.set(boundary, group);
   }
   // A replaced line keeps its own slot; every other message stays by reference.
-  if (replacedReceipts.size > 0) {
-    for (let position = 0; position < output.length; position += 1) {
-      const message = output[position];
-      if (message === undefined) continue;
-      const replacement = replacedReceipts.get(message);
-      if (replacement !== undefined) output[position] = replacement;
-    }
-  }
-
-  /**
-   * The messages at each boundary, in wire order: every receipt already sitting
-   * there (an earlier pass in this request, or a host rebuild that kept the
-   * line) plus this pass's receipts (1g FIX 1).
-   *
-   * **The key is the receipt's recall id.** It does not change with the event,
-   * the line itself carries it, and it makes the group's order independent of
-   * which subset the latest plan re-applied. In the 1g run a pass re-applied
-   * one of three receipts and its re-rendered line landed at the head of the
-   * group, permuting indices 150-152 while every byte was otherwise identical;
-   * a later pass that re-applied all three restored the first order. Here a
-   * line is placed where its key already sorts: after its own line when the
-   * array carries the same recall (the same line re-rendered, first appearance
-   * first), else before the first receipt with a greater key, else after the
-   * group. An existing receipt is never moved, so the plan's survivor order is
-   * unchanged and the prefix up to the group keeps every byte.
-   */
-  const placements = new Map<number, OpencodeMessage[]>();
-  const receiptRecallAt = (index: number): string | null => {
-    const message = output[index];
-    return message === undefined ? null : receiptRecallIdOfMessage(message);
+  const placedOutput = replacedReceipts.size === 0
+    ? output
+    : output.map(message => replacedReceipts.get(message) ?? message);
+  return {
+    ok: true,
+    value: {
+      appendMessages,
+      placements: placeReceiptGroups(pendingAt, placedOutput),
+      output: placedOutput,
+    },
   };
+}
+
+/** The recall id the receipt line at this index of the array names, or `null`. */
+function receiptRecallAt(output: readonly OpencodeMessage[], index: number): string | null {
+  const message = output[index];
+  return message === undefined ? null : receiptRecallIdOfMessage(message);
+}
+
+/**
+ * The end of the run of receipt lines already sitting at this boundary.
+ *
+ * A pass that inserted at the same anchor put them at the boundary and they only
+ * move forward with the messages, so the run starts there; scanning backward
+ * would reach a different group anchored on an earlier message.
+ */
+function receiptRunEnd(output: readonly OpencodeMessage[], boundary: number): number {
+  let end = boundary;
+  while (end < output.length && receiptRecallAt(output, end) !== null) end += 1;
+  return end;
+}
+
+/**
+ * Where one receipt goes inside the run of lines already at its boundary: after
+ * its own line when the array carries the same recall (the same line re-rendered,
+ * first appearance first), else before the first receipt with a greater key, else
+ * after the run. An existing receipt is never moved, so the plan's survivor order
+ * is unchanged and the prefix up to the group keeps every byte.
+ */
+function receiptInsertionIndex(
+  output: readonly OpencodeMessage[], boundary: number, runEnd: number, recallId: string,
+): number {
+  if (runEnd <= boundary) return boundary;
+  let exact = -1;
+  let greater = -1;
+  for (let index = boundary; index < runEnd; index += 1) {
+    const other = receiptRecallAt(output, index);
+    if (other === null) continue;
+    if (other === recallId) exact = index;
+    else if (greater < 0 && other > recallId) greater = index;
+  }
+  return exact >= 0 ? exact + 1 : greater >= 0 ? greater : runEnd;
+}
+
+/**
+ * The messages at each boundary, in wire order: every receipt already sitting
+ * there (an earlier pass in this request, or a host rebuild that kept the line)
+ * plus this pass's receipts (1g FIX 1).
+ *
+ * **The key is the receipt's recall id.** It does not change with the event, the
+ * line itself carries it, and it makes the group's order independent of which
+ * subset the latest plan re-applied. In the 1g run a pass re-applied one of
+ * three receipts and its re-rendered line landed at the head of the group,
+ * permuting indices 150-152 while every byte was otherwise identical; a later
+ * pass that re-applied all three restored the first order. Here a line is placed
+ * where its key already sorts (`receiptInsertionIndex`), so a group is rebuilt in
+ * key order however few of its lines the latest plan re-applied, and an existing
+ * receipt is never moved.
+ */
+function placeReceiptGroups(
+  pendingAt: ReadonlyMap<number, readonly PendingReceipt[]>,
+  output: readonly OpencodeMessage[],
+): ReadonlyMap<number, readonly OpencodeMessage[]> {
+  const placements = new Map<number, OpencodeMessage[]>();
   for (const boundary of [...pendingAt.keys()].sort((left, right) => left - right)) {
-    const group = pendingAt.get(boundary) ?? [];
-    group.sort((left, right) => (left.recallId === right.recallId
-      ? left.order - right.order
-      : left.recallId < right.recallId ? -1 : 1));
+    const group = [...(pendingAt.get(boundary) ?? [])].sort((left, right) =>
+      (left.recallId === right.recallId
+        ? left.order - right.order
+        : left.recallId < right.recallId ? -1 : 1));
+    const runEnd = receiptRunEnd(output, boundary);
     for (const item of group) {
-      // The run is the receipts already sitting at this boundary. A pass that
-      // inserted at the same anchor put them at the boundary and they only move
-      // forward with the messages, so the run starts there; scanning backward
-      // would reach a different group anchored on an earlier message.
-      let end = boundary;
-      while (end < output.length && receiptRecallAt(end) !== null) end += 1;
-      let at = boundary;
-      if (end > boundary) {
-        let exact = -1;
-        let greater = -1;
-        for (let index = boundary; index < end; index += 1) {
-          const other = receiptRecallAt(index);
-          if (other === null) continue;
-          if (other === item.recallId) exact = index;
-          else if (greater < 0 && other > item.recallId) greater = index;
-        }
-        at = exact >= 0 ? exact + 1 : greater >= 0 ? greater : end;
-      }
+      const at = receiptInsertionIndex(output, boundary, runEnd, item.recallId);
       const placed = placements.get(at) ?? [];
       placed.push(item.message);
       placements.set(at, placed);
     }
   }
+  return placements;
+}
 
+/**
+ * The derived array: at each boundary, its receipts first, then the output
+ * message the boundary precedes. A receipt at `output.length` lands last.
+ */
+function interleaveReceipts(
+  output: readonly OpencodeMessage[],
+  placements: ReadonlyMap<number, readonly OpencodeMessage[]>,
+): OpencodeMessage[] {
   const derived: OpencodeMessage[] = [];
   for (let position = 0; position <= output.length; position += 1) {
     derived.push(...(placements.get(position) ?? []));
     const message = output[position];
     if (message !== undefined) derived.push(message);
   }
+  return derived;
+}
 
-  // Reasoning bookkeeping (ISSUE-256 item 4): every reasoning part the input
-  // carried must come back exactly once, in transcript order, as the same host
-  // object. A plan never forgets a reasoning part: dropping the thinking chain
-  // would ship a request whose reasoning no longer matches the conversation
-  // that produced it, so the mismatch refuses `reasoning-loss` by name instead
-  // of letting the removal stage.
-  const reasoningProblem = reasoningMismatch(reasoningSites(messages), reasoningSites(derived));
-  if (reasoningProblem !== null) {
-    return refuse('host-error', 'reasoning-loss', reasoningProblem);
-  }
+/** What the derived array is proven against. */
+interface DerivationView {
+  readonly derived: readonly OpencodeMessage[];
+  readonly messages: readonly OpencodeMessage[];
+  readonly output: readonly OpencodeMessage[];
+  readonly sessionId: string;
+  readonly snapshotIds: readonly string[];
+  readonly cut: number;
+  readonly locationByNode: ReadonlyMap<string, NodeLocation>;
+  readonly removedParts: ReadonlyMap<number, ReadonlySet<number>>;
+  readonly replacedParts: ReadonlyMap<number, ReadonlyMap<number, OpencodeToolResultPart>>;
+  readonly forgotten: readonly string[];
+  readonly keptTexts: ReadonlyMap<NodeId, string>;
+  readonly appendMessages: readonly (OpencodeMessage | null)[];
+  readonly revert: ValidatedRevert;
+}
 
-  // The result must project back to exactly the claim the plan made: the host
-  // messages before the cut untouched, every surviving host node kept, the
-  // forgotten nodes gone (a partial keep's unit stays, carrying only its kept
-  // lines) and one receipt per append. A declaration stand-in may have vanished
-  // with the last call it declared — it never owned a host byte — but a host
-  // part or unit may not.
+/**
+ * The result must project back to exactly the claim the plan made: the host
+ * messages before the cut untouched, every surviving host node kept, the
+ * forgotten nodes gone (a partial keep's unit stays, carrying only its kept
+ * lines) and one receipt per append. A declaration stand-in may have vanished
+ * with the last call it declared — it never owned a host byte — but a host part
+ * or unit may not.
+ *
+ * Returns the refusal the derived array earns, or `null` when it proves the plan.
+ */
+function derivedRefusalOf(view: DerivationView): OpencodeDerivationRefusal | null {
+  const {
+    derived, messages, output, sessionId, snapshotIds, cut, locationByNode, removedParts,
+    replacedParts, forgotten, keptTexts, appendMessages, revert,
+  } = view;
   let derivedLocations: readonly NodeLocation[];
   try {
     derivedLocations = projectEntries(derived, sessionId);
@@ -2636,7 +2986,9 @@ export function deriveOpencodeRevert(
         `the derived array does not carry the kept lines of ${id}`);
     }
   }
-  const lost = lostKeptNode(revert.survivors, { messages, derived, derivedIds: derivedSet, locationByNode });
+  const lost = lostKeptNode(revert.survivors, {
+    messages, derived, derivedIds: derivedSet, locationByNode,
+  });
   if (lost !== null) {
     return refuse('host-error', 'node-missing', `the derived array lost the kept node ${lost}`);
   }
@@ -2647,6 +2999,97 @@ export function deriveOpencodeRevert(
         `receipt ${append.noteId} does not appear exactly once in the derived array`);
     }
   }
+  return null;
+}
+
+/**
+ * The array one approved revert leaves (plan §4). Pure: it reads `messages`,
+ * never writes them, and the same inputs always produce a deep-equal array.
+ *
+ * The derivation is a sequence of named steps, each a private helper: the plan
+ * is admitted, the array projected, the receipt lines rendered, a replay of this
+ * intent answered, the approved revision matched, the forgotten nodes proven,
+ * the removals planned, the receipts placed, and the result checked. Every step
+ * decides its refusal before it writes, so a refused plan leaves the caller's
+ * array untouched.
+ */
+export function deriveOpencodeRevert(
+  request: ApplyRequest, messages: readonly OpencodeMessage[],
+  index: OpencodeAppliedPlanIndex = new Map(),
+  closedEpisodeNodes: ReadonlySet<NodeId> | null = null,
+): OpencodeDerivation {
+  const admitted = admitRevert(request, index);
+  if (!admitted.ok) return admitted.refusal;
+  const { intent, revert, sessionId } = admitted.value;
+  const { application } = request;
+
+  const projected = projectRevertArray(messages, sessionId);
+  if (!projected.ok) return projected.refusal;
+  const { currentIds, locationByNode, results } = projected.value;
+
+  const partialKeeps = admittedPartialKeeps(application);
+  if (!partialKeeps.ok) return partialKeeps.refusal;
+
+  const restorations = restorationsIn(messages, sessionId);
+  const receipts = renderRevertReceipts({
+    revert, intent, messages, index, currentIds, locationByNode, restorations,
+    records: new Map(application.appendRecords.map(record => [record.recordId, record])),
+    existingReceipts: existingReceiptsByRecall(messages, intent.intentId),
+  });
+  if (!receipts.ok) return receipts.refusal;
+  const {
+    texts: receiptTexts, arrayReceipts, renderedByRecall, recallByForgotten,
+  } = receipts.value;
+
+  const replay = replayDerivationOf({
+    messages, intent, revert, receiptTexts, renderedByRecall, restorations, currentIds,
+    partialKeeps: partialKeeps.value, locationByNode,
+  });
+  if (replay !== null) return replay;
+
+  const approved = approvedSnapshotIds(messages, sessionId, currentIds, revert, partialKeeps.value);
+  if (!approved.ok) return approved.refusal;
+  const snapshotIds = approved.value;
+
+  const cutPlan = forgottenNodesOf(revert, snapshotIds);
+  if (!cutPlan.ok) return cutPlan.refusal;
+  const { cut, forgotten } = cutPlan.value;
+
+  const removals = planRevertRemovals({
+    messages, sessionId, forgotten, locationByNode, partialKeeps: partialKeeps.value,
+    recallByForgotten, restorations, currentIds, index, closedEpisodeNodes,
+  });
+  if (!removals.ok) return removals.refusal;
+  const { removedParts, replacedParts, keptTexts } = removals.value;
+
+  const built = buildRevertOutput(messages, removedParts, replacedParts);
+  const placed = placeRevertReceipts({
+    revert, intent, forgotten, receiptTexts, arrayReceipts,
+    output: built.output, locationByNode,
+    receiptSlotOf: receiptSlotsOf(messages, results, built.slotOfInputEntry),
+  });
+  if (!placed.ok) return placed.refusal;
+  const { appendMessages, placements, output } = placed.value;
+
+  const derived = interleaveReceipts(output, placements);
+
+  // Reasoning bookkeeping (ISSUE-256 item 4): every reasoning part the input
+  // carried must come back exactly once, in transcript order, as the same host
+  // object. A plan never forgets a reasoning part: dropping the thinking chain
+  // would ship a request whose reasoning no longer matches the conversation
+  // that produced it, so the mismatch refuses `reasoning-loss` by name instead
+  // of letting the removal stage.
+  const reasoningProblem = reasoningMismatch(reasoningSites(messages), reasoningSites(derived));
+  if (reasoningProblem !== null) {
+    return refuse('host-error', 'reasoning-loss', reasoningProblem);
+  }
+
+  const problem = derivedRefusalOf({
+    derived, messages, output, sessionId, snapshotIds, cut, locationByNode, removedParts,
+    replacedParts, forgotten, keptTexts, appendMessages, revert,
+  });
+  if (problem !== null) return problem;
+
   return {
     status: 'staged', messages: derived, receiptTexts: renderedByRecall,
     restores: [...restorations.values()],

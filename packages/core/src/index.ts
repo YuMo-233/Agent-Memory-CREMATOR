@@ -121,6 +121,11 @@ export { SqliteLedger } from './ledger/sqlite-ledger.js';
 // `payload_json` and disagreeing with the product about a corrupt row
 // (ISSUE-1076).
 export { decodeEntry } from './ledger/event-store.js';
+// The journal files' one bounded tail reader (ISSUE-1428 / ADR-0144): the dsh
+// and OpenCode journal modules used to keep a copy each. It lives under
+// `ledger/` because the purity gate (PRD S7) lets only the ledger touch
+// `node:fs`, and both adapters import it from here.
+export { readRecentJournal } from './ledger/journal-tail.js';
 // The injected source lane (PRD §6.7, the two-device safety rule; chunk C7): a
 // host that holds the files hands the ledger this reader, and a miss falls back
 // to re-reading the unchanged source under the manifest's own hash.

@@ -254,6 +254,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** The header slice the same-origin proof reads: a Fetch request or the
+ * equivalent adapter over a Node request. */
+export interface SameOriginHeaders {
+  readonly headers: { get(name: string): string | null };
+}
+
 /**
  * Whether a write carries the browser's same-origin proof. The host's `/api`
  * route compares the Origin a browser attaches to a non-GET request against
@@ -267,7 +273,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * is the other layer — it admits only a loopback hostname, the listener's own
  * bind literal, or a declared `trustedHosts` authority.
  */
-function hasSameOriginProof(request: Request): boolean {
+export function hasSameOriginProof(request: SameOriginHeaders): boolean {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');
   if (origin === null || host === null) return false;

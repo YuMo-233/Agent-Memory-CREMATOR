@@ -142,7 +142,7 @@ export type {
 // persisted round. Exported so a rig or a host can drive each seam directly.
 export { applyPrunePass } from './prune-apply.js';
 export type { PruneApplyEngine, PruneApplyOptions } from './prune-apply.js';
-export { PruneWindowTrigger } from './prune-trigger.js';
+export { PruneWindowTrigger } from '@cremator/core';
 export { PRUNE_ROUND_FILE, readPruneRound, readPruneTriggerState,
   readWithheldUnitIds, writePruneRound } from './prune-round-store.js';
 export { DSH_PARITY_CHECKLIST } from './parity.js';
