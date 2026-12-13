@@ -2129,6 +2129,13 @@
               noteManual({ busy: false, note: label + ': ' + refusal });
               return;
             }
+            // A seam that answers a plain error sentence is this chat's own
+            // answer, never the "did not run" fallthrough.
+            if (result && result.ok === false && typeof result.error === 'string'
+              && result.error.length > 0) {
+              noteManual({ busy: false, note: label + ': ' + result.error });
+              return;
+            }
             if (admitted(result)) {
               noteManual({ busy: false,
                 note: label + ': started. Its answer is a turn of its own.' });

@@ -9052,7 +9052,7 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
        * A registry with no `list` is an older host, where the first
        * registration stands because the surface cannot be read back.
        */
-      let ensureCremateCommand: ((agent?: unknown) => void) | undefined;
+      let ensureCremateCommand: ((agent?: unknown) => boolean) | undefined;
       /**
        * Re-register without the presence check (ISSUE-603). The client keeps a
        * per-session catalog snapshot and only re-pulls it on `commands/change`,
@@ -9105,20 +9105,33 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
             return undefined;
           }
         };
-        ensureCremateCommand = (agent?: unknown): void => {
+        /**
+         * A registration emits `commands/change` from inside itself, so a guard
+         * is what stops the refresh from re-entering its own registration.
+         */
+        let refreshingCommands = false;
+        /** Returns `true` only when this call disposed and registered again. */
+        ensureCremateCommand = (agent?: unknown): boolean => {
           // No agent names no surface: at apply the entry is written once.
           const present = agent === undefined ? undefined : listedFor(agent);
-          if (present === true) return;
+          if (present === true) return false;
           // With no readable surface, a second register could double the entry,
           // so an unreadable host keeps its one registration.
-          if (present === undefined && surface.unregister !== undefined) return;
-          disposeCommandSurface(surface);
+          if (present === undefined && surface.unregister !== undefined) return false;
+          if (refreshingCommands) return false;
+          refreshingCommands = true;
           try {
-            registerCommandSurface(surface, command => commands.register(command));
-          } catch (error) {
-            // A refused registration is a missing menu entry, never a failed
-            // mount; the typed message still reaches the same pass.
-            warn(`command registration: ${error instanceof Error ? error.message : String(error)}`);
+            disposeCommandSurface(surface);
+            try {
+              registerCommandSurface(surface, command => commands.register(command));
+            } catch (error) {
+              // A refused registration is a missing menu entry, never a failed
+              // mount; the typed message still reaches the same pass.
+              warn(`command registration: ${error instanceof Error ? error.message : String(error)}`);
+            }
+            return true;
+          } finally {
+            refreshingCommands = false;
           }
         };
         ensureCremateCommand();
@@ -9131,11 +9144,17 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
          * cannot see.
          */
         forceCremateCommand = (): void => {
-          disposeCommandSurface(surface);
+          if (refreshingCommands) return;
+          refreshingCommands = true;
           try {
-            registerCommandSurface(surface, command => commands.register(command));
-          } catch (error) {
-            warn(`command re-registration: ${error instanceof Error ? error.message : String(error)}`);
+            disposeCommandSurface(surface);
+            try {
+              registerCommandSurface(surface, command => commands.register(command));
+            } catch (error) {
+              warn(`command re-registration: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          } finally {
+            refreshingCommands = false;
           }
         };
         // A rebuilt surface is announced by name on the host's own event. It
@@ -9145,8 +9164,15 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
         // nothing when the command is present.
         try {
           ctx.on('commands/change', () => {
+            // The refresh registers again, and that registration emits this
+            // same event from inside the guard: the running refresh answers it.
+            if (refreshingCommands) return;
             for (const agent of seenAgents) {
-              try { ensureCremateCommand?.(agent); }
+              try {
+                // One re-registration re-pulls the client's catalog, so the
+                // remaining agents keep their entry as it is.
+                if (ensureCremateCommand?.(agent) === true) break;
+              }
               catch (error) {
                 warn(`command refresh: ${error instanceof Error ? error.message : String(error)}`);
               }
