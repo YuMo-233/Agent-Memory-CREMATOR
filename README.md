@@ -100,39 +100,40 @@ Install with `npm install cremator-dsh` or `npm install cremator-opencode`;
 
 ## Changelog
 
+### 0.2.5 (2026-12-14)
+
+- On dsh, a command change the host announces re-registers the command set once; a refresh no longer re-enters itself.
+- On dsh, an answer that carries only an error sentence now appears on the press note as written, instead of "the command did not run in this chat."
+
 ### 0.2.4 (2026-12-14)
 
-- On dsh, after a cold start the `forget` and `necromancy` tools appear as soon as the host supplies its tools service; automatic pruning still runs at once (GitHub issue #12).
-- A second dsh mount on the same root keeps `forget` and `necromancy`: unloading the first mount hands the tools over instead of removing them.
-- A tool-result pruner the dsh host publishes after the mount is kept and used by the next removal.
-- A dsh command set that fails partway leaves no earlier command registered, and tool cleanup keeps going when one unregister throws.
-- On dsh, a command change the host announces re-registers the command set once; a refresh no longer re-enters itself.
-- On dsh, a window or model change in settings reaches a running session without a restart; the window is asked per provider-and-model pair, no boundary waits for the answer, and while the number is unknown the popover shows the default and nothing automatic is armed.
-- A dsh cremate press starts while the chat has a turn open: the popover queues the marker turn instead of reporting that it could not reach dsh, and the command card answers "queued" instead of staying open. A press note stays with the session that made it.
-- On dsh, an answer that carries only an error sentence now appears on the press note as written, instead of "the command did not run in this chat."
-- On opencode, a parent lookup that fails no longer lets a child session save its own settings.
-- A refused core pass keeps the refusal's code and detail.
+- On dsh, `forget` and `necromancy` appear as soon as the host supplies its tools after a cold start, and stay when a second mount takes over the same root (GitHub issue #12).
+- On dsh, a tool-result pruner the host publishes late is kept and used by the next removal.
+- On dsh, a command set that fails partway leaves nothing registered, and cleanup finishes even when one unregister throws.
+- On dsh, a window or model change in settings reaches a running session without a restart.
+- On dsh, a cremate press during an open turn is queued, not refused.
+- On opencode, a child session can no longer save its own settings when the parent lookup fails.
+- A refused core pass keeps its code and detail.
 
 ### 0.2.3 (2026-12-12)
 
-- A held tier-2 stop now names a queued tier 2 on the status row, not stood-down.
-- A landed fold writes one replacement message and no longer reprints the rows it replaced.
+- A held tier-2 stop now says "queued" on the status row, not "stood down".
+- A landed fold writes one message and no longer reprints what it replaced.
 - Two profiles on one root keep their own saved numbers.
-- Reset, save-as-default and the per-model record apply to the running session at the save.
-- A load or a window change resets only the settings the window makes invalid; the status line names each.
-- The test fixture carries the tool schema the wire carries, so exact fold counts are no longer 29 tokens low.
+- Reset, save-as-default and the per-model record reach the running session when saved.
+- A window change resets only the settings it makes invalid; the status line names each.
+- Test fixtures carry the tool schema the wire sends, so exact fold counts are no longer 29 tokens low.
 
 ### 0.2.2 (2026-12-12)
 
-- A keep that spans past the row now keeps the whole row; a later miss upgrades a path from unknown.
+- A keep that spans past a row keeps the whole row, and a later miss upgrades an unknown path.
 - The growth rule stands down on the line and fires at line + 1.
 - A fold receipt is judged by its tombstone shape, not its opening words.
-- Tier lines derive from the stored share, so they land on exact tokens in the panel and in the opencode mirror; the tier-1 target carries the tier line.
-- Tier 3 refuses a prefix it cannot project and a summary the stream never finished; a recall names the fold or summary that covers the unit.
-- A rebuild mark dies with its baseline; a drop boundary defers the next baseline; a single-tier baseline a local estimate set re-bases.
-- dsh: tier-1 rebuild copies are hidden from the transcript; the summary card is priced on the fold card's population and meter.
-- opencode: a cold compaction opens the session and applies its settled removals; a restored baseline re-arms when its scale moved; a saved request is invalidated on cold rewrite or deletion.
-- bench and checks: the removed entry-apply lane is no longer counted; `--kill-ms` refuses a non-integer or non-positive value; `check:worktrees` flags only a link pointing outside its worktree, and bans links to `node_modules`.
+- Tier lines come from the stored share and land on exact tokens in the panel and the opencode mirror.
+- Tier 3 refuses a prefix it cannot project and a summary the stream never finished.
+- A rebuild mark dies with its baseline; a drop boundary defers the next one.
+- dsh: tier-1 rebuild copies are hidden from the transcript. opencode: a cold compaction applies its settled removals.
+- Smaller fixes in bench and checks.
 
 ### 0.2.1 (2026-12-11)
 
