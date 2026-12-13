@@ -100,16 +100,13 @@ Install with `npm install cremator-dsh` or `npm install cremator-opencode`;
 
 ## Changelog
 
-### 0.2.5 (2026-12-14)
-
-- On dsh, a command change the host announces re-registers the command set once; a refresh no longer re-enters itself.
-- On dsh, an answer that carries only an error sentence now appears on the press note as written, instead of "the command did not run in this chat."
-
 ### 0.2.4 (2026-12-14)
 
 - On dsh, `forget` and `necromancy` appear as soon as the host supplies its tools after a cold start, and stay when a second mount takes over the same root (GitHub issue #12).
 - On dsh, a tool-result pruner the host publishes late is kept and used by the next removal.
 - On dsh, a command set that fails partway leaves nothing registered, and cleanup finishes even when one unregister throws.
+- On dsh, a command change the host announces re-registers the command set once; a refresh no longer re-enters itself.
+- On dsh, an answer that carries only an error sentence now appears on the press note as written, instead of "the command did not run in this chat."
 - On dsh, a window or model change in settings reaches a running session without a restart.
 - On dsh, a cremate press during an open turn is queued, not refused.
 - On opencode, a child session can no longer save its own settings when the parent lookup fails.
