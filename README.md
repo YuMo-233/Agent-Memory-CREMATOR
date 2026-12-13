@@ -100,6 +100,17 @@ Install with `npm install cremator-dsh` or `npm install cremator-opencode`;
 
 ## Changelog
 
+### 0.2.4 (2026-12-14)
+
+- On dsh, after a cold start the `forget` and `necromancy` tools appear as soon as the host supplies its tools service; automatic pruning still runs at once (GitHub issue #12).
+- A second dsh mount on the same root keeps `forget` and `necromancy`: unloading the first mount hands the tools over instead of removing them.
+- A tool-result pruner the dsh host publishes after the mount is kept and used by the next removal.
+- A dsh command set that fails partway leaves no earlier command registered, and tool cleanup keeps going when one unregister throws.
+- On dsh, a window or model change in settings reaches a running session without a restart; the window is asked per provider-and-model pair, no boundary waits for the answer, and while the number is unknown the popover shows the default and nothing automatic is armed.
+- A dsh cremate press starts while the chat has a turn open: the popover queues the marker turn instead of reporting that it could not reach dsh, and the command card answers "queued" instead of staying open. A press note stays with the session that made it.
+- On opencode, a parent lookup that fails no longer lets a child session save its own settings.
+- A refused core pass keeps the refusal's code and detail.
+
 ### 0.2.3 (2026-12-12)
 
 - A held tier-2 stop now names a queued tier 2 on the status row, not stood-down.
