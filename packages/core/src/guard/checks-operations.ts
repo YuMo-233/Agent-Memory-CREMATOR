@@ -5,61 +5,30 @@ import { reporter } from "./context.js";
 import { checkEpisode } from "./checks-episodes.js";
 import { FORGET_RULE_ID } from "./checks-forget.js";
 
-/**
- * A verdict or proof removal is applied by checkpoint-revert (ADR-0007), never
- * by an in-place rewrite. The flag is absent on hosts that do not declare the
- * seam; absence is a refusal, not an assumption (ADR-0018 §3).
- */
 function declaresRevert(c: CheckContext): boolean {
   return c.value.capabilities.revertHistory === true;
 }
 
-/**
- * The refusal names the missing seam, never "no application path" (ADR-0018 §5):
- * a supervisor who wants the refused op must first declare a truthful seam.
- */
 function namesSeam(what: string): string {
   return `${what} requires the programmatic revert seam`;
 }
 
-/**
- * A `proof` op is the one op whose rule id is not its own kind: a proof plan
- * carries the byte fact's own rule id (`stale-read`, `superseded-read`), and the
- * op is admitted only under the rule that names the same fact (ADR-0018 §7).
- * The exemption is this narrow on purpose — every other kind keeps `wrong-rule`
- * exactly as before.
- */
 function proofUnderItsRule(plan: RulePlan, op: Operation): boolean {
   return op.kind === "proof"
     && (PROOF_RULE_IDS as readonly string[]).includes(plan.ruleId)
     && plan.ruleId === op.proofKind;
 }
 
-/**
- * A manual forget plans under its own rule id but travels the verdict lane's
- * `verdict` operation (PRD §6.2; ISSUE-045 chunk C1): the operation is the one
- * that applies by checkpoint-revert and renders a receipt, and a manual forget
- * is exactly that removal with the human as its source. The pairing is admitted
- * only on a forget event, where `checks-forget` re-derives the request and
- * refuses any plan naming another unit; on every other event the forget rule id
- * is still `wrong-rule` here and `invalid-plan` there.
- */
 function forgetUnderItsRule(c: CheckContext, plan: RulePlan, op: Operation): boolean {
   return op.kind === "verdict" && plan.ruleId === FORGET_RULE_ID && c.value.input.kind === "forget";
 }
 
-// The entry-time cap has no validation branch: ADR-0014 (2026-10-23) scrapped it.
-// A `cap` operation is declaration-only in the type vocabulary; no rule the
-// product registers emits one, and the candidate builder refuses it.
 function noteMatches(note: Note, op: Operation): boolean {
   switch (op.kind) {
     case "cap": return note.kind === "cap-marker" && note.removalId === op.removalId;
     case "seal": return note.kind === "negative-fact" && note.episodeId === op.episodeId;
-    // A verdict removal is paired with the receipt that replaces its unit.
     case "verdict": return note.kind === "receipt" && note.removalId === op.removalId
       && note.unitId === op.unitId;
-    // A proof removal is paired with its proof receipt, and the receipt's own
-    // byte fact must be the op's (ADR-0018). C4 re-derives the burn itself.
     case "proof": return note.kind === "proof-receipt" && note.removalId === op.removalId
       && note.unitId === op.unitId && note.proofKind === op.proofKind;
   }
@@ -102,15 +71,11 @@ export function checkOperations(c: CheckContext, plans: readonly RulePlan[]): vo
         }
       }
       if (op.kind === "seal" && op.mode === "replace") {
-        // ADR-0018 §4: replace-mode seal stays refused and the refusal names the
-        // seam, so a supervisor knows what to declare first.
         report("unsupported-capability", namesSeam("A replace-mode seal"));
       }
       if (op.kind === "verdict" && !declaresRevert(c)) {
         report("unsupported-capability", namesSeam("A decision removal"));
       }
-      // ADR-0018 §1–3: a proof burn travels the same revert lane and reads the
-      // same one flag. Without the seam nothing applies; the bytes stay put.
       if (op.kind === "proof" && !declaresRevert(c)) {
         report("unsupported-capability", namesSeam("A proof removal"));
       }

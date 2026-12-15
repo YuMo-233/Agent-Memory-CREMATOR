@@ -4,7 +4,6 @@ import { LedgerError } from "./types.js";
 export type SqlValue = string | number | bigint | Uint8Array | null;
 export type Row = Record<string, unknown>;
 
-/** `node:sqlite` returns `unknown`; narrow it once here instead of casting at each call. */
 export function asRow(value: unknown, where: string): Row {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new LedgerError("storage", `Invalid ${where} row`);
@@ -31,7 +30,6 @@ export function integer(row: Row, column: string): number {
   return value;
 }
 
-/** Table and column identifiers are private constants, never caller input. */
 export function insertImmutable(
   db: DatabaseSync, table: string, key: Readonly<Record<string, SqlValue>>,
   values: Readonly<Record<string, SqlValue>>, createdAtMs?: number,

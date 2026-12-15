@@ -18,7 +18,6 @@ export interface Preparation {
   readonly blobs: ReadonlyMap<Sha256, Bytes>;
 }
 
-/** Verify and privately copy all content before the first blob publication. */
 export async function verifyApplication(application: PreparableApplication): Promise<Preparation> {
   const { sessionId, eventId, baseRevision, phase, applicationSha256 } = application;
   assertHash(applicationSha256);
@@ -26,17 +25,11 @@ export async function verifyApplication(application: PreparableApplication): Pro
       typeof baseRevision !== "string" || (phase !== "entry" && phase !== "at-rest")) {
     throw new LedgerError("hash-mismatch", "Invalid application identity");
   }
-  // Snapshot synchronously before the first await; callers retain mutable arrays.
   const fullHash = snapshotApplicationHash(application);
-  // ISSUE-1331: the metadata JSON is written after the verification awaits, so
-  // it must read the same caller state the hash covered. One snapshot here,
-  // beside the hash and before any await, is that state.
   const revertMetadata = application.mode === "revert" && application.revert !== undefined
     ? privateCopyJson(application.revert) : undefined;
   const archives: ArchiveRecord[] = application.archives.map(archive => {
     if (archive.recall.manifest.version !== 1) mismatch("Unsupported manifest version");
-    // The CHECK's list is the one owner of the admitted kinds; a kind this
-    // schema does not carry is refused here, never by the INSERT's CHECK.
     if (!isOperationKind(archive.operationKind)) {
       mismatch(`Unsupported operation kind ${String(archive.operationKind)}`);
     }
@@ -106,9 +99,6 @@ export async function verifyApplication(application: PreparableApplication): Pro
     archives: [...removalKeys.values()].map((json: string): unknown => JSON.parse(json)),
     appendRecords: records.map(({ recordId, sha256: hash }) => ({ recordId, sha256: hash })),
     sealedEpisodeIds: [...new Set(sealedEpisodeIds)].sort(),
-    // A revert application records the approved plan it carried, so the stored
-    // intent is auditable against what the host received (ADR-0004). It is
-    // hashed only through `applicationSha256`, never a second digest of its own.
     ...(revertMetadata === undefined ? {} : { revert: revertMetadata }),
   });
   const intentHash = await sha256(new TextEncoder().encode(stableJson([
@@ -131,12 +121,6 @@ export async function publishPreparation(preparation: Preparation, store: BlobSt
 function compare(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 function mismatch(message: string): never { throw new LedgerError("hash-mismatch", message); }
 
-/**
- * A JSON-private copy of the approved revert payload, taken synchronously
- * before the first await: callers retain their objects, and the stored metadata
- * must not change if they mutate one. `stableJson` rejects anything that cannot
- * be encoded, so this only detaches; it never rewrites a value.
- */
 function privateCopyJson(value: unknown): unknown {
   return JSON.parse(stableJson(value));
 }

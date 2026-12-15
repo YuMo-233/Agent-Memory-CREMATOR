@@ -75,18 +75,9 @@ export type TelemetryEvent = TelemetryBase & (
       readonly sealedEpisodeIds: readonly EpisodeId[];
     }
   | {
-      /**
-       * A host answer contradicts the ledger's `applied` receipt (ADR-0015,
-       * ISSUE-030 R4). One event per intent and host per engine instance.
-       */
       readonly kind: "receipt-conflict";
       readonly intentId: IntentId;
       readonly host: "applied" | "not-applied";
-      /**
-       * The receipt field whose value failed the shape check, when the row
-       * names one (ISSUE-913). Absent on a ledger-vs-host disagreement, where
-       * either receipt may differ in many fields.
-       */
       readonly field?: ReceiptField;
     }
   | {
@@ -116,28 +107,11 @@ export type TelemetryEvent = TelemetryBase & (
       readonly keptBytes: number;
       readonly receiptBytes: number;
       readonly netFreedBytes: number;
-      /**
-       * Salvage share for one revisit (PRD §6.9, §13): the kept bytes over every
-       * suffix byte the cut measured, `keptBytes / (keptBytes + freedBytes)`.
-       * `null` when no suffix bytes were measured, the convention
-       * `MeterReading.cachedInputShare` uses for an undefined ratio.
-       */
       readonly salvageShare: number | null;
       readonly survivorCount: number;
-      /**
-       * The node ids the revert re-emitted, in transcript order: the same list
-       * the plan carries, so a record can assert every survivor kept its own
-       * `nodeId` (ISSUE-124). Empty when the cut forgot the whole suffix.
-       */
       readonly survivors: readonly NodeId[];
     }
   | ({
-      /**
-       * One record-only big-prune pass (ISSUE-022 chunk 5; ADR-0009). The pass
-       * is telemetry only until the apply rollout: nothing moved, so the record
-       * is counts, never a receipt, recall id or ledger kind (ADR-0008). The
-       * fields and their counting rules are `../prune/record.ts`.
-       */
       readonly kind: "prune-recorded";
     } & PruneRecordedFields)
   | {

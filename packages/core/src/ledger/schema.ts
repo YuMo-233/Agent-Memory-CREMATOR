@@ -3,24 +3,9 @@ import { LedgerError } from "./types.js";
 import { storageError } from "./integrity.js";
 import { asRow } from "./rows.js";
 
-/**
- * Schema 3 exists for the same reason schema 2 did: SQLite cannot alter a CHECK
- * constraint in place, and `application_removals.operation_kind` must admit
- * `'proof'` (a proof burn) and `'forget'` (a manual forget) beside the five
- * kinds schema 2 carried. A version-1 or version-2 file therefore cannot be
- * upgraded on itself; `migration.ts` rebuilds it into a fresh v3 file.
- */
 export const SCHEMA_VERSION = 3;
-/** The pre-revert schema. Only `migration.ts` may read a file carrying it. */
 export const LEGACY_SCHEMA_VERSION = 1;
-/** The revert-only schema (no `'proof'`/`'forget'`). Only `migration.ts` reads it. */
 export const PREVIOUS_SCHEMA_VERSION = 2;
-/**
- * Header marker (`PRAGMA application_id`, ASCII "RAC2") naming the file as a
- * RACOONS ledger. `user_version` alone cannot distinguish "not ours" from
- * "ours"; the pair is the explicit file version. The marker names the product,
- * not the schema, so it does not move with `SCHEMA_VERSION`.
- */
 export const LEDGER_APPLICATION_ID = 0x52414332;
 
 export const LEDGER_TABLES = [
@@ -119,11 +104,6 @@ function pragmaValue(db: DatabaseSync, pragma: string): number | null {
   return typeof value === "number" ? value : null;
 }
 
-/**
- * Creates or verifies the schema on an open handle. An older handle (schema 1
- * or 2) is refused here: only `prepareLedgerFile` may read one, and only to
- * rebuild a fresh file. `SqliteLedger.open` migrates before this runs.
- */
 export function initializeSchema(db: DatabaseSync): void {
   const version = pragmaValue(db, "user_version");
   if (version !== 0 && version !== SCHEMA_VERSION) {
@@ -135,11 +115,6 @@ export function initializeSchema(db: DatabaseSync): void {
   }
   db.exec("BEGIN IMMEDIATE");
   try {
-    // Re-read under the write lock (ISSUE-912). Two builds can open the same new
-    // file: each reads version 0 above, one takes the lock and stamps its
-    // version, and the other would then create nothing and stamp its own over
-    // it. The lock makes the header stable, so a version that moved since the
-    // check above is refused by name instead of overwritten.
     const locked = pragmaValue(db, "user_version");
     if (locked !== version) {
       throw new LedgerError("unsupported-schema",
@@ -147,9 +122,6 @@ export function initializeSchema(db: DatabaseSync): void {
         + "; reopen the file");
     }
     for (const statement of SCHEMA_STATEMENTS) db.exec(statement);
-    // v1 wrote user_version 1 and no application id; anything else claiming a
-    // version is not this ledger. Checked inside the transaction so a refusal
-    // leaves the file exactly as it was found.
     const applicationId = pragmaValue(db, "application_id");
     if (applicationId !== 0 && applicationId !== LEDGER_APPLICATION_ID) {
       throw new LedgerError("unsupported-schema",
@@ -165,14 +137,6 @@ export function initializeSchema(db: DatabaseSync): void {
   }
 }
 
-/**
- * `CREATE TABLE IF NOT EXISTS` leaves a pre-existing table untouched, so a file
- * whose `user_version` is 0 but whose `application_removals` carries an older
- * CHECK would otherwise be stamped with the current version over that CHECK.
- * Refuse instead; the rollback removes anything this call created.
- *
- * @internal Exported for the migration test that plants an old-shaped table.
- */
 export function assertCheckAdmitsOperations(db: DatabaseSync): void {
   const row = db.prepare(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'application_removals'").get();
@@ -185,12 +149,10 @@ export function assertCheckAdmitsOperations(db: DatabaseSync): void {
   }
 }
 
-/** The archive kinds schema 3 admits, the CHECK's own list. */
 export const OPERATION_KINDS = [
   "cap", "seal", "evict", "span", "verdict", "proof", "forget",
 ] as const;
 
-/** One owner for "is this kind admitted": the writer and the verifier both ask it. */
 export function isOperationKind(value: string): boolean {
   return OPERATION_KINDS.some(kind => kind === value);
 }

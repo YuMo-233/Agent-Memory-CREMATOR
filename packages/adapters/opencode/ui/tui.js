@@ -1,18 +1,3 @@
-/**
- * The terminal UI's CREMATOR surface (OpenCode 2.4.0, ISSUE-551, ADR-0073).
- *
- * The server part registers the `/cremate` command; this part puts it in the
- * prompt's slash menu and invokes it by name. OpenCode loads a package's `./tui`
- * export separately from its server part, so a server-only registration never
- * appears in the menu.
- *
- * The same part observes the manual pass: it subscribes to the RPC's lifecycle
- * events and shows started, ended and failed as toasts, keeps the last applied
- * pass in an in-memory store keyed by session, and puts that pass (or the
- * current context fill) in the command's title. Reading the store and the
- * routed session inside the keymap factory is what makes the title update
- * without a re-registration.
- */
 
 import status from './status.cjs';
 
@@ -25,10 +10,6 @@ const EVENTS = Object.freeze({
   applied: 'rpc.cremator-opencode.applied',
 });
 
-/**
- * One bounded retry for a cold-location RPC. The server boots a location lazily
- * and can dispatch the command before the CREMATOR plugin registers its method.
- */
 const CREMATE_RPC_RETRY_MS = 250;
 const CREMATE_RPC_RETRY_LIMIT = 10;
 
@@ -55,7 +36,6 @@ async function callCremate(context, sessionID) {
   throw last;
 }
 
-/** One event's `data` object; an unexpected payload reads as empty, never throws. */
 function payload(event) {
   if (event === null || typeof event !== 'object') return {};
   return event.data !== null && typeof event.data === 'object' ? event.data : {};
@@ -69,7 +49,6 @@ function whole(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/** The selected model's declared context window, or undefined when unknown. */
 function modelLimit(context, session) {
   const selected = context.ui.model.current();
   if (selected === undefined) return undefined;
@@ -84,10 +63,8 @@ function modelLimit(context, session) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-/** One session's entry; a shared default keeps reads from creating state. */
 const EMPTY_ENTRY = Object.freeze({ running: false, last: null, expectApplied: false });
 
-/** The one session's entry, or the read-only default. */
 function entryOf(store, sessionID) {
   const bySession = store === null || typeof store !== 'object' ? undefined : store.bySession;
   if (bySession === null || typeof bySession !== 'object') return EMPTY_ENTRY;
@@ -96,11 +73,6 @@ function entryOf(store, sessionID) {
   return entry === null || typeof entry !== 'object' ? EMPTY_ENTRY : entry;
 }
 
-/**
- * Edits one session's entry, creating the slot the first time (ISSUE-950). A
- * pass on one session never touches another session's entry: the store is keyed
- * by the `sessionID` every lifecycle event carries, like the desktop part's.
- */
 function update(setStore, sessionID, mutate) {
   if (typeof sessionID !== 'string' || sessionID === '') return;
   setStore((draft) => {
@@ -113,7 +85,6 @@ function update(setStore, sessionID, mutate) {
   });
 }
 
-/** The command title: in-flight pass, then the last applied pass, then fill. */
 function commandTitle(entry, sessionID, fill) {
   if (entry.running === true) return 'Cremating memory trash…';
   if (entry.last !== null && entry.last !== undefined) {
@@ -134,7 +105,6 @@ export default {
 
     unsubscribe.push(context.data.on(EVENTS.started, (event) => {
       const data = payload(event);
-      // Only a manual pass is published on this channel; anything else is not ours.
       if (data.trigger !== 'manual') return;
       update(setStore, data.sessionID, (entry) => {
         entry.running = true;
@@ -148,8 +118,6 @@ export default {
       const fired = data.fired === true;
       update(setStore, data.sessionID, (entry) => {
         entry.running = false;
-        // ISSUE-926: an ended that stored nothing clears the expectation, or a
-        // later unrelated pass toasts a false "Removed…" for this session.
         if (!fired) entry.expectApplied = false;
       });
       if (fired) {
@@ -171,8 +139,6 @@ export default {
         entry.running = false;
         entry.expectApplied = false;
       });
-      // A refusal is a normal outcome, not an error: "no rows" means the pass
-      // ran and found nothing. A thrown pass or a failed ask is a failure.
       const reason = words(data.reason, 'no reason given');
       const failure = reason === 'error' || reason === 'ask-failed';
       context.ui.toast.show({
@@ -187,7 +153,6 @@ export default {
       const last = {
         removals: whole(data.removals),
         bytes: whole(data.bytes),
-        // ISSUE-1361: present only when the pass kept part of a unit.
         keptLines: whole(data.keptLines),
         droppedLines: whole(data.droppedLines),
       };
@@ -195,7 +160,6 @@ export default {
         entry.last = last;
         entry.expectApplied = false;
       });
-      // An auto pass applies too; only a pass the user asked for is announced.
       if (!expected) return;
       context.ui.toast.show({ message: `Removed ${status.passLabel(last)}.`, variant: 'success' });
     }));

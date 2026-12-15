@@ -161,8 +161,6 @@ function debounce(run, ms) {
 const TIER_COPY = {
   en: {
     t1: { prefix: "T1 auto cremate every new >", suffix: "" },
-    // ADR-0129: the fold is queued and runs at the compaction point, so the row
-    // no longer promises a fold the moment the total is over it.
     t2: { prefix: "T2 queue a fold at the compaction point if post T1 total >", suffix: "" },
     t3: { prefix: "T3 compact if post T2 total >", suffix: "" }
   },
@@ -484,7 +482,6 @@ ${reason}`, failure ? "Cremation failed." : refusalText(reason), failure ? "erro
       entry.last = {
         removals: whole(data.removals),
         bytes: whole(data.bytes),
-        // ISSUE-1361: present only when the pass kept part of a unit.
         keptLines: whole(data.keptLines),
         droppedLines: whole(data.droppedLines)
       };
@@ -1328,10 +1325,6 @@ const plugin = {
       show(input) {
         return pillView(ctx, store, setStore, loops, input);
       },
-      /**
-       * ISSUE-1192: the popover the pill opens. With a `menu` the host ignores
-       * the view's `rows`, so `Cremate now` lives in here beside the sliders.
-       */
       menu(input) {
         return menuOf(ctx, store, setStore, input.session);
       }

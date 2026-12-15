@@ -1,10 +1,3 @@
-/**
- * Tier-2 (T2) context folder for dsh sessions: walks a shadowed surface span
- * chronologically, keeping reasoning, user messages, prior folded blocks,
- * unpruned skill outputs, content T1 kept whole (ADR-0101), and a one-line
- * action log of the rest (recovering ADR-0085 stripped arguments from copy
- * origins or log `tool/call` rows).
- */
 
 import { renderFoldedContext } from '@cremator/core';
 import type { FoldItem } from '@cremator/core';
@@ -15,11 +8,6 @@ import type { TieredCutSession } from './tiered-cut.js';
 export interface TieredFoldSession extends TieredCutSession {
   readonly length?: number;
   readonly seq?: number;
-  /**
-   * The host session id. ADR-0101's keep lookup builds a node id from it
-   * (`dsh:<sessionId>:result:<callId>`, `dsh:<sessionId>:arguments:<callId>`),
-   * so a fake without one carries no kept content.
-   */
   readonly id?: string;
 }
 
@@ -204,20 +192,6 @@ function callIdOfToolResult(
   return null;
 }
 
-/**
- * Whether a result event's whole visible text is the product's receipt rather
- * than content the model wrote (ADR-0101 decision 4; ISSUE-1323).
- *
- * The tombstone text decides: the whole text must be one receipt line
- * (`./receipt-shape.ts`). A body that merely opens with `[not retained]` is the
- * owner's file and is carried like any other, and a partial keep is the kept
- * lines plus the marker, which never matches this shape.
- *
- * The event's `surfaceOp` is not read. The host states an append as the string
- * `'append'` and a replacement as an object, so a check on it would decide
- * nothing the text does not: a receipt the host appended is still the product's
- * tombstone, and a replacement that carries content is still content.
- */
 function isReceiptResultText(text: string): boolean {
   return isReceiptShapeText(text);
 }
@@ -233,11 +207,6 @@ function sourceKindOfUser(
   return typeof msgSource?.['kind'] === 'string' ? msgSource['kind'] : null;
 }
 
-/**
- * A T2 fold written under the host's compaction boundary (ISSUE-1435): the
- * checkpoint marker alone is the host's, so CREMATOR's own fold marker says
- * this replacement is a folded history that must ride into the next fold.
- */
 function isCrematorFoldSourceOf(
   ev: Record<string, unknown>,
   message: Record<string, unknown> | null,
@@ -256,7 +225,6 @@ export function foldItemsOf(
   keptNodeIds?: ReadonlySet<string>,
 ): FoldItem[] {
   const toolResultTextByCallId = new Map<string, string>();
-  // The calls whose live result is the product's receipt, not content.
   const receiptedCallIds = new Set<string>();
   for (const seq of shadowedSeqs) {
     const ev = session.eventAt?.(seq);
@@ -270,7 +238,6 @@ export function foldItemsOf(
     }
   }
 
-  /** A recovered call payload: the verbatim argument string and its parse. */
   interface CallPayload {
     readonly raw: string;
     readonly parsed: Record<string, unknown>;
@@ -307,13 +274,6 @@ export function foldItemsOf(
     return earliestToolCalls.get(callId) ?? null;
   }
 
-  /**
-   * The call's arguments as the context held them (ADR-0101). The verbatim
-   * string rides beside the parse: a kept arguments block is carried as text,
-   * never re-rendered from the parsed object. Recovery order is the fold's
-   * existing one — the block's own arguments, the copy origin's block, then the
-   * earliest `tool/call` log row.
-   */
   function recoverCall(
     seq: number,
     callId: string | null,
@@ -345,7 +305,6 @@ export function foldItemsOf(
     return null;
   }
 
-  /** The parsed form of the same recovery, for the action line. */
   function recoverArgs(
     seq: number,
     callId: string | null,
@@ -354,7 +313,6 @@ export function foldItemsOf(
     return recoverCall(seq, callId, rawArgs)?.parsed ?? null;
   }
 
-  /** The live node id a T1 keep names, or null when the fake has no session id. */
   function keptNodeId(kind: 'result' | 'arguments', callId: string): string | null {
     return typeof session.id === 'string' && session.id.length > 0
       ? `dsh:${session.id}:${kind}:${callId}`
@@ -367,12 +325,6 @@ export function foldItemsOf(
     return nodeId !== null && keptNodeIds.has(nodeId);
   }
 
-  /**
-   * The live text of a kept result, or null when no keep names it or its live
-   * form is a receipt (ADR-0101 decision 4). The same read decides both the
-   * call site's stub suppression and the result event's carried block, so the
-   * two can never disagree.
-   */
   function keptResultTextOf(callId: string): string | null {
     if (!isKept('result', callId)) return null;
     const text = toolResultTextByCallId.get(callId) ?? '';
@@ -380,12 +332,8 @@ export function foldItemsOf(
   }
 
   const items: FoldItem[] = [];
-  // Every call the span advertises, so a result event that follows can name
-  // its own call (ADR-0101's kept-result label).
   const callInfoByCallId = new Map<string, { readonly name: string;
     readonly payload: CallPayload | null }>();
-  // A skill step carries its body or its receipt at the call site; its result
-  // row must not also become a kept result.
   const skillCallIds = new Set<string>();
   for (const seq of shadowedSeqs) {
     const ev = session.eventAt?.(seq);
@@ -412,8 +360,6 @@ export function foldItemsOf(
             callInfoByCallId.set(callId, { name: block['name'], payload: recovered });
           }
           if (block['name'] === 'skill' && callId !== null) {
-            // ADR-0102: a skill whose body is still in the context is carried
-            // whole; a skill T1 pruned is not brought back.
             skillCallIds.add(callId);
             const resultText = toolResultTextByCallId.get(callId);
             if (
@@ -427,23 +373,15 @@ export function foldItemsOf(
               items.push({ kind: 'skill', name: skillName, text: resultText });
               continue;
             }
-            // ISSUE-995 / ADR-0102 decision 2: a skill whose body is not live
-            // emits its action stub and nothing else. The kept-arguments branch
-            // below must not bring the forgotten skill name back through the
-            // call's payload.
             items.push({ kind: 'action', line: actionLineFor(block['name'], recoveredArgs) });
             continue;
           }
-          // ADR-0101: a kept arguments unit is carried verbatim, never reduced
-          // to an action stub.
           if (callId !== null && recovered !== null && isKept('arguments', callId)) {
             items.push({ kind: 'kept',
               label: `arguments of ${actionLineFor(block['name'], recovered.parsed)}`,
               text: recovered.raw });
             continue;
           }
-          // A kept result is carried at its own event; the call site emits no
-          // duplicate stub. A receipted result keeps the stub (decision 4).
           if (callId !== null && keptResultTextOf(callId) !== null) continue;
           items.push({ kind: 'action', line: actionLineFor(block['name'], recoveredArgs) });
         }
@@ -455,8 +393,6 @@ export function foldItemsOf(
       const message = messageOfEvent(session, ev);
       const callId = callIdOfToolResult(ev, message);
       if (callId === null || skillCallIds.has(callId)) continue;
-      // A receipt is the dropped unit's live form; it follows the receipt path
-      // and is never carried as content (ADR-0101 decision 4).
       const resultText = keptResultTextOf(callId);
       if (resultText === null) continue;
       const info = callInfoByCallId.get(callId);

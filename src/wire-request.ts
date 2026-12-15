@@ -1,42 +1,6 @@
-/**
- * Wire-request parsing and canonical bytes (ISSUE-026 chunk 5, ADR-0010).
- *
- * Two shapes carry main's conversation here, and they differ: the runtime's
- * request OBJECT, which `main-wire.ts` captures from the `llm/stream`
- * waterfall (roles `user`/`assistant`/`tool`, blocks `text` and `tool-call`),
- * and a provider BODY, `{system, tools, messages}`, where blocks are typed
- * `text`, `tool_use` and `tool_result`, and a tool result keeps the wire's
- * `user` role. This module reads the body shape: each message becomes one
- * `{role, text}` turn, the shape the fork copies, and nothing else.
- *
- * - text blocks: their `text`, joined with no separator;
- * - `tool_use`: `[tool call <name> <input as canonical JSON>]`;
- * - `tool_result`: `[tool result <tool_use_id> <content text>]`;
- * - any other block type is refused, never dropped: a projection that lost a
- *   block silently would hash as if the body never carried it.
- *
- * A wire body carries a tool result under the `user` role, so a `user` message
- * whose blocks are all `tool_result` is read as the fork's `tool` role — the
- * inverse of `askWire`'s projection and the role the fork needs to keep its
- * appends alternating. A mixed message keeps its declared role.
- *
- * `canonicalWireRequest` is the exact preimage of core's `wireRequestHash`:
- * both call `canonicalManifestBytes` over `{system, tools, messages}`, so
- * `sha256Sync(toBytes(canonicalWireRequest(request)))` equals
- * `wireRequestHash(request)`. Keys sort, so tool-record key order cannot move
- * the hash; only the three fields are read, so bookkeeping keys cannot either.
- *
- * Determinism holds at this level: `parse(canonical(parse(body)))` is
- * byte-identical to `canonical(parse(body))`, and the committed fixture pins
- * it. What is NOT proven, and cannot be: that a body equals what main actually
- * sent. dsh's session log carries the request header and context, not the sent
- * body (ISSUE-026), so body-vs-log equality is checkable only against recorded
- * mock bodies like that fixture.
- */
 import type { WireMessage, WireRequest, WireTool } from '@cremator/core';
 import { canonicalManifestBytes, fromBytes } from '@cremator/core';
 
-/** Why a payload is not a wire request. One code per malformed class. */
 export type WireRequestParseErrorCode =
   | 'payload-not-object'
   | 'system-not-string'
@@ -72,7 +36,6 @@ const MESSAGES: Readonly<Record<WireRequestParseErrorCode, string>> = {
   'block-tool-invalid': 'A tool_use needs a name and a tool_result needs an id.',
 };
 
-/** One refusal from the parser: the code names the defect, the detail the place. */
 export class WireRequestParseError extends Error {
   readonly code: WireRequestParseErrorCode;
 
@@ -90,9 +53,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** A deep copy of plain JSON data, so the canonical bytes never read a getter
- * twice and never meet a value JSON cannot encode: `undefined`, a non-finite
- * number, a class instance or a cycle is refused, under the caller's code. */
 function jsonValue(value: unknown, code: WireRequestParseErrorCode, where: string,
   ancestors: Set<object>): unknown {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -116,11 +76,6 @@ function jsonValue(value: unknown, code: WireRequestParseErrorCode, where: strin
     const source = value as Record<string, unknown>;
     const copy: Record<string, unknown> = {};
     for (const key of Object.keys(source)) {
-      // Define, never assign: an own `__proto__` key (LLM-authored JSON) must
-      // stay own data — assignment would drop a primitive value (two bodies
-      // hashing identically) or set the copy's prototype (a raw TypeError out
-      // of canonicalManifestBytes). Core's encodeCanonical reads own data the
-      // same way (ISSUE-398).
       Object.defineProperty(copy, key, { value: jsonValue(source[key], code, `${where}.${key}`, ancestors),
         enumerable: true, writable: true, configurable: true });
     }
@@ -129,12 +84,10 @@ function jsonValue(value: unknown, code: WireRequestParseErrorCode, where: strin
     ancestors.delete(value);
   }
 }
-/** The canonical text of one JSON value, as core's bytes util renders it. */
 function canonicalText(value: unknown, code: WireRequestParseErrorCode, where: string): string {
   return fromBytes(canonicalManifestBytes(jsonValue(value, code, where, new Set<object>())));
 }
 
-/** One tool: its name must be there, the rest is copied whole. */
 function toolOf(value: unknown, index: number): WireTool {
   const where = `tools[${String(index)}]`;
   if (!isRecord(value)) fail('tool-not-object', `${where} is not an object.`);
@@ -145,7 +98,6 @@ function toolOf(value: unknown, index: number): WireTool {
   return jsonValue(value, 'tool-not-json', where, new Set<object>()) as WireTool;
 }
 
-/** A tool_result body: a string, or the text of its blocks. */
 function resultText(content: unknown, where: string): string {
   if (content === undefined) return '';
   if (typeof content === 'string') return content;
@@ -156,7 +108,6 @@ function resultText(content: unknown, where: string): string {
     blockText(block, `${where}.content[${String(index)}]`)).join('');
 }
 
-/** One content block projected to text; an unknown type is refused, not dropped. */
 function blockText(value: unknown, where: string): string {
   if (!isRecord(value)) fail('block-not-object', `${where} is not an object.`);
   const type = value['type'];
@@ -183,14 +134,12 @@ function blockText(value: unknown, where: string): string {
 
 const ROLES: readonly string[] = Object.freeze(['user', 'assistant', 'tool']);
 
-/** True for a non-empty block list whose every block is a `tool_result`. */
 function isAllToolResults(content: unknown): boolean {
   if (!Array.isArray(content) || content.length === 0) return false;
   return (content as unknown[]).every((block: unknown) =>
     isRecord(block) && block['type'] === 'tool_result');
 }
 
-/** One message: a known role, and text from either the turn slot or its blocks. */
 function messageOf(value: unknown, index: number): WireMessage {
   const where = `messages[${String(index)}]`;
   if (!isRecord(value)) fail('message-not-object', `${where} is not an object.`);
@@ -220,12 +169,6 @@ function messageOf(value: unknown, index: number): WireMessage {
   return { role: carried as WireMessage['role'], text: rendered };
 }
 
-/**
- * Reads a wire-shaped body into the fork's request. Only `system`, `tools` and
- * `messages` are read; every other key of the body is ignored. `system` and
- * `tools` may be absent, a message must carry its role and its content, and
- * anything the projection cannot carry is a typed refusal.
- */
 export function parseWireRequest(payload: unknown): WireRequest {
   if (!isRecord(payload)) fail('payload-not-object', 'The payload is not an object.');
   const system = payload['system'];
@@ -242,9 +185,6 @@ export function parseWireRequest(payload: unknown): WireRequest {
     .map((message: unknown, index: number) => messageOf(message, index));
   return { system: system ?? '', tools, messages };
 }
-/** The canonical text of a wire request: exactly the bytes `wireRequestHash`
- * hashes, decoded as UTF-8. Two requests with the same three fields render the
- * same text whatever key order their objects happened to carry. */
 export function canonicalWireRequest(request: WireRequest): string {
   return fromBytes(canonicalManifestBytes({
     system: request.system,

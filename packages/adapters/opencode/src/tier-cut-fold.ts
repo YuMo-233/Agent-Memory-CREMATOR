@@ -1,27 +1,3 @@
-/**
- * Tier planning and the chronological T2 folder for OpenCode requests
- * (ADR-0095 decision 2 and 4; design §1 `tier-cut-fold.ts`).
- *
- * The host sends one flat `Message[]`; the system prompt lives in
- * `context.system`, so `messages[0]` is usually a `user` message and the fold
- * starts at index 0, keeping the initial task text. Two host shapes make a
- * direct projection unsafe:
- *   - one `role: 'tool'` message may carry several `tool-result` parts;
- *   - an assistant message may carry inline `tool-result` parts beside its
- *     calls (and prose).
- * So every part is mapped to its own `CutNode` and `nodeToMessageIndex` keeps
- * the node sequence exact. A cut that lands inside a message moves back to
- * that message's start, and the moved cut is re-verified against message-level
- * call/result pairing: a move that breaks balance refuses `span-unbalanced`.
- *
- * The folder walks `[startMsgIdx, cutMsgIdx)` chronologically and emits only
- * what ADR-0095 decision 2 keeps: non-blank reasoning, user text, prior folded
- * blocks (so a second T2 re-folds earlier history without nesting), unpruned
- * loaded skills whole, and one-line action stubs. Assistant prose and ordinary
- * tool results are dropped. Adapter receipts are never folded as `[user]`.
- *
- * Pure and synchronous: no host handle, no storage, no journal.
- */
 
 import {
   planEarlyCompactCut, renderFoldedContext, summaryPartOf,
@@ -35,19 +11,12 @@ import { OPENCODE_ARGUMENTS_RECEIPT_FIELD } from './scope-apply.js';
 import { opencodeArgumentsNodeId, opencodeToolNodeId } from './snapshot.js';
 import { TIER_SYNTHETIC_ID_PREFIX } from './tier-config.js';
 
-/** The preamble core's `renderFoldedContext` writes; a prior fold carries it. */
 const FOLDED_PREAMBLE_PREFIX = '[cremator-folded v1]';
-/** The id a T2 splice carries, so a rebuilt message is still read as folded. */
 const TIER_FOLDED_ID_PREFIX = 'racoons-tier:t2:';
-/** A ledger receipt's message id (snapshot's second carrier, ADR-0044). */
 const RECORD_ID_PREFIX = 'racoons-record:';
-/** A window receipt's message id (`window.ts`). */
 const WINDOW_ID_PREFIX = 'racoons-window:';
-/** The first token of every receipt line core renders (`rules/assets.ts`). */
 const NOT_RETAINED_PREFIX = '[not retained] ';
-/** The first token of the entry lane's shape marker line (`assets-templates.ts`). */
 const SHAPE_MARKER_PREFIX = '[racoons] kept ';
-/** The marker a receipt line ends on: the recall id the model restores with. */
 const RECEIPT_RECALL_MARKER = ' · necromancy ';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,11 +85,6 @@ function firstPatchPath(patchText: string): string | null {
   return null;
 }
 
-/**
- * The call's arguments, or `null` when they are gone. A removed-arguments
- * marker (`{racoonsReceipt: …}`) is a removal, not a call fact: it renders as
- * `called tool: <name>` and never crashes a fold.
- */
 function parseToolArgs(input: unknown): Record<string, unknown> | null {
   let parsed: unknown = input;
   if (typeof input === 'string') {
@@ -137,11 +101,6 @@ function parseToolArgs(input: unknown): Record<string, unknown> | null {
   return parsed;
 }
 
-/**
- * One line for one tool call (ADR-0095 decision 2's stub vocabulary). The dsh
- * names and the OpenCode native names both map; anything else is
- * `called tool: <name>`.
- */
 export function opencodeActionLineFor(name: string, input: unknown): string {
   const cleanName = oneLine(name) || 'tool';
   const args = parseToolArgs(input);
@@ -237,18 +196,8 @@ export function opencodeActionLineFor(name: string, input: unknown): string {
   }
 }
 
-/** The synthetic T3 id every replayed summary message carries. */
 const TIER_SUMMARY_ID_PREFIX = `${TIER_SYNTHETIC_ID_PREFIX}summary:`;
 
-/**
- * True when this user message is a T3 checkpoint (`<cremator-summary part="k">`).
- * A T2 folded message does not match, so a later T2 or T3 can absorb it.
- *
- * The message must carry the synthetic summary id this adapter splices
- * (`racoons-tier:summary:…`). Without that guard the text alone would decide:
- * a raw user message that merely quotes `<cremator-summary part="1">` would
- * read as a checkpoint, and the cut would silently start after `messages[0]`.
- */
 export function isPriorSummaryMessage(message: OpencodeMessage): boolean {
   if (message.role !== 'user') return false;
   if (typeof message.id !== 'string'
@@ -256,11 +205,6 @@ export function isPriorSummaryMessage(message: OpencodeMessage): boolean {
   return summaryPartOf(textOfContent(contentOf(message))) !== null;
 }
 
-/**
- * The next checkpoint's `part`: one past the largest summary, else `1`. Only
- * synthetic summary messages count, for the same reason as
- * `isPriorSummaryMessage`.
- */
 export function nextSummaryPart(messages: readonly OpencodeMessage[]): number {
   let maxPart = 0;
   for (const message of messages) {
@@ -274,11 +218,6 @@ export function nextSummaryPart(messages: readonly OpencodeMessage[]): number {
 }
 
 export interface OpencodeTierCutOptions {
-  /**
-   * Assistant message ids whose reasoning block an earlier T1 removed. A
-   * stripped block still counts toward `keepReasoningTurns` (ADR-0091's rule
-   * carried onto the request array).
-   */
   readonly extraReasoningMessageIds?: ReadonlySet<string>;
 }
 
@@ -287,9 +226,7 @@ export type OpencodeTierCutRefusal = 'not-enough-turns' | 'cut-empty' | 'span-un
 export type OpencodeTierCutPlan =
   | {
     readonly ok: true;
-    /** First message the T2/T3 replacement shadows. */
     readonly startMsgIdx: number;
-    /** First message after the replacement; the span is `[startMsgIdx, cutMsgIdx)`. */
     readonly cutMsgIdx: number;
     readonly cutBasis: 'reasoning-turns' | 'assistant-turns';
     readonly keptTurns: number;
@@ -360,8 +297,6 @@ function mapMessagesToNodes(
         type: 'assistant/message', hasReasoning,
         contentBlocks: content.length, advertisedCalls,
       });
-      // Inline results in the same message are result nodes like any other,
-      // emitted after the call node so the call's advertisement precedes them.
       for (const part of content) {
         if (part.type === 'tool-result') {
           push(index, {
@@ -372,8 +307,6 @@ function mapMessagesToNodes(
       continue;
     }
 
-    // role 'tool': one node per result part. A tool message with no result
-    // keeps one neutral node so the message index map stays exact.
     let emitted = 0;
     for (const part of content) {
       if (part.type === 'tool-result') {
@@ -394,7 +327,6 @@ function mapMessagesToNodes(
   return { nodes, nodeToMessageIndex };
 }
 
-/** The first node of the message that owns `nodeIndex`. */
 function alignToMessageStart(
   nodeToMessageIndex: readonly number[], nodeIndex: number,
 ): number {
@@ -410,7 +342,6 @@ function messageToolDelta(
 ): number {
   const content = contentOf(message);
   let delta = 0;
-  // Subtract results exactly where the node mapper emits a result node.
   if (message.role === 'assistant' || message.role === 'tool') {
     for (const part of content) {
       if (part.type === 'tool-result') delta -= 1;
@@ -425,7 +356,6 @@ function messageToolDelta(
   return delta;
 }
 
-/** Core's prefix-wide pairing check, re-run at message boundaries after a move. */
 function isMessageSpanBalanced(
   messages: readonly OpencodeMessage[],
   startMsgIdx: number,
@@ -446,12 +376,6 @@ function isMessageSpanBalanced(
   return spanDelta === 0;
 }
 
-/**
- * Plans the T2/T3 span: maps every message and part onto `CutNode`s, calls
- * core's `planEarlyCompactCut`, then converts node indexes to message indexes.
- * `messages[0]` is normally `user` (the system prompt is `event.system`), so
- * the fold starts at 0 and keeps the initial task inside `[user]`.
- */
 export function planOpencodeTierCut(
   messages: readonly OpencodeMessage[],
   keepReasoningTurns: number,
@@ -490,7 +414,6 @@ export interface OpencodeFoldCounts {
   readonly skill: number;
   readonly folded: number;
   readonly action: number;
-  /** The `kept` items a T1 keep carried (ADR-0101; ISSUE-990, ISSUE-1004). */
   readonly kept: number;
 }
 
@@ -499,12 +422,6 @@ export interface OpencodeFoldResult {
   readonly counts: OpencodeFoldCounts;
 }
 
-/**
- * True when `text` is one complete receipt line — the product's own line
- * (`receiptLine` or `shapeMarker`), with nothing around it. A bare prefix is
- * not a receipt: a user message or a skill result that merely opens with one
- * keeps its bytes (ISSUE-923).
- */
 function isReceiptText(text: string): boolean {
   const line = text.trim();
   if (!line.startsWith(NOT_RETAINED_PREFIX) && !line.startsWith(SHAPE_MARKER_PREFIX)) {
@@ -537,10 +454,6 @@ function isFoldedMessage(message: OpencodeMessage): boolean {
   return textOfContent(contentOf(message)).trim().startsWith(FOLDED_PREAMBLE_PREFIX);
 }
 
-/**
- * A prior fold's body without its own preamble line, so re-folding it into a
- * later T2 keeps exactly one preamble (the one the new render adds).
- */
 function foldedBodyOf(text: string): string {
   const trimmed = text.trim();
   if (!trimmed.startsWith(FOLDED_PREAMBLE_PREFIX)) return text;
@@ -575,30 +488,11 @@ function toolResultText(part: OpencodeToolResultPart): string {
   return JSON.stringify(result.value) ?? '';
 }
 
-/**
- * The T1 keeps a fold resolves against (ADR-0101; ISSUE-990). `nodeIds` are the
- * rows the durable keep record holds; the session id is the half they were
- * minted with, so a call's node id is looked up exactly, never by parsing.
- */
 export interface OpencodeKeptUnits {
-  /**
-   * The host session id the durable keep rows were minted with
-   * (`oc:<sessionId>:tool:<callId>`, `oc:<sessionId>:args:<callId>`), so a
-   * call's node id can be looked up exactly.
-   */
   readonly sessionId: string;
-  /** The node ids of the units a T1 pass kept whole. */
   readonly nodeIds: ReadonlySet<string>;
 }
 
-/**
- * Renders `[startMsgIdx, cutMsgIdx)` chronologically through core's
- * `renderFoldedContext`: receipts are skipped, a prior folded block is kept as
- * one `folded` item, reasoning and user text are kept, assistant prose and
- * ordinary results are dropped, a loaded skill's unpruned result is kept whole
- * at its call site (ADR-0095 decision 2), and a unit a T1 pass kept whole is
- * carried verbatim as text (ADR-0101).
- */
 export function foldOpencodeMessages(
   messages: readonly OpencodeMessage[],
   startMsgIdx: number,
@@ -613,7 +507,6 @@ export function foldOpencodeMessages(
       if (isToolResultPart(part)) resultParts.set(part.id, part);
     }
   }
-  /** The call each result names, for a kept result's label (ADR-0101). */
   const callParts = new Map<string, { readonly name: string; readonly input: unknown }>();
   for (const message of messages) {
     for (const part of contentOf(message)) {
@@ -623,22 +516,12 @@ export function foldOpencodeMessages(
       }
     }
   }
-  /**
-   * A skill step carries its body or its stub at the call site; its result part
-   * must not also become a kept result (ADR-0102).
-   */
   const skillCallIds = new Set<string>();
   const isKept = (kind: 'tool' | 'args', callId: string): boolean =>
     keptUnits !== undefined
     && keptUnits.nodeIds.has(kind === 'tool'
       ? opencodeToolNodeId(keptUnits.sessionId, callId)
       : opencodeArgumentsNodeId(keptUnits.sessionId, callId));
-  /**
-   * The live text of a kept result, or null when no keep names the unit, or its
-   * live form is a receipt, an error or blank (ADR-0101 decision 4). One read
-   * decides both the call site's stub suppression and the result's carried
-   * block, so the two can never disagree.
-   */
   const keptResultTextOf = (callId: string): string | null => {
     if (!isKept('tool', callId)) return null;
     const part = resultParts.get(callId);
@@ -646,7 +529,6 @@ export function foldOpencodeMessages(
     const text = toolResultText(part);
     return text.trim() !== '' && !isReceiptText(text) ? text : null;
   };
-  /** The `kept` item a kept result renders, at the result part's own position. */
   const resultItemOf = (callId: string): FoldItem | null => {
     const text = keptResultTextOf(callId);
     if (text === null) return null;
@@ -671,7 +553,6 @@ export function foldOpencodeMessages(
     }
 
     if (message.role === 'tool') {
-      // A kept result is carried at its own part, never as a tool row.
       for (const part of contentOf(message)) {
         if (!isToolResultPart(part) || skillCallIds.has(part.id)) continue;
         const item = resultItemOf(part.id);
@@ -690,7 +571,6 @@ export function foldOpencodeMessages(
         continue;
       }
       if (part.type === 'tool-result') {
-        // Inline results sit at their own position in the content order.
         if (!isToolResultPart(part) || skillCallIds.has(part.id)) continue;
         const item = resultItemOf(part.id);
         if (item !== null) items.push(item);
@@ -713,15 +593,9 @@ export function foldOpencodeMessages(
             continue;
           }
         }
-        // ADR-0102 decision 2 / ISSUE-1005: a skill whose body is pruned,
-        // blank, an error or missing is this mount's stub and nothing else.
-        // The kept-arguments branch below never runs for it, so a forgotten
-        // skill's raw argument payload cannot come back through the fold.
         items.push({ kind: 'action', line: opencodeActionLineFor(toolName, part['input']) });
         continue;
       }
-      // ADR-0101: a kept arguments unit is carried verbatim, never reduced to
-      // an action stub. A receipt marker is a removal, so it keeps the stub.
       if (callId !== null && isKept('args', callId)) {
         const args = parseToolArgs(part['input']);
         const raw = args === null ? undefined : JSON.stringify(part['input']);
@@ -734,7 +608,6 @@ export function foldOpencodeMessages(
           continue;
         }
       }
-      // A kept result is carried at its own part; the call site emits no stub.
       if (callId !== null && keptResultTextOf(callId) !== null) continue;
       items.push({ kind: 'action', line: opencodeActionLineFor(toolName, part['input']) });
     }

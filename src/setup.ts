@@ -1,18 +1,3 @@
-/**
- * The install-time setup step (ADR-0083).
- *
- * `cremator-dsh-setup` turns dsh's native compaction rows off and mounts this
- * package in their place. It edits only the profile's own patch layer
- * (`cordis.patch.yml`) and, on a web profile, one generated override per agent
- * preset whose declaration carries native compaction rows. It reads the dsh
- * installation through the profile's own module resolution, backs each file up
- * before its first change, and is safe to re-run — a dsh update resets the
- * preset declarations, and a re-run regenerates the overrides from them.
- *
- * Dry run is the default; `--write` applies. Nothing is written when the flag
- * `PROVIDES_COMPACTION_SERVICE` is false: disabling native compaction before
- * this package provides the service would leave sessions with no compactor.
- */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync,
   rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -23,29 +8,21 @@ import {
   CREMATOR_ROW_ID, CREMATOR_ROW_NAME, NATIVE_COMPACTION_IDS, buildPresetOverride,
 } from './setup-preset.js';
 
-/** The one sentence a refused run prints; it changes nothing. */
 export const SETUP_REFUSAL = 'cremator-dsh does not provide the compaction service yet, so '
   + 'this command will not turn native compaction off.';
 
-/** The marker that opens this command's generated block. */
 export const SETUP_BLOCK_START = '# >>> cremator-setup: native compaction off '
   + '(generated; re-run after a dsh update)';
-/** The marker that closes it. */
 export const SETUP_BLOCK_END = '# <<< cremator-setup';
 
-/** The package this command configures. */
 export const SETUP_PACKAGE_NAME = 'cremator-dsh';
 
-/** The web bundle whose presets carry native compaction on a web profile. */
 const WEB_BUNDLE = '@deepseek-ai/dsh-web-app';
 
-/** The profile config file every profile carries (dsh's `PROFILE_PATCH_FILENAME`). */
 const PROFILE_PATCH_FILE = 'cordis.patch.yml';
 
-/** The fixed backup name; a second run never overwrites the pre-change copy. */
 export const BACKUP_SUFFIX = '.cremator.bak';
 
-/** The command's own help text, kept beside the behaviour it describes. */
 export const SETUP_HELP = `cremator-dsh-setup — turn off dsh's native compaction and mount cremator-dsh in its place.
 
 Usage: cremator-dsh-setup [--write | --dry-run] [--profile <name> ...] [--dsh-home <dir>]
@@ -61,13 +38,9 @@ Exit codes: 0 done or nothing to do, 2 refused (this build does not provide
 the compaction service), 1 usage or read error.`;
 
 export interface SetupOptions {
-  /** Absolute harness home; absent, resolved from `DSH_HOME` then the OS home. */
   readonly dshHome?: string;
-  /** Profile names to configure; absent, every profile under `<home>/profiles`. */
   readonly profiles?: readonly string[];
-  /** True writes nothing; the default is true, `--write` sets it false. */
   readonly dryRun?: boolean;
-  /** Test seam for ADR-0083 decision 6; absent, the shipped constant decides. */
   readonly providesCompactionService?: boolean;
   readonly env?: NodeJS.ProcessEnv;
   readonly home?: string;
@@ -95,12 +68,6 @@ export interface SetupResult {
   readonly wrote: number;
 }
 
-/**
- * Resolve the harness home the way dsh does (`@deepseek-ai/dsh-home-paths`):
- * a non-empty `DSH_HOME` wins, else `<home>/.dsh`; a `~` prefix expands, and a
- * relative value resolves against the current directory. Never hardcoded to one
- * device's home.
- */
 export function resolveHarnessHome(env: NodeJS.ProcessEnv = process.env,
   home: string = homedir()): string {
   const configured = env['DSH_HOME'];
@@ -112,7 +79,6 @@ export function resolveHarnessHome(env: NodeJS.ProcessEnv = process.env,
   return resolve(expanded);
 }
 
-/** Every profile directory under the harness home; `node_modules` is not one. */
 export function discoverProfiles(home: string): readonly string[] {
   let entries: string[];
   try {
@@ -131,7 +97,6 @@ interface ProfileManifest {
   readonly dependencies: Readonly<Record<string, string>>;
 }
 
-/** A readable manifest, or the error that kept it from being read. */
 type ManifestRead =
   | { readonly manifest: ProfileManifest }
   | { readonly error: string };
@@ -153,24 +118,20 @@ function readManifest(profileDir: string): ManifestRead {
   }
 }
 
-/** One top-level patch row of the profile file, by id. */
 interface PatchRow {
   readonly id: string;
   readonly lines: readonly string[];
 }
 
-/** The parts of an existing profile patch this command reads. */
 interface PatchRead {
   readonly block: readonly string[] | null;
   readonly blockAt: number;
   readonly blockEnd: number;
   readonly rows: readonly PatchRow[];
   readonly allLines: readonly string[];
-  /** The file's lines outside this command's own block, for name scans. */
   readonly outsideLines: readonly string[];
 }
 
-/** Read the profile patch without reading this command's own block as user rows. */
 function readPatch(text: string): PatchRead {
   const lines = text === '' ? [] : text.split(/\r?\n/u);
   const start = lines.findIndex(line => line.startsWith(SETUP_BLOCK_START));
@@ -195,7 +156,6 @@ function rowSaysDisabled(row: PatchRow): boolean {
   return row.lines.some(line => /^\s+disabled:\s*true\s*$/u.test(line));
 }
 
-/** The preset patch files the installed web bundle declares, in its own order. */
 function presetPatchFiles(webDir: string): readonly string[] {
   let declared: unknown;
   try {
@@ -223,7 +183,6 @@ function resolveWebAppDir(profileDir: string): string | null {
   }
 }
 
-/** What one profile's config should contain, and why it cannot be written. */
 interface Desired {
   readonly body: readonly string[];
   readonly notes: readonly string[];
@@ -231,7 +190,6 @@ interface Desired {
   readonly error: string | null;
 }
 
-/** The base shape: native rows at the profile root, plus this package's slot row. */
 function baseDesired(installedAsBundle: boolean, patch: PatchRead): Desired {
   const body: string[] = [];
   const notes: string[] = [];
@@ -252,8 +210,6 @@ function baseDesired(installedAsBundle: boolean, patch: PatchRead): Desired {
     body.push(`- id: ${id}`, `  name: '${name}'`, '  disabled: true');
     notes.push(`turn off ${id}`);
   }
-  // One insert list: this package's slot row, plus the mount rows when the
-  // package is only a dependency (a bundle patch already contributes those).
   const mounted = patch.outsideLines
     .some(line => /name:\s*['"]?cremator-dsh\/plugin['"]?/u.test(line));
   const slotPresent = patch.outsideLines
@@ -276,7 +232,6 @@ function baseDesired(installedAsBundle: boolean, patch: PatchRead): Desired {
   return { body, notes, conflict: null, error: null };
 }
 
-/** The web shape: one generated override per preset that owns native rows. */
 function webDesired(patch: PatchRead, profileDir: string, installedAsBundle: boolean): Desired {
   const notes: string[] = [];
   const webDir = resolveWebAppDir(profileDir);
@@ -290,9 +245,6 @@ function webDesired(patch: PatchRead, profileDir: string, installedAsBundle: boo
       error: `${WEB_BUNDLE} declares no preset patch files` };
   }
   const body: string[] = [];
-  // A dependency-only install has no bundle patch to mount the plugin at the
-  // profile root or to scan the client manifest, so the command supplies both
-  // rows. A bundle install already contributes them.
   const mounted = patch.outsideLines
     .some(line => /name:\s*['"]?cremator-dsh\/plugin['"]?/u.test(line));
   if (!installedAsBundle && !mounted) {
@@ -320,7 +272,6 @@ function webDesired(patch: PatchRead, profileDir: string, installedAsBundle: boo
   return { body, notes, conflict: null, error: null };
 }
 
-/** True when the file's own generated block is exactly what this run wants. */
 function blockMatches(block: readonly string[] | null, desired: readonly string[]): boolean {
   if (desired.length === 0) return block === null;
   if (block === null || block.length !== desired.length + 2) return false;
@@ -335,12 +286,11 @@ function writeFileAtomic(path: string, text: string): void {
     writeFileSync(temp, text, 'utf8');
     renameSync(temp, path);
   } catch (error) {
-    try { rmSync(temp, { force: true }); } catch { /* the temp may not exist */ }
+    try { rmSync(temp, { force: true }); } catch {  }
     throw error;
   }
 }
 
-/** Back a file up once, before its first change; a later run never overwrites it. */
 function backupOnce(path: string): string | null {
   if (!existsSync(path)) return null;
   const backup = `${path}${BACKUP_SUFFIX}`;
@@ -348,14 +298,6 @@ function backupOnce(path: string): string | null {
   return backup;
 }
 
-/**
- * Replace the generated block in place, or append it. Everything outside the
- * block — the user's own rows and comments — is preserved byte for byte.
- *
- * The profile template's empty layer is the flow sequence `[]`; a block
- * sequence cannot follow it in one YAML document, so that file's `[]` is
- * replaced by the block (its comments stay) instead of being appended to.
- */
 function withBlock(text: string, read: PatchRead, desired: readonly string[]): string {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   if (desired.length === 0) {
@@ -426,7 +368,6 @@ function setupProfile(dir: string, dryRun: boolean, named: boolean): ProfileSetu
     files: [{ file, action: existed ? 'update' : 'create', details, backup }] };
 }
 
-/** Run the setup over one harness home, or over the named profiles in it. */
 export function runSetup(options: SetupOptions = {}): SetupResult {
   const home = options.dshHome ?? resolveHarnessHome(options.env, options.home);
   if (!(options.providesCompactionService ?? PROVIDES_COMPACTION_SERVICE)) {

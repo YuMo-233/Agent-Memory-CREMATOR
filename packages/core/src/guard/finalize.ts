@@ -8,7 +8,6 @@ export type FinalizedCandidate =
   | { readonly ok: true; readonly application: ValidatedApplication }
   | { readonly ok: false; readonly issues: readonly ValidationIssue[] };
 
-/** The same final check is used by Guard and corruption tests. No injectable checker. */
 export function finalizeCandidate(context: CheckContext, candidate: Candidate): FinalizedCandidate {
   try {
     checkOutput(context, candidate);

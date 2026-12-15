@@ -10,19 +10,6 @@ export interface ApplicationHashMaterial {
 
 type Mode = "entry" | "append" | "rewrite" | "rehydrate" | "revert";
 
-/**
- * No guard runtime dependency. Match its racoons:application:v1 hash envelope
- * when a full application is supplied through the structural prepare interface.
- * A bare subset has no replacements/mode/time and cannot reproduce that digest.
- *
- * A revert application is a full application whose envelope also carries its
- * `revert` member (`ledger/types.ts`: "Present exactly on a revert
- * application; hashed with the same envelope"). The member is hashed exactly as
- * the guard built it — never re-normalised — because the ledger's only job here
- * is to reproduce the guard's digest byte for byte (ADR-0004: the host must
- * receive what the ledger prepared). Its declared fields are validated first,
- * so an internally impossible plan is refused before any blob is published.
- */
 export function snapshotApplicationHash(application: PreparableApplication): ApplicationHashMaterial | null {
   const full = application as PreparableApplication & Record<string, unknown>;
   if (!("mode" in full) && !("replacements" in full) && !("createdAtMs" in full)) return null;
@@ -41,7 +28,6 @@ export function snapshotApplicationHash(application: PreparableApplication): App
     }
     return { bytes: new Uint8Array(value.bytes), sha256: value.sha256 };
   });
-  // `types.ts`: present exactly on a revert application, absent otherwise.
   const revert = full.revert;
   if (full.mode === "revert") {
     if (revert === undefined) {
@@ -64,18 +50,6 @@ export function snapshotApplicationHash(application: PreparableApplication): App
   return { bytes, replacements };
 }
 
-/**
- * Internal consistency of the approved plan (design-protocol §2): the cut, the
- * survivors and the salvage arithmetic must describe one plan. Keys this file
- * does not name are left alone and hashed through, so a wider `ValidatedRevert`
- * still reproduces the guard's digest.
- *
- * Receipt-first ordering is a host fact, enforced by the adapter, not here.
- * `netFreedBytes` is an identity, not a sign test: per-unit application skips
- * the cut chooser, so a legitimately applied unit cut may carry `net <= 0`. It
- * prices one request (freed − kept − receipt), not the standing delta
- * (freed − receipt), which is what shrinks every later request (ISSUE-083).
- */
 function checkRevertPayload(value: unknown): void {
   const payload = record(value, "revert payload");
   const cutIndex = payload["cutIndex"], survivors = payload["survivors"], cost = payload["cost"];
@@ -120,7 +94,6 @@ function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-/** The shared encoder rejects non-plain data with TypeError; this seam reports its own code. */
 function applicationHashBytes(material: unknown): Bytes {
   try { return canonicalBytesWithByteArrays(material); }
   catch (error) {

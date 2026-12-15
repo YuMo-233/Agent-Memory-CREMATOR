@@ -9,15 +9,12 @@ function hashBody(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-/** Builds a complete private candidate. It has no access to the live port state. */
 export function stageApplication(
   request: ApplyRequest, items: readonly DshTranscriptItem[],
   context: Omit<SessionSnapshot, 'nodes' | 'revision'>,
 ): DshTranscriptItem[] {
   const application = request.application;
   if (application.mode === 'revert') throw new Error('A revert stages through the host append, not this path');
-  // Only the append mode reaches this builder: a node is never replaced in
-  // place, and a revert stages through the host append.
   if (application.mode !== 'append' || application.replacements.length > 0) {
     throw new Error('Application does not match an available M1 seam');
   }
@@ -34,14 +31,6 @@ export function stageApplication(
   return candidate;
 }
 
-/**
- * The host's independent re-derivation of the approved plan's claims
- * (ADR-0004: the host applies what the ledger prepared, so a plan substituted
- * between prepare and apply must refuse). It re-checks only the facts
- * `staging` cannot see: the cost identity, that every anchor is the prefix tail
- * or a survivor before the receipt's position, and that no forgotten node
- * survives. Returns the failing claim, or null.
- */
 export function checkRevertPlan(
   revert: ValidatedRevert, records: readonly RenderedRecord[], items: readonly DshTranscriptItem[],
 ): string | null {
@@ -73,17 +62,6 @@ export function checkRevertPlan(
   return null;
 }
 
-/**
- * The transcript a completed revert leaves, built only from the approved plan
- * and the receipts the application ships (the same shape the core's own test
- * port applies): nodes [0, cutIndex) verbatim, then each survivor in order,
- * each followed by the receipts anchored to it. The prefix tail's receipts
- * land directly after `nodes[cutIndex - 1]`; a head cut lands them first.
- *
- * The host append and this rebuild are two statements of one plan: `revert.ts`
- * proves the append covers exactly the surface the plan names, and the caller
- * checks the surface order equals the transcript order before either runs.
- */
 export function stageRevert(
   revert: ValidatedRevert, records: readonly RenderedRecord[],
   items: readonly DshTranscriptItem[], context: Omit<SessionSnapshot, 'nodes' | 'revision'>,

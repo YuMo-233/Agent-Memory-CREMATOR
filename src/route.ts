@@ -1,30 +1,12 @@
-/**
- * The host's resolved route for the mount's ask (ADR-0028: one ask moment, the
- * bulk prune).
- *
- * The ask goes to the provider/model pair the live session's own request header
- * states. The prune table ask reads it before it composes its request; a mount
- * with no route refuses with `not-configured` instead of guessing a model.
- *
- * This module has no runtime import of the mount: it reads the host session
- * structurally (`requestHeader`), so the type cycle stays type-only and erased.
- */
 import type { DshMountSession } from './plugin.js';
 
-/** The route an ask goes to: the host's resolved provider/model pair. */
 export interface JudgeRoute {
   readonly provider: string;
   readonly model: string;
 }
 
-/** The two fields a route must carry as strings. */
 export type JudgeRouteField = 'provider' | 'model';
 
-/**
- * A fixed route whose field is not a runtime string (ISSUE-427). Typed so the
- * mount can name the field in one journal line and run as if no route were
- * configured, instead of letting a malformed value reach an ask and throw.
- */
 export class JudgeRouteError extends Error {
   readonly code = 'invalid-route-field';
   readonly field: JudgeRouteField;
@@ -40,14 +22,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/**
- * Validate and normalize a configured route ONCE (ISSUE-427).
- *
- * `undefined`/`null` means no fixed route (the host header decides). A field of
- * the wrong runtime type is refused by name with `JudgeRouteError`, never
- * coerced; a blank pair becomes `null`, the one "off" reading both ask lanes
- * share. Whitespace is trimmed so `" p "` and `"p"` are the same route.
- */
 export function normalizeJudgeRoute(value: unknown): JudgeRoute | null {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) throw new JudgeRouteError('provider');
@@ -59,11 +33,6 @@ export function normalizeJudgeRoute(value: unknown): JudgeRoute | null {
   return provider === '' || model === '' ? null : { provider, model };
 }
 
-/**
- * The host's resolved route, read from the live session's own request header,
- * or the caller's fallback pair. `null` means no ask can be made: the caller
- * refuses with `not-configured` instead of guessing a model.
- */
 export function judgeRouteOf(host: DshMountSession | null | undefined,
   fallback?: JudgeRoute): JudgeRoute | null {
   if (fallback !== undefined) return normalizeJudgeRoute(fallback);

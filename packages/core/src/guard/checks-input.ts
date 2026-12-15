@@ -18,7 +18,6 @@ export function checkInput(value: ValidationInput, report: Report): void {
     "appendRecords", "rehydrateOnResume"] as const) {
     if (typeof value.capabilities[key] !== "boolean") report("invalid-plan", `Capability ${key} must be boolean`);
   }
-  // Optional seam: absent means "not declared", but a declared value must be a boolean.
   const revertHistory: unknown = value.capabilities.revertHistory;
   if (revertHistory !== undefined && typeof revertHistory !== "boolean") {
     report("invalid-plan", "Capability revertHistory must be boolean when declared");
@@ -36,10 +35,6 @@ export function checkInput(value: ValidationInput, report: Report): void {
     report("invalid-plan", "Cache watermark must name a complete node boundary");
   }
   if (!["warm", "cold", "unknown"].includes(s.cache.kind)) report("invalid-plan", "Unknown cache-state tag");
-  // The proof rule ids and `forget` are shared vocabulary (ISSUE-045 chunk V0):
-  // C3 registers a rule per proof kind and C1 plans a manual forget under a
-  // `forget` rule id. The guard must know those ids are plans, not typos;
-  // whether such a plan is applicable is `checkOperations`' judgement.
   for (const plan of value.plans) if (!["cap", "seal", "verdict",
     "forget", ...PROOF_RULE_IDS].includes(plan.ruleId)) {
     report("wrong-rule", `Unknown rule ID ${plan.ruleId}`);

@@ -53,12 +53,6 @@ export function canonicalManifestBytes(input: unknown): Uint8Array {
   return toBytes(encodeCanonical(input, new Set<object>()));
 }
 
-/**
- * Canonical bytes for values that carry raw byte leaves (application bodies,
- * evidence records). Byte arrays become number arrays; every other JSON value
- * is encoded by `canonicalManifestBytes`. The one implementation for the guard
- * and the ledger, so a hash never depends on which module produced it.
- */
 export function canonicalBytesWithByteArrays(input: unknown): Uint8Array {
   return canonicalManifestBytes(replaceByteArrays(input, new Set<object>()));
 }
@@ -81,8 +75,6 @@ function replaceByteArrays(value: unknown, ancestors: Set<object>): unknown {
     const source = value as Record<string, unknown>;
     const output: Record<string, unknown> = {};
     for (const key of Object.keys(source)) {
-      // Define, never assign: an own `__proto__` key must stay own data, the
-      // same hardening encodeCanonical's descriptor reads rely on (ISSUE-398).
       Object.defineProperty(output, key, { value: replaceByteArrays(source[key], ancestors),
         enumerable: true, writable: true, configurable: true });
     }
@@ -148,7 +140,6 @@ function encodeCanonical(value: unknown, ancestors: Set<object>): string {
     if (prototype !== Object.prototype && prototype !== null) {
       throw new TypeError("Manifest objects must be plain objects.");
     }
-    // Write sorted keys directly. JSON.stringify would reorder integer-like keys.
     const entries = Object.keys(value).sort().map((key) => {
       const encoded = encodeCanonical(ownDataValue(value, key), ancestors);
       return `${encodePrimitive(key)}:${encoded}`;
