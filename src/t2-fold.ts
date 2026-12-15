@@ -65,6 +65,25 @@ function firstPatchPath(patchText: string): string | null {
   return null;
 }
 
+/** Most PTC sub-calls named in one folded action line before truncating. */
+const PTC_SUBCALLS_SHOWN = 8;
+/** Longest one named PTC sub-call before clipping (code points, ellipsis kept). */
+const PTC_SUBCALL_LINE_MAX = 160;
+/** Longest whole PTC action line before clipping. */
+const PTC_ACTION_LINE_MAX = 1200;
+
+function clipLine(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let count = 0;
+  let index = 0;
+  for (const ch of text) {
+    if (count === max - 1) return `${text.slice(0, index)}…`;
+    count += 1;
+    index += ch.length;
+  }
+  return text;
+}
+
 export function actionLineFor(
   name: string,
   args: Record<string, unknown> | null,
@@ -249,15 +268,124 @@ export function foldItemsOf(
     return parsed === null ? null : { raw, parsed };
   }
 
+  /** Sub-calls a PTC parent dispatched, read from log-only dispatch rows. */
+  interface PtcSubCall {
+    readonly name: string;
+    args: Record<string, unknown> | null;
+  }
+
+  function logLengthOf(): number {
+    return typeof session.length === 'number'
+      ? session.length
+      : typeof session.seq === 'number'
+        ? session.seq
+        : 0;
+  }
+
+  let ptcSubCallsByParent: Map<string, PtcSubCall[]> | null = null;
+  /**
+   * PTC children of one parent call. dsh writes each bridged sub-call as
+   * log-only `tool/ptc-dispatch-start` + `tool/ptc-dispatch` rows keyed by
+   * `parentCallId`, so the fold can name them without touching the surface or
+   * any rebuild rule. A sub-call with only a start row (never settled) is
+   * still named; the settled row updates its arguments when they parse.
+   */
+  function ptcSubCallsOf(parentCallId: string): readonly PtcSubCall[] | null {
+    if (ptcSubCallsByParent === null) {
+      ptcSubCallsByParent = new Map();
+      const logLen = logLengthOf();
+      if (typeof session.eventAt === 'function' && logLen > 0) {
+        // Pair ids are scoped to their parent. A parent whose sub-call ids
+        // repeat (a replayed block or a reused call id) cannot be attributed
+        // safely, so it falls back to the plain action line.
+        const seenByParent = new Map<string, Map<string, { subCall: PtcSubCall; settled: boolean }>>();
+        const ambiguousParents = new Set<string>();
+        for (let s = 0; s < logLen; s += 1) {
+          const ev = session.eventAt(s);
+          if (!isRecord(ev)) continue;
+          const type = ev['type'];
+          if (type !== 'tool/ptc-dispatch' && type !== 'tool/ptc-dispatch-start') continue;
+          const data = isRecord(ev['data']) ? ev['data'] : null;
+          if (data === null) continue;
+          const rowParent = data['parentCallId'];
+          const name = data['name'];
+          if (typeof rowParent !== 'string' || typeof name !== 'string') continue;
+          if (ambiguousParents.has(rowParent)) continue;
+          let seen = seenByParent.get(rowParent);
+          const subCallId = data['subCallId'];
+          if (typeof subCallId === 'string' && seen !== undefined) {
+            const prior = seen.get(subCallId);
+            if (prior !== undefined) {
+              if (type === 'tool/ptc-dispatch-start' || prior.settled) {
+                ambiguousParents.add(rowParent);
+                continue;
+              }
+              prior.settled = true;
+              const settledArgs = parseValidArgs(data['arguments']);
+              if (settledArgs !== null) prior.subCall.args = settledArgs;
+              continue;
+            }
+          }
+          const subCall: PtcSubCall = { name, args: parseValidArgs(data['arguments']) };
+          if (seen === undefined) {
+            seen = new Map();
+            seenByParent.set(rowParent, seen);
+          }
+          if (typeof subCallId === 'string') {
+            seen.set(subCallId, { subCall, settled: type === 'tool/ptc-dispatch' });
+          }
+          let list = ptcSubCallsByParent.get(rowParent);
+          if (list === undefined) {
+            list = [];
+            ptcSubCallsByParent.set(rowParent, list);
+          }
+          list.push(subCall);
+        }
+        for (const parent of ambiguousParents) ptcSubCallsByParent.delete(parent);
+      }
+    }
+    return ptcSubCallsByParent.get(parentCallId) ?? null;
+  }
+
+  /**
+   * The action line for a call, naming PTC sub-calls after the parent's own
+   * line when the log carries them. Bounded per sub-call and overall so a long
+   * `run_code` program does not flood the folded context; non-PTC calls and
+   * parent-less logs keep the plain line.
+   */
+  function actionLineForCall(
+    name: string,
+    callId: string | null,
+    args: Record<string, unknown> | null,
+  ): string {
+    const base = actionLineFor(name, args);
+    if (callId === null) return base;
+    const subCalls = ptcSubCallsOf(callId);
+    if (subCalls === null || subCalls.length === 0) return base;
+    const prefix = `${base} (`;
+    // Reserve room for the trailing `; +N more)` marker so the total is
+    // bounded without silently dropping the truncation notice.
+    const budget = PTC_ACTION_LINE_MAX - Array.from(prefix).length - 16;
+    const shown: string[] = [];
+    let used = 0;
+    for (const subCall of subCalls.slice(0, PTC_SUBCALLS_SHOWN)) {
+      const line = clipLine(actionLineFor(subCall.name, subCall.args), PTC_SUBCALL_LINE_MAX);
+      const cost = Array.from(line).length + (shown.length > 0 ? 2 : 0);
+      if (used + cost > budget) break;
+      shown.push(line);
+      used += cost;
+    }
+    if (shown.length === 0) return clipLine(base, PTC_ACTION_LINE_MAX);
+    const hidden = subCalls.length - shown.length;
+    const more = hidden > 0 ? `; +${hidden} more` : '';
+    return clipLine(`${prefix}${shown.join('; ')}${more})`, PTC_ACTION_LINE_MAX);
+  }
+
   let earliestToolCalls: Map<string, CallPayload> | null = null;
   function recoverFromLog(callId: string): CallPayload | null {
     if (earliestToolCalls === null) {
       earliestToolCalls = new Map();
-      const logLen = typeof session.length === 'number'
-        ? session.length
-        : typeof session.seq === 'number'
-          ? session.seq
-          : 0;
+      const logLen = logLengthOf();
       if (typeof session.eventAt === 'function' && logLen > 0) {
         for (let s = 0; s < logLen; s += 1) {
           const ev = session.eventAt(s);
@@ -383,7 +511,10 @@ export function foldItemsOf(
             continue;
           }
           if (callId !== null && keptResultTextOf(callId) !== null) continue;
-          items.push({ kind: 'action', line: actionLineFor(block['name'], recoveredArgs) });
+          items.push({
+            kind: 'action',
+            line: actionLineForCall(block['name'], callId, recoveredArgs),
+          });
         }
       }
       continue;
