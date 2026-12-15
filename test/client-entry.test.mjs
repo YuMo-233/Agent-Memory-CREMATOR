@@ -283,7 +283,7 @@ test('the built client entry registers one dock counter through the module loade
     const ctx = {
       slots: {
         inject(name, activate) {
-          assert.equal(name, 'conversation.composer.dock');
+          assert.ok(name === 'conversation.composer.dock' || name === 'plugins.row.config');
           activate();
         },
         register(options, component) {
@@ -296,11 +296,15 @@ test('the built client entry registers one dock counter through the module loade
       if (id === 'react') return React;
       throw new Error('not provided: ' + id);
     });
-    assert.deepEqual(plugin.inject, ['slots', 'remote.commands', 'uiConversation']);
+    assert.deepEqual(plugin.inject, ['slots', 'remote.commands', 'uiConversation', 'sessions']);
     plugin.apply(ctx);
-    assert.equal(registered.length, 1);
-    assert.equal(registered[0].options.order, 2);
-    assert.equal(registered[0].component.name, 'CrematedCounter');
+    const docks = registered.filter(row => row.options.name === 'conversation.composer.dock');
+    assert.equal(docks.length, 1);
+    assert.equal(docks[0].options.order, 2);
+    assert.equal(docks[0].component.name, 'CrematedCounter');
+    const configPages = registered.filter(row => row.options.name === 'plugins.row.config');
+    assert.equal(configPages.length, 1);
+    assert.equal(configPages[0].component.name, 'SessionDefaultsPage');
   } finally {
     delete globalThis.window;
   }

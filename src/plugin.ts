@@ -1293,7 +1293,7 @@ export function createRacoonsMount(options: {
   readonly hostCompaction?: (session: DshMountSession,
     fallback: HostCompactionFallback, signal?: AbortSignal) => Promise<HostCompactionPoint>;
   readonly hostToolResultPruner?: DshToolResultPruner;
-  readonly hostToolResultPrunerOf?: () => DshToolResultPruner | undefined;
+  readonly hostToolResultPrunerOf?: (sessionId: string) => DshToolResultPruner | undefined;
   readonly readDefaults?: () => SessionDefaults;
   readonly readModelSettings?: () => ModelSettings;
   readonly subagentParentOf?: (sessionId: string) => string | null;
@@ -3310,7 +3310,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       }
       let prunerPrice: HostCompactionPoint | null = null;
       if (point.found && point.reading >= point.thresholdTokens) {
-        const hostToolResultPruner = options.hostToolResultPrunerOf?.()
+        const hostToolResultPruner = options.hostToolResultPrunerOf?.(session.id)
           ?? options.hostToolResultPruner;
         if (hostToolResultPruner !== undefined) {
           let prunerError: string | null = null;
@@ -3978,8 +3978,10 @@ function restoreClaimed(agent: {
   for (const message of [...restored].reverse()) prepend.call(agent?.inbox, 'next-step', message);
 }
 
-function liveAgentOf(ctx: DshMountContext, seenAgents: Iterable<unknown>,
+function liveAgentOf(ctx: DshMountContext, seenAgents: ReadonlyMap<string, unknown>,
   sessionId: string): unknown {
+  const current = seenAgents.get(sessionId);
+  if (current !== undefined) return current;
   let registry: unknown;
   try { registry = ctx.agents; }
   catch { registry = undefined; }
@@ -3995,11 +3997,6 @@ function liveAgentOf(ctx: DshMountContext, seenAgents: Iterable<unknown>,
         if (agent !== undefined && agent !== null) return agent;
       } catch {  }
     }
-  }
-  for (const agent of seenAgents) {
-    if (!isRecord(agent)) continue;
-    const session = agent['session'];
-    if (isRecord(session) && String(session['id']) === sessionId) return agent;
   }
   return undefined;
 }
@@ -4363,17 +4360,39 @@ function hostCompactionLockOf(session: DshMountSession): number | null {
   return null;
 }
 
+function compactionServiceOf(ctx: DshMountContext, agent: unknown,
+  name: 'compaction' | 'toolResultPruner'): unknown {
+  if (agent !== undefined) {
+    try {
+      const presets = ctx.get?.('agentPresets');
+      if (isRecord(presets) && typeof presets['serviceFor'] === 'function') {
+        const scoped: unknown = presets['serviceFor'](agent, name);
+        if (scoped != null) return scoped;
+      }
+    } catch {  }
+  }
+  return ctx.get?.(name);
+}
+
 export function createHostCompactionProbe(ctx: DshMountContext, llm: DshLlmService | undefined,
   storedWindowOf?: (provider: string, model: string) => number | null,
-  storedDefaultMaxTokensOf?: (provider: string, model: string) => number | null):
+  storedDefaultMaxTokensOf?: (provider: string, model: string) => number | null,
+  seenAgents: ReadonlyMap<string, unknown> = new Map()):
   (session: DshMountSession, fallback: HostCompactionFallback,
     signal?: AbortSignal) => Promise<HostCompactionPoint> {
   return async (session, fallback, signal) => {
     let reason: string | null = null;
+    let reserved = 0;
     try {
-      const meter = ctx.get?.('tokenMeter');
-      const compactor = ctx.get?.('compaction');
       const header = session.requestHeader?.();
+      const config = isRecord(header?.config) ? header.config : {};
+      const route = header === undefined ? null : providerModelOfHeader(config, header);
+      const maxTokens = config['maxTokens'];
+      reserved = typeof maxTokens === 'number' ? maxTokens : route === null
+        ? 0 : storedDefaultMaxTokensOf?.(route.provider, route.model) ?? 0;
+      const meter = ctx.get?.('tokenMeter');
+      const agent = liveAgentOf(ctx, seenAgents, session.id);
+      const compactor = compactionServiceOf(ctx, agent, 'compaction');
       if (meter === undefined || !isRecord(meter) || typeof meter['measure'] !== 'function') {
         reason = 'no-host-meter';
       } else if (compactor === undefined || !isRecord(compactor)
@@ -4382,8 +4401,6 @@ export function createHostCompactionProbe(ctx: DshMountContext, llm: DshLlmServi
       } else if (header === undefined) {
         reason = 'no-request-header';
       } else {
-        const config = isRecord(header.config) ? header.config : {};
-        const route = providerModelOfHeader(config, header);
         if (route === null) {
           reason = 'no-host-route';
         } else if (storedWindowOf === undefined && llm?.resolveModelInfo === undefined) {
@@ -4398,10 +4415,6 @@ export function createHostCompactionProbe(ctx: DshMountContext, llm: DshLlmServi
           if (policy === null) {
             reason = 'no-host-threshold-config';
           } else {
-            const maxTokens = config['maxTokens'];
-            const storedDefault = storedDefaultMaxTokensOf === undefined
-              ? null : storedDefaultMaxTokensOf(provider, model);
-            const reserved = typeof maxTokens === 'number' ? maxTokens : storedDefault ?? 0;
             const threshold = hostPointOf({ windowTokens,
               reservedCompletionTokens: reserved, ratio: policy.ratio,
               headroomTokens: policy.headroomTokens });
@@ -4433,7 +4446,7 @@ export function createHostCompactionProbe(ctx: DshMountContext, llm: DshLlmServi
     if (windowTokens === null) {
       return { found: false, reason: `${reason ?? 'host-unreachable'}+no-window` };
     }
-    const threshold = hostPointOf({ windowTokens, reservedCompletionTokens: 0 });
+    const threshold = hostPointOf({ windowTokens, reservedCompletionTokens: reserved });
     if (threshold === null) {
       return { found: false, reason: `${reason ?? 'host-unreachable'}+host-threshold-unreachable` };
     }
@@ -4875,11 +4888,14 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
       }
       const hostBase = options.rebuildHostBase ?? process.argv[1] ?? '';
       const cachedHostMeter = loadHostRebuildMeter(hostBase);
+      const seenAgents = new Map<string, unknown>();
       const hostCompaction = createHostCompactionProbe(ctx, llm,
         (provider, model) => mount.storedWindowOf(provider, model),
-        (provider, model) => mount.storedCompletionDefaultOf(provider, model));
-      const hostToolResultPrunerOf = (): DshToolResultPruner | undefined => {
-        const hostPruner = ctx.get?.('toolResultPruner');
+        (provider, model) => mount.storedCompletionDefaultOf(provider, model),
+        seenAgents);
+      const hostToolResultPrunerOf = (sessionId: string): DshToolResultPruner | undefined => {
+        const agent = liveAgentOf(ctx, seenAgents, sessionId);
+        const hostPruner = compactionServiceOf(ctx, agent, 'toolResultPruner');
         return isRecord(hostPruner) && typeof hostPruner['pruneSession'] === 'function'
           ? hostPruner as unknown as DshToolResultPruner : undefined;
       };
@@ -5062,7 +5078,6 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
       let ensureCremateCommand: ((agent?: unknown) => boolean) | undefined;
       let forceCremateCommand: (() => void) | undefined;
       let refreshOnPreStep = false;
-      const seenAgents = new Set<unknown>();
       if (commands !== undefined && typeof commands.register === 'function') {
         const surface: CommandSurfaceState = joined?.command ?? {
           commands: [CREMATE_COMMAND_NAME, CREMATE_T2_COMMAND_NAME].map(name =>
@@ -5128,7 +5143,7 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
         try {
           ctx.on('commands/change', () => {
             if (refreshingCommands) return;
-            for (const agent of seenAgents) {
+            for (const agent of seenAgents.values()) {
               try {
                 if (ensureCremateCommand?.(agent) === true) break;
               }
@@ -5189,6 +5204,7 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
         const session = payload?.agent?.session;
         if (session === undefined) return;
         const sessionId = String(session.id);
+        if (seenAgents.get(sessionId) === payload.agent) seenAgents.delete(sessionId);
         mount.abandonCremateWaits(sessionId,
           'the agent was disposed before the cremation pass ran');
         mount.flushOwed(sessionId, session);
@@ -5196,6 +5212,7 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
       });
       ctx.on('session/disposed', (session: DshMountSession) => {
         if (session === undefined || typeof session.id !== 'string') return;
+        seenAgents.delete(session.id);
         void mount.endSession(session, 'session/disposed');
       });
 
@@ -5238,16 +5255,14 @@ export function createRacoonsPlugin(options: RacoonsPluginOptions = {}): {
         step?: number;
         signal?: AbortSignal;
       }, next: () => unknown) => {
-        if (payload.agent !== undefined && ensureCremateCommand !== undefined) {
-          seenAgents.add(payload.agent);
-        }
+        const session = payload.agent?.session;
+        if (session !== undefined) seenAgents.set(session.id, payload.agent);
         if (refreshOnPreStep) {
           try { ensureCremateCommand?.(payload.agent); }
           catch (error) {
             warn(`command re-registration: ${error instanceof Error ? error.message : String(error)}`);
           }
         }
-        const session = payload.agent?.session;
         if (session === undefined) return next();
         const signal = payload.signal instanceof AbortSignal ? payload.signal : undefined;
         const turn = Number(payload.turn ?? 0);

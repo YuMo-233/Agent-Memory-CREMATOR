@@ -8,13 +8,13 @@
   } catch (error) {  }
 
   var warned = false;
-  function warnOnce(error) {
+  function warnOnce(error, feature) {
     if (warned) return;
     warned = true;
     try {
       var text = error && error.message ? error.message : String(error);
       if (typeof console !== 'undefined' && console && typeof console.warn === 'function') {
-        console.warn('[cremator-dsh] composer counter unavailable: ' + text);
+        console.warn('[cremator-dsh] ' + (feature || 'composer counter') + ' unavailable: ' + text);
       }
     } catch (ignored) {  }
   }
@@ -2800,17 +2800,129 @@
       };
     }
 
+    function onlyCopyMessages(entries) {
+      var found = false;
+      for (var i = 0; i < entries.length; i++) {
+        var event = entries[i].event;
+        if (event.surfaceOp !== 'append'
+          || (event.type !== 'user/message' && event.type !== 'assistant/message')) continue;
+        if (!isCrematorCopy(event)) return false;
+        found = true;
+      }
+      return found;
+    }
+
+    function watchCopyPage(ctx, binding) {
+      var id = binding.sessionId;
+      var session = binding.session;
+      var source = binding.eventSource;
+      var retention = ctx.sessions.retainInfo(id);
+      var view = ctx.uiConversation.binding(binding).snapshot;
+      var phase = 'waiting';
+      var before = null;
+
+      function schedule() {
+        if (phase !== 'waiting') return;
+        phase = 'queued';
+        Promise.resolve().then(check).catch(function (error) {
+          if (phase === 'stopped') return;
+          phase = 'done';
+          warnOnce(error, 'chat history');
+        });
+      }
+
+      function check() {
+        if (phase === 'stopped' || ctx.sessions.binding(id) !== binding) return;
+        phase = 'waiting';
+        var facets = retention.getSnapshot().retainedFacets;
+        if (!facets || !facets.conversation) return;
+        var state = session.getSnapshot();
+        if (state.openState !== 'open' || state.loadingOlder || state.historyLoadStatus !== 'idle') return;
+        var chat = view.getSnapshot();
+        if (chat.inheritedHistoryFolded || chat.views.get('chat') === undefined) return;
+        phase = 'done';
+        if (!state.hasMore || state.removed) return;
+        var entries = source.getSnapshot().entries;
+        if (!entries.length) return;
+        var first = entries[0].event.seq;
+        if ((before !== null && first >= before) || !onlyCopyMessages(entries)) return;
+        before = first;
+        phase = 'loading';
+        return session.loadOlder().then(function () {
+          if (phase === 'stopped') return;
+          phase = 'waiting';
+          schedule();
+        });
+      }
+
+      var stopSession = session.subscribe(schedule);
+      var stopRetention = retention.subscribe(schedule);
+      var stopView = view.subscribe(schedule);
+      var stopSource = source.subscribe(function () {
+        // A fresh window needs a new check. Streaming appends never restart paging.
+        if (phase !== 'done' || source.getSnapshot().change.kind !== 'replace') return;
+        before = null;
+        phase = 'waiting';
+        schedule();
+      });
+      schedule();
+      return function () {
+        phase = 'stopped';
+        stopSource();
+        stopView();
+        stopRetention();
+        stopSession();
+      };
+    }
+
+    function followOpenChats(ctx) {
+      var sessions = ctx.sessions;
+      var watching = Object.create(null);
+      function sync() {
+        if (!watching) return;
+        var rows = sessions.list.getSnapshot().byId;
+        var active = Object.create(null);
+        Object.keys(rows).forEach(function (id) {
+          var held = rows[id].retainedBy;
+          if (held.mainView || held.sidebarView || held.sidebarChat) active[id] = sessions.binding(id);
+        });
+        Object.keys(watching).forEach(function (id) {
+          if (watching[id].binding === active[id]) return;
+          watching[id].stop();
+          delete watching[id];
+        });
+        Object.keys(active).forEach(function (id) {
+          var binding = active[id];
+          if (!binding || watching[id]) return;
+          try {
+            watching[id] = { binding: binding, stop: watchCopyPage(ctx, binding) };
+          } catch (error) {
+            warnOnce(error, 'chat history');
+          }
+        });
+      }
+      sync();
+      var unsubscribe = sessions.list.subscribe(sync);
+      return function () {
+        unsubscribe();
+        Object.keys(watching).forEach(function (id) { watching[id].stop(); });
+        watching = null;
+      };
+    }
+
     function installCopyHide(ctx) {
       var conversation = ctx && ctx.uiConversation;
       if (!conversation || !conversation.events
         || typeof conversation.events.register !== 'function') return;
       try {
         conversation.events.register(crematorCopyDefinition());
+        if (ctx.sessions && ctx.sessions.list && typeof ctx.effect === 'function') {
+          ctx.effect(function () { return followOpenChats(ctx); }, 'cremator: show original messages');
+        }
       } catch (error) {
-        warnOnce(error);
+        warnOnce(error, 'chat history');
       }
     }
-
     function apply(ctx) {
       try {
         pluginCtx = ctx;
@@ -2856,7 +2968,7 @@
       }
     }
 
-    return { inject: ['slots', 'remote.commands', 'uiConversation'], apply: apply };
+    return { inject: ['slots', 'remote.commands', 'uiConversation', 'sessions'], apply: apply };
   }
 
   try {

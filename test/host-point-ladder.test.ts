@@ -483,4 +483,100 @@ test('ISSUE-1461: auto-cremate starts the hijack when a step crosses the agent-p
     await issue1436LiveJumpCase(true);
   });
 
+test('ISSUE-1470: a queued tier 2 runs before native compaction at the host point', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1470-'));
+  const root = join(dir, 'racoons');
+  const journal: JournalLine[] = [];
+  const session = fakeSession('session-issue-1470', ROUTE);
+  writePruneRound(resolveSessionStorage(root, session.id), 1, () => {}, session.id,
+    withTriggerScale({
+      lastFireUsage: 95_000, belowSinceFire: false, baselinePending: false,
+      baselineReason: 'post-t1', t1Count: 1, t2Count: 0, t1Failed45: true,
+      t2Queued: true, rebuildBaseline: true,
+    }, 'host'));
+  const hostReading = { value: 130_000 };
+  let hostStarts = 0;
+  let nextAtJournalIndex = -1;
+  const mount = orderedMount(root, journal, {
+    llm: issueTieredLlm(),
+    estimateMessage: ESTIMATE_MESSAGE,
+    config: {
+      contextWindowTokens: 200_000,
+      tieredCompaction: {
+        enabled: true, keepReasoningTurns: 4, t2PostPassRatio: 0.45, tierLineRatio: 0.7,
+      },
+      pruneAskGrammar: '3option',
+    },
+    services: (name: string): unknown => {
+      if (name === 'tokenMeter') return { measure: () => ({ totalTokens: hostReading.value }) };
+      if (name === 'compaction') {
+        return { config: { thresholdRatio: 0.8, headroomTokens: 65_536 } };
+      }
+      return undefined;
+    },
+    onJournal: (record: JournalLine) => {
+      if (record.kind === 't2-folded' || record.kind === 't3-summarized') {
+        hostReading.value = 90_000;
+      }
+    },
+  });
+  const nativeCompaction = (): { kind: string; messages: never[] } => {
+    nextAtJournalIndex = journal.length;
+    if (hostReading.value < 134_464) return { kind: 'enter', messages: [] };
+    hostStarts += 1;
+    session.append('compaction/start', { cause: 'threshold' });
+    session.append('user/message', {
+      message: { id: `compact-1470-${String(hostStarts)}`, role: 'user',
+        content: [text('host compact-checkpoint')], source: { kind: 'compact-checkpoint' } },
+    }, { surfaceOp: 'append' });
+    session.append('compaction/end', { cause: 'threshold' });
+    return { kind: 'enter', messages: [] };
+  };
+  try {
+    await mount.apply();
+    follow(mount, session);
+    for (let turn = 1; turn <= 12; turn += 1) {
+      step(session, oversizedBody(turn > 9 ? 115_000 : 15_000), `queued-${String(turn)}`,
+        `queued-${String(turn)}.txt`, turn);
+      session.append('turn/end', { turn });
+    }
+    await dispatchOrdered(mount.events, 'llm/stream', {
+      sessionId: session.id, provider: ROUTE.provider, model: ROUTE.model,
+      system: 'MAIN SYSTEM PROMPT',
+      tools: [{ name: 'read', description: 'read a file', parameters: { type: 'object' } }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'read queued.txt' }] }],
+    }, () => (async function* empty() {})());
+    emitIssueUsage(session, 130_000, 12, 2);
+    hostReading.value = 160_000;
+    const start = journal.length;
+    await dispatchOrdered(mount.events, 'agent/pre-step', {
+      agent: { session }, messages: [], turn: 13, step: 1,
+      signal: new AbortController().signal,
+    }, nativeCompaction);
+    const rows = journal.slice(start);
+    const boundary = kinds(rows, 'prune-threshold').at(-1);
+    assert.equal(boundary?.['t2Queued'], true, 'the queued tier reaches the boundary');
+    const hijack = kinds(rows, 'tier-hijack').at(-1);
+    const fold = kinds(rows, 't2-folded').at(-1);
+    assert.ok(hijack !== undefined, 'the pre-step runs the host-point chain');
+    assert.ok(fold !== undefined, 'the chain writes tier 2');
+    assert.equal(hijack['reading'], 160_000, 'the reading crosses the host point');
+    assert.equal(hijack['threshold'], 134_464, 'the host point matches the compaction service');
+    assert.equal(hijack['decision'], 'write-t2');
+    assert.ok(journal.indexOf(hijack) < nextAtJournalIndex,
+      'the hijack runs before the host next listener');
+    assert.ok(journal.indexOf(fold) < nextAtJournalIndex,
+      'the fold lands before the host next listener');
+    assert.equal(hostStarts, 0, 'native compaction does not start after the fold');
+    assert.equal(kinds(journal, 'native-compaction').length, 0,
+      'no native compaction row is emitted');
+    assert.equal(session.log.some(event => event.type === 'compaction/start'
+      && (event.data as { cause?: string } | undefined)?.cause === 'threshold'), false,
+    'the simulated host never starts native compaction');
+  } finally {
+    await mount.close();
+    cleanup(dir);
+  }
+});
+
 runSuite("test/host-point-ladder.test.ts");
