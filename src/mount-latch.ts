@@ -93,6 +93,8 @@ export function triggerViewOf(entry: RacoonsSessionEntry): PolicyTriggerView {
     thresholdTokens,
     hostPointTokens,
     hostPointSource,
+    ...(entry.hostReservedKnown && entry.hostReservedCompletionTokens > 0
+      ? { reservedCompletionTokens: entry.hostReservedCompletionTokens } : {}),
     rearmAt: target === null ? null : target.rearmAt,
     rearmCapped: target !== null && target.capped,
     ...(stoodDown ? {
@@ -111,4 +113,5 @@ export function triggerViewOf(entry: RacoonsSessionEntry): PolicyTriggerView {
     }),
   };
 }
+
 

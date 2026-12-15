@@ -257,7 +257,7 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
       const message: RebuildMessage = {
         ...origin.message,
         id: input.newMessageId(),
-        content: keptContent(origin.message, removed, recallIdByUnit),
+        ...keptContent(origin.message, removed, recallIdByUnit),
       };
       rows.push({
         kind: 'assistant-copy', type: 'assistant/message',
@@ -368,7 +368,7 @@ function archiveRowFor(unit: RebuildRemovedUnit, input: RebuildBlockInput): Arch
 }
 
 function keptContent(message: RebuildMessage, removed: readonly RebuildRemovedUnit[],
-  recallIdByUnit: ReadonlyMap<string, string>): readonly RebuildContentBlock[] {
+  recallIdByUnit: ReadonlyMap<string, string>): Pick<RebuildMessage, 'content' | 'source'> {
   const drop = new Set<number>();
   const markers = new Map<string, string>();
   for (const unit of removed) {
@@ -401,7 +401,16 @@ function keptContent(message: RebuildMessage, removed: readonly RebuildRemovedUn
     }
     kept.push(block);
   }
-  return kept;
+  const { source } = message;
+  const replay = source['replayState'];
+  if (drop.size > 0 && typeof replay === 'object' && replay !== null
+    && 'blocks' in replay && Array.isArray(replay.blocks)
+    && replay.blocks.length === message.content.length
+    && replay.blocks.every((block, index) => block?.type === message.content[index]?.type)) {
+    const blocks = replay.blocks.filter((_, index) => !drop.has(index));
+    return { content: kept, source: { ...source, replayState: { ...replay, blocks } } };
+  }
+  return { content: kept, source };
 }
 
 function callFactsOf(block: RebuildContentBlock): { readonly name: string; readonly arguments: string } {

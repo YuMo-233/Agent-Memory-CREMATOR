@@ -395,7 +395,8 @@ function update(setStore, key, mutate) {
       draft.byKey[key] = {
         running: false,
         failed: null,
-        last: null
+        last: null,
+        started: false
       };
     }
     mutate(draft.byKey[key]);
@@ -448,6 +449,7 @@ ${data.sessionID}`;
     update(setStore, key, (entry) => {
       entry.running = true;
       entry.failed = null;
+      entry.started = true;
     });
     return;
   }
@@ -529,10 +531,11 @@ function ensureLoop(ctx, setStore, loops, server) {
   };
   void run();
 }
-function cremate(ctx, setStore, session) {
+function cremate(ctx, store, setStore, session) {
   update(setStore, session.key, (entry) => {
     entry.running = true;
     entry.failed = null;
+    entry.started = false;
   });
   return session.server.client.rpc.call({
     rpcID: RPC_ID,
@@ -556,10 +559,12 @@ ${session.id}
 ${fired ? "fired" : reason}`, fired ? `Cremation asked ${rows} row(s); removals apply at the next step.` : refusalText(reason), fired ? "success" : "default");
     return output;
   }).catch((error) => {
+    const entry = entryOf(store, session.key);
+    if (entry !== void 0 && entry.started === true) return null;
     const reason = reasonOf(error);
-    update(setStore, session.key, (entry) => {
-      entry.running = false;
-      entry.failed = reason;
+    update(setStore, session.key, (entry2) => {
+      entry2.running = false;
+      entry2.failed = reason;
     });
     ctx.toast.show({
       title: "CREMATOR",
@@ -593,7 +598,7 @@ function pillView(ctx, store, setStore, loops, input) {
   const row = {
     id: "cremate",
     label: "Cremate now",
-    run: () => cremate(ctx, setStore, session)
+    run: () => cremate(ctx, store, setStore, session)
   };
   if (entry !== void 0 && entry.fired === false && typeof entry.reason === "string") {
     row.detail = entry.reason;
@@ -1231,7 +1236,8 @@ function menuOf(ctx, store, setStore, session) {
   }
   cremateButton.addEventListener("click", () => {
     cremateButton.disabled = true;
-    cremate(ctx, setStore, session).then((output) => {
+    cremate(ctx, store, setStore, session).then((output) => {
+      if (output === null) return;
       lastPass.textContent = output !== null && typeof output === "object" && output.fired === true ? `Last pass: asked ${whole(output.rows)} row(s).` : `Last pass: ${refusalText(output !== null && typeof output === "object" ? output.reason : void 0)}`;
     }).finally(() => {
       cremateButton.disabled = false;
@@ -1315,7 +1321,7 @@ const plugin = {
       run() {
         const session = ctx.sessions.current();
         if (session === void 0) return false;
-        cremate(ctx, setStore, session);
+        cremate(ctx, store, setStore, session);
         return void 0;
       }
     }));

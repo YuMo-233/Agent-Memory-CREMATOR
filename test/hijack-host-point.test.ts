@@ -175,6 +175,24 @@ test('ISSUE-1461: the preset host point takes the jump before native compaction'
   }, true, undefined, HOST_WINDOW, 'present', true);
 });
 
+test('ISSUE-1466: a lower reply limit takes effect at the next header in a resumed session', async (t) => {
+  await withHost(t, async (host, journal) => {
+    await preStep(host, 1, 2);
+    for (const [index, totalTokens] of [78_974, 79_130, 78_603, 78_469, 81_478].entries()) {
+      const n = index + 2;
+      host.live.append('step/start', { turn: 1, step: n });
+      step(host.live, 1, n,
+        { inputTokens: totalTokens - 500, outputTokens: 500, totalTokens, cacheReadTokens: 0 },
+        'small', 88_000);
+      assert.ok(host.meter() >= 78_464 && host.meter() < 100_000);
+      await preStep(host, 1, n + 1);
+      assert.equal(kinds(journal, 'prune-threshold').at(-1)?.['hostPoint'], 246_464);
+    }
+    assert.equal(kinds(journal, 'tier-hijack-t1').length, 0);
+    assert.equal(kinds(journal, 'native-compaction').length, 0);
+  }, true, undefined, HOST_WINDOW, 'present', true);
+});
+
 test('a model whose automatic cremate is off stands the whole chain out at the host point',
   { timeout: 20000 }, async (t) => {
     const config = {

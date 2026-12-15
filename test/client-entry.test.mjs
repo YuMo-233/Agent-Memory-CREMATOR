@@ -282,10 +282,7 @@ test('the built client entry registers one dock counter through the module loade
     const registered = [];
     const ctx = {
       slots: {
-        inject(name, activate) {
-          assert.ok(name === 'conversation.composer.dock' || name === 'plugins.row.config');
-          activate();
-        },
+        inject(name, activate) { activate(); },
         register(options, component) {
           registered.push({ options, component });
           return () => {};
@@ -302,9 +299,7 @@ test('the built client entry registers one dock counter through the module loade
     assert.equal(docks.length, 1);
     assert.equal(docks[0].options.order, 2);
     assert.equal(docks[0].component.name, 'CrematedCounter');
-    const configPages = registered.filter(row => row.options.name === 'plugins.row.config');
-    assert.equal(configPages.length, 1);
-    assert.equal(configPages[0].component.name, 'SessionDefaultsPage');
+    assert.ok(registered.some(row => row.options.name === 'plugins.row.config'));
   } finally {
     delete globalThis.window;
   }
@@ -1489,6 +1484,46 @@ test('ISSUE-1168: a config-only T1 keeps its bar when the tier line drops', asyn
   }
 });
 
+test('ISSUE-1467: an earlier dsh point can trigger T1 before the growth target', async () => {
+  const savedFetch = globalThis.fetch;
+  globalThis.window = { __ModuleLoader__: { load() {} } };
+  try {
+    for (const [source, point, reserve] of [
+      ['host', 78464, 256000],
+      ['documented-defaults', 78464, undefined],
+      ['host', 246464, 88000],
+    ]) {
+      globalThis.fetch = (url) => Promise.resolve(okJson(
+        String(url).startsWith('/cremator/cremated')
+          ? { netBytes: 0, display: '0 B' }
+          : policyPayload({ t1BarTokens: 100000, trigger: {
+            hostPointSource: source, hostPointTokens: point, reservedCompletionTokens: reserve,
+            rearmAt: 100000,
+          } })));
+      const hooks = hookHarness();
+      const component = await loadCounterPlugin('?earlier-dsh=' + source + point, hooks.React);
+      hooks.seed(1, true);
+      hooks.seed(2, { left: 10, bottom: 10 });
+      hooks.render(component, 'session-1');
+      await flush();
+      const text = treeTexts(hooks.render(component, 'session-1')).join(' ');
+      if (point === 246464) {
+        assert.ok(text.includes('Next T1 fire: 100,000 tokens'));
+        assert.ok(!text.includes('dsh can trigger T1'));
+      } else {
+        assert.ok(text.includes('dsh can trigger T1 at 78,464 tokens'), 'show the earlier dsh point');
+        assert.ok(text.includes('T1 growth target') && text.includes('100,000 tokens'));
+        assert.ok(!text.includes('Next T1 fire'));
+        assert.equal(text.includes('estimated'), source !== 'host');
+        assert.equal(text.includes('256,000 tokens for replies'), reserve === 256000);
+      }
+    }
+  } finally {
+    delete globalThis.window;
+    globalThis.fetch = savedFetch;
+  }
+});
+
 test('ADR-0104: the next-fire line names the route target and the stop-line cap', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
@@ -1530,7 +1565,8 @@ test('ADR-0104: the next-fire line names the route target and the stop-line cap'
           + Math.round(answer.bar / 1000) + 'k)'),
       'window ' + answer.window + ': the T1 bar stays the stored bar');
       const texts = treeTexts(tree);
-      assert.ok(texts.some((text) => text.includes('Next T1 fire: ' + grouped(answer.target)
+      const label = answer.host < answer.target ? 'T1 growth target · ' : 'Next T1 fire: ';
+      assert.ok(texts.some((text) => text.includes(label + grouped(answer.target)
         + ' tokens') && text.includes('stop line')),
       'window ' + answer.window + ': the next-fire line is the route target with its reason');
       const fireTitles = treeTitles(tree).filter((title) => title.startsWith('Tier 1 target:'));

@@ -29,6 +29,7 @@ export interface PolicyTriggerView {
   readonly thresholdTokens: number | null;
   readonly hostPointTokens: number | null;
   readonly hostPointSource: 'host' | 'documented-defaults';
+  readonly reservedCompletionTokens?: number;
   readonly rearmAt: number | null;
   readonly rearmCapped: boolean;
   readonly foldArmed?: boolean;
@@ -595,3 +596,4 @@ export function registerPolicyRoute(webServer: unknown, host: PolicyRouteHost,
     return null;
   }
 }
+

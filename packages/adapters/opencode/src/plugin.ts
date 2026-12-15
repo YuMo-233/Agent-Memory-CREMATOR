@@ -496,7 +496,6 @@ export interface OpencodeSessionEntry {
   verdictGeneration: number | null;
   applyInFlight: boolean;
   compactionRearmDeferred: boolean;
-  tierHijackFallbackJournaled: boolean;
   requestOnlyGate: Promise<void> | null;
   compactionHookInFlight: boolean;
   compactionHookOwnStartSeen: boolean;
@@ -1680,7 +1679,6 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
       askGeneration: 0,
       verdictGeneration: restoredVerdicts.length > 0 ? 0 : null,
       applyInFlight: false, compactionRearmDeferred: false,
-      tierHijackFallbackJournaled: false,
       requestOnlyGate: null,
       compactionHookInFlight: false, compactionHookOwnStartSeen: false,
       foldAwaitingHostRecord: false,
@@ -3172,10 +3170,7 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
     entry: OpencodeSessionEntry, input: OpencodeSessionContext,
   ): Promise<'answered' | 'pass-applied' | 'unchanged'> {
     if (manualCompactions.has(entry.sessionId)) return 'unchanged';
-    if (tiered === null
-      || !(entry.pruneTrigger.tierTwoQueued || entry.tiers.manualT2 === true)) {
-      return 'unchanged';
-    }
+    if (tiered === null) return 'unchanged';
     const sessionId = entry.sessionId;
     const startedHostCompactionGeneration = entry.hostCompactionGeneration;
     const windowTokens = entry.windowTokens;
@@ -3188,15 +3183,13 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
     const localEstimate = hostMessages === null ? 0 : estimateMessagesTokens(hostMessages);
     const scale = entry.tiers.wirePerLocal ?? 1;
     const fallback = (reason: string): 'unchanged' => {
-      if (!entry.tierHijackFallbackJournaled) {
-        entry.tierHijackFallbackJournaled = true;
-        journal('tier-hijack-fallback', {
-          sessionId, reason,
-          ...(windowTokens === null ? {} : { window: windowTokens }),
-          ...(softLine === null ? {} : { softLine }),
-          t2Queued: true,
-        });
-      }
+      journal('tier-hijack-fallback', {
+        sessionId, requestKind: 'compaction', reason,
+        ...(windowTokens === null ? {} : { window: windowTokens }),
+        ...(softLine === null ? {} : { softLine }),
+        t2Queued: entry.pruneTrigger.tierTwoQueued,
+        ...(entry.tiers.manualT2 === true ? { manualT2: true } : {}),
+      });
       return 'unchanged';
     };
     if (windowTokens === null) return fallback('no-window');
@@ -3243,17 +3236,8 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
       return fallback('compaction-stale');
     }
     if (!preludeOk) return fallback('prelude-failed');
-    const durableArmUnserved = entry.tiers.t2ArmUnserved === true;
-    if (!entry.queueArmedThisStep && !entry.compactionHookOwnStartSeen
-      && !durableArmUnserved) {
-      return fallback('no-step-ask');
-    }
-    if (!entry.pruneTrigger.tierState.t2Queued && entry.tiers.manualT2 !== true) {
-      return 'unchanged';
-    }
     const manualFold = entry.tiers.manualT2 === true;
-    const queued = entry.pruneTrigger.consumeT2Queue();
-    if (!queued && !manualFold) return 'unchanged';
+    entry.pruneTrigger.consumeT2Queue();
     entry.queueArmedThisStep = false;
     if (manualFold) {
       entry.tiers = { ...entry.tiers, manualT2: false };

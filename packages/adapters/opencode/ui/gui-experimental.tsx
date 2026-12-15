@@ -230,7 +230,7 @@ function update(setStore, key, mutate) {
     if (draft.byKey === null || typeof draft.byKey !== 'object') draft.byKey = {};
     const current = draft.byKey[key];
     if (current === null || typeof current !== 'object') {
-      draft.byKey[key] = { running: false, failed: null, last: null };
+      draft.byKey[key] = { running: false, failed: null, last: null, started: false };
     }
     mutate(draft.byKey[key]);
   });
@@ -286,6 +286,7 @@ function applyEvent(ctx, setStore, server, event) {
     update(setStore, key, (entry) => {
       entry.running = true;
       entry.failed = null;
+      entry.started = true;
     });
     return;
   }
@@ -369,10 +370,11 @@ function ensureLoop(ctx, setStore, loops, server) {
   void run();
 }
 
-function cremate(ctx, setStore, session) {
+function cremate(ctx, store, setStore, session) {
   update(setStore, session.key, (entry) => {
     entry.running = true;
     entry.failed = null;
+    entry.started = false;
   });
   return session.server.client.rpc.call({
     rpcID: RPC_ID,
@@ -396,6 +398,8 @@ function cremate(ctx, setStore, session) {
       fired ? 'success' : 'default');
     return output;
   }).catch((error) => {
+    const entry = entryOf(store, session.key);
+    if (entry !== undefined && entry.started === true) return null;
     const reason = reasonOf(error);
     update(setStore, session.key, (entry) => {
       entry.running = false;
@@ -431,7 +435,7 @@ function pillView(ctx, store, setStore, loops, input) {
   const row = {
     id: 'cremate',
     label: 'Cremate now',
-    run: () => cremate(ctx, setStore, session),
+    run: () => cremate(ctx, store, setStore, session),
   };
   if (entry !== undefined && entry.fired === false && typeof entry.reason === 'string') {
     row.detail = entry.reason;
@@ -1095,7 +1099,8 @@ function menuOf(ctx, store, setStore, session) {
 
   cremateButton.addEventListener('click', () => {
     cremateButton.disabled = true;
-    cremate(ctx, setStore, session).then((output) => {
+    cremate(ctx, store, setStore, session).then((output) => {
+      if (output === null) return;
       lastPass.textContent = output !== null && typeof output === 'object' && output.fired === true
         ? `Last pass: asked ${whole(output.rows)} row(s).`
         : `Last pass: ${refusalText(output !== null && typeof output === 'object'
@@ -1181,7 +1186,7 @@ const plugin = {
       run() {
         const session = ctx.sessions.current();
         if (session === undefined) return false;
-        cremate(ctx, setStore, session);
+        cremate(ctx, store, setStore, session);
         return undefined;
       },
     }));
@@ -1208,3 +1213,4 @@ const plugin = {
 };
 
 export default plugin;
+

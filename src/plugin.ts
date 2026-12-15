@@ -1060,6 +1060,10 @@ function resendableReasoningOf(message: Readonly<Record<string, unknown>>): {
       const part: unknown = content[at];
       return isRecord(block) && isRecord(part) && block['type'] === part['type'];
     });
+  const response = replay['response'];
+  const messages = aligned && source['kind'] === 'model' && isRecord(response)
+    && response['kind'] === 'deepseek-messages' && response['version'] === 1
+    && typeof source['model'] === 'string' && response['model'] === source['model'];
   const carried: { readonly text: string; readonly signature: string | null;
     readonly ordinal: number }[] = [];
   for (const [ordinal, part] of content.entries()) {
@@ -1074,7 +1078,7 @@ function resendableReasoningOf(message: Readonly<Record<string, unknown>>): {
   const shared = carried[0]?.signature ?? null;
   const resendable = shared !== null && RESENDABLE_REASONING_FIELDS.includes(shared)
     && carried.every(part => part.signature === shared);
-  if (!resendable) return null;
+  if (!messages && !resendable) return null;
   return {
     text: carried.map(part => part.text).join('\n'),
     blockOrdinals: carried.map(part => part.ordinal),

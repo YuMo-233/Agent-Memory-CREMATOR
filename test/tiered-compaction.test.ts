@@ -2893,6 +2893,8 @@ test('ADR-0104: a header maxTokens overrides the model default at a configured w
       assert.equal(opened.hostReservedKnown, true);
       assert.equal(opened.triggerView().hostPointTokens, 90_464);
       const policy = await adr0104Policy(mount.sessions, session.id, 200_000);
+      assert.equal((policy['trigger'] as Record<string, unknown>)['reservedCompletionTokens'], 44_000,
+        'the panel receives the actual reply reserve behind the earlier dsh point');
       const effective = policy['effective'] as Record<string, unknown>;
       assert.equal(effective['t3Tokens'], 140_000,
         'ADR-0112: the reported T3 is the 70% tier line');

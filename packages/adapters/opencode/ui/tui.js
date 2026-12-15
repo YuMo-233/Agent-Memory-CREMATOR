@@ -63,7 +63,7 @@ function modelLimit(context, session) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-const EMPTY_ENTRY = Object.freeze({ running: false, last: null, expectApplied: false });
+const EMPTY_ENTRY = Object.freeze({ running: false, last: null, expectApplied: false, started: false });
 
 function entryOf(store, sessionID) {
   const bySession = store === null || typeof store !== 'object' ? undefined : store.bySession;
@@ -79,7 +79,7 @@ function update(setStore, sessionID, mutate) {
     if (draft.bySession === null || typeof draft.bySession !== 'object') draft.bySession = {};
     const current = draft.bySession[sessionID];
     if (current === null || typeof current !== 'object') {
-      draft.bySession[sessionID] = { running: false, last: null, expectApplied: false };
+      draft.bySession[sessionID] = { running: false, last: null, expectApplied: false, started: false };
     }
     mutate(draft.bySession[sessionID]);
   });
@@ -109,6 +109,7 @@ export default {
       update(setStore, data.sessionID, (entry) => {
         entry.running = true;
         entry.expectApplied = true;
+        entry.started = true;
       });
       context.ui.toast.show({ message: 'Cremating memory trash…', variant: 'info' });
     }));
@@ -192,9 +193,13 @@ export default {
               context.ui.toast.show({ message: 'Open a session first.' });
               return;
             }
+            update(setStore, current.sessionID, (entry) => {
+              entry.started = false;
+            });
             try {
               await callCremate(context, current.sessionID);
             } catch (error) {
+              if (entryOf(store, current.sessionID).started === true) return;
               context.ui.toast.show({
                 message: `Cremation failed: ${error instanceof Error ? error.message : String(error)}`,
                 variant: 'error',

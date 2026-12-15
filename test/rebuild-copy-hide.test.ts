@@ -331,5 +331,54 @@ test('the rebuilt transcript shows the originals and no copies', async () => {
   assert.deepEqual(visible, ORIGINALS, 'no copy and no receipt became a transcript row');
 });
 
-runSuite('rebuild copy hide');
+test('a copied tool call cannot reach the trajectory view after its replacement result', async () => {
+  const definitions = await clientDefinitions();
+  const chatCopy = definitions.get('cremator-copy');
+  const trajectoryCopy = definitions.get('cremator-copy-trajectory');
+  assert.ok(chatCopy, 'the built client registered no chat copy Definition');
+  assert.ok(trajectoryCopy, 'the built client registered no trajectory copy Definition');
+  assert.equal(trajectoryCopy.target, 'trajectory');
+  assert.equal(trajectoryCopy.buildViewNode?.({}), null);
 
+  const callId = 'call_1';
+  const toolResult = (seq: number, copy: boolean) => ({
+    seq, type: 'tool/result',
+    surfaceOp: copy ? 'append' : { op: 'replace', startSeq: 1, endSeq: 1 },
+    data: { ...(copy ? { crematorCopy: true } : {}),
+      message: { role: 'tool', source: { kind: 'tool', callId },
+        toolCallId: callId, content: [] } },
+  });
+  const copiedCall = { seq: 3, type: 'tool/call',
+    data: { callId, crematorCopy: true } };
+  const events = [toolResult(2, false), copiedCall, toolResult(4, true)];
+  const trajectory: ChatDefinition = {
+    kind: 'fake-trajectory-tool', target: 'trajectory',
+    match(event) {
+      const value = event as { type?: string };
+      if (value.type === 'tool/call') return { id: callId, role: 'start' };
+      if (value.type === 'tool/result') return { id: callId, role: 'update' };
+      return null;
+    },
+  };
+  const seen = new Map<string, string[]>();
+  for (const event of events) {
+    const matched = [trajectoryCopy, trajectory]
+      .map(definition => ({ definition, result: definition.match(event) }))
+      .filter((entry): entry is { definition: ChatDefinition; result: MatchResult } => entry.result !== null);
+    const claimed = new Set(matched.filter(entry => entry.result.exclusive === true)
+      .map(entry => entry.definition.target));
+    for (const entry of matched) {
+      if (entry.definition !== trajectory) continue;
+      if (claimed.has('trajectory')) continue;
+      const roles = seen.get(entry.result.id) ?? [];
+      if (entry.result.role === 'start' && roles.length > 0) {
+        throw new Error('trajectory received an update before its start Match');
+      }
+      roles.push(entry.result.role);
+      seen.set(entry.result.id, roles);
+    }
+  }
+  assert.deepEqual(seen.get(callId), ['update'], 'the copied call must not start a trajectory context');
+});
+
+runSuite('rebuild copy hide');

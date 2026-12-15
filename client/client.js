@@ -200,6 +200,8 @@
           t3: percentOfStored(stored.tierLineRatio)
         },
         hostPointTokens: countOf(trigger.hostPointTokens),
+        hostPointSource: trigger.hostPointSource,
+        reservedCompletionTokens: countOf(trigger.reservedCompletionTokens),
         baselineTokens: countOf(trigger.baselineTokens),
         rebuildBaseline: trigger.rebuildBaseline === true,
         rearmCapped: trigger.rearmCapped === true,
@@ -1896,6 +1898,17 @@
             && typeof policy.rearmAt === 'number' && isFinite(policy.rearmAt)) {
             var stopCapped = policy.rearmCapped === true;
             var reason = stopCapped ? ' — stop line' : '';
+            var earlier = policy.tiered && policy.enabled && typeof policy.hostPointTokens === 'number'
+              && policy.hostPointTokens < policy.rearmAt;
+            var triggerNote = null;
+            if (earlier) {
+              var note = 'dsh can trigger T1 at ' + groupedTokens(policy.hostPointTokens) + ' tokens'
+                + (policy.hostPointSource === 'host' ? '.' : ' (estimated).');
+              if (typeof policy.reservedCompletionTokens === 'number') {
+                note += ' dsh reserves ' + groupedTokens(policy.reservedCompletionTokens) + ' tokens for replies.';
+              }
+              triggerNote = h('div', { role: 'note', style: { marginTop: '4px' } }, note);
+            }
             var fireTitle = 'Tier 1 target: ' + groupedTokens(policy.rearmAt) + ' tokens';
             if (typeof policy.baselineTokens === 'number') {
               fireTitle += (policy.rebuildBaseline ? '; rebuilt baseline ' : '; stored baseline ')
@@ -1910,7 +1923,8 @@
                 color: 'var(--dsw-alias-label-secondary, GrayText)',
                 fontVariantNumeric: 'tabular-nums'
               }
-            }, 'Next T1 fire: ' + groupedTokens(policy.rearmAt) + ' tokens' + reason);
+            }, (earlier ? 'T1 growth target · ' : 'Next T1 fire: ')
+              + groupedTokens(policy.rearmAt) + ' tokens' + reason, triggerNote);
           }
           var foldRow = null;
           if (policy.foldArmed) {
@@ -2786,10 +2800,10 @@
       return !!(source && typeof source === 'object' && source.crematorCopy === true);
     }
 
-    function crematorCopyDefinition() {
+    function crematorCopyDefinition(kind, target) {
       return {
-        kind: 'cremator-copy',
-        target: 'chat',
+        kind: kind,
+        target: target,
         match: function (event) {
           if (!isCrematorCopy(event)) return null;
           return { id: 'cremator-copy', role: 'start', exclusive: true };
@@ -2915,7 +2929,8 @@
       if (!conversation || !conversation.events
         || typeof conversation.events.register !== 'function') return;
       try {
-        conversation.events.register(crematorCopyDefinition());
+        conversation.events.register(crematorCopyDefinition('cremator-copy', 'chat'));
+        conversation.events.register(crematorCopyDefinition('cremator-copy-trajectory', 'trajectory'));
         if (ctx.sessions && ctx.sessions.list && typeof ctx.effect === 'function') {
           ctx.effect(function () { return followOpenChats(ctx); }, 'cremator: show original messages');
         }
@@ -2923,6 +2938,7 @@
         warnOnce(error, 'chat history');
       }
     }
+
     function apply(ctx) {
       try {
         pluginCtx = ctx;
@@ -2980,3 +2996,4 @@
     warnOnce(error);
   }
 })();
+
