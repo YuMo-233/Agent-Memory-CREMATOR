@@ -1,6 +1,6 @@
 {
   "name": "cremator-opencode",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": false,
   "license": "Apache-2.0",
   "type": "module",
@@ -71,7 +71,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@cremator/core": "^0.2.4"
+    "@cremator/core": "^0.2.5"
   },
   "devDependencies": {
     "@opencode/ai": "2.4.0",

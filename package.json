@@ -1,6 +1,6 @@
 {
   "name": "cremator-dsh",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": false,
   "license": "Apache-2.0",
   "type": "module",
@@ -84,7 +84,7 @@
     }
   },
   "dependencies": {
-    "@cremator/core": "^0.2.4",
+    "@cremator/core": "^0.2.5",
     "@deepseek-ai/schemastery": "^3.20.0-alpha.2"
   },
   "workspaces": [
@@ -96,6 +96,7 @@
     "build": "npm run clean:dist && npm run build -w @cremator/core && tsc -p tsconfig.build.json && node scripts/build-client.mjs && npm run build -w cremator-opencode",
     "prepack": "npm run clean:dist && npm run build -w @cremator/core && tsc -p tsconfig.build.json && node scripts/build-client.mjs",
     "pretest": "npm run build",
+    "test": "node scripts/run-tests.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:purity": "node scripts/check-core-purity.mjs"
   },

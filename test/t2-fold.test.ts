@@ -140,16 +140,51 @@ test('T2 fold keeps start arguments when the settled row has unparseable argumen
   assert.deepEqual(linesOf(events), ['called tool: run_code (read file: ok.ts)']);
 });
 
-test('T2 fold falls back when a parent call id is reused by another execution', () => {
+test('T2 fold falls back when a parent repeats a sub-call id', () => {
   const events = [
-    assistantCall('C1'),
     assistantCall('C1'),
     dispatchStart('C1', 'C1:ptc:1', 'read', { file_path: 'first.ts' }),
     dispatch('C1', 'C1:ptc:1', 'read', { file_path: 'first.ts' }),
     dispatchStart('C1', 'C1:ptc:1', 'write', { file_path: 'second.ts' }),
     dispatch('C1', 'C1:ptc:1', 'write', { file_path: 'second.ts' }),
   ];
-  assert.deepEqual(linesOf(events), ['called tool: run_code', 'called tool: run_code']);
+  assert.deepEqual(linesOf(events), ['called tool: run_code']);
+});
+
+test('T2 fold falls back when a dispatch row has no sub-call id', () => {
+  const events = [
+    assistantCall('C1'),
+    ev('tool/ptc-dispatch-start', {
+      parentCallId: 'C1',
+      name: 'read',
+      arguments: { file_path: 'a.ts' },
+    }),
+    ev('tool/ptc-dispatch', {
+      parentCallId: 'C1',
+      name: 'read',
+      arguments: { file_path: 'a.ts' },
+    }),
+  ];
+  assert.deepEqual(linesOf(events), ['called tool: run_code']);
+});
+
+test('T2 fold falls back when a dispatch row has a non-string sub-call id', () => {
+  const events = [
+    assistantCall('C1'),
+    ev('tool/ptc-dispatch-start', {
+      parentCallId: 'C1',
+      subCallId: 7,
+      name: 'read',
+      arguments: { file_path: 'a.ts' },
+    }),
+    ev('tool/ptc-dispatch', {
+      parentCallId: 'C1',
+      subCallId: null,
+      name: 'read',
+      arguments: { file_path: 'a.ts' },
+    }),
+  ];
+  assert.deepEqual(linesOf(events), ['called tool: run_code']);
 });
 
 test('T2 fold still counts one action item and renders the PTC line in folded text', () => {

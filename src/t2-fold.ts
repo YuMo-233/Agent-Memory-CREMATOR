@@ -313,7 +313,11 @@ export function foldItemsOf(
           if (ambiguousParents.has(rowParent)) continue;
           let seen = seenByParent.get(rowParent);
           const subCallId = data['subCallId'];
-          if (typeof subCallId === 'string' && seen !== undefined) {
+          if (typeof subCallId !== 'string') {
+            ambiguousParents.add(rowParent);
+            continue;
+          }
+          if (seen !== undefined) {
             const prior = seen.get(subCallId);
             if (prior !== undefined) {
               if (type === 'tool/ptc-dispatch-start' || prior.settled) {
@@ -331,9 +335,7 @@ export function foldItemsOf(
             seen = new Map();
             seenByParent.set(rowParent, seen);
           }
-          if (typeof subCallId === 'string') {
-            seen.set(subCallId, { subCall, settled: type === 'tool/ptc-dispatch' });
-          }
+          seen.set(subCallId, { subCall, settled: type === 'tool/ptc-dispatch' });
           let list = ptcSubCallsByParent.get(rowParent);
           if (list === undefined) {
             list = [];
