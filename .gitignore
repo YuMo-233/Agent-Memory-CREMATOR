@@ -85,3 +85,6 @@ dev/privacy/private-tokens.local.txt
 .tmp/
 .guard-profile/
 Microsoft/
+
+# Local agent notes
+agents.md
