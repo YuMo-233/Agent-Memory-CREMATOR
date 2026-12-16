@@ -38,6 +38,7 @@ import type {
   RecallRecord,
 } from '@cremator/core';
 import type { RebuildPlan } from './rebuild-plan.js';
+import { checkpointKindLabel } from './checkpoint-card.js';
 
 /** One content block of a message the copies read; the host's own block shapes. */
 export interface RebuildContentBlock {
@@ -283,10 +284,15 @@ export function receiptSlotFor(unit: RebuildRemovedUnit): string {
     return `${name}(call #${String(unit.callOrdinal)}) arguments`;
   }
   if (unit.kind === 'checkpoint-card') {
-    const kind = unit.sourceKind.replace(/[\r\n\t]+/gu, ' ').trim();
-    return `checkpoint ${kind.length > 0 ? kind : 'unknown'} seq ${String(unit.seq)}`;
+    return `checkpoint ${checkpointKindLabel(unit.sourceKind, 'unknown')} seq ${String(unit.seq)}`;
   }
   return `reasoning turn ${String(unit.turnOrdinal)} step ${String(unit.stepOrdinal)}`;
+}
+
+/** The visible text of one stored message's content blocks. */
+function textOfContent(content: readonly RebuildContentBlock[]): string {
+  return content.filter(block => block.type === 'text' && typeof block['text'] === 'string')
+    .map(block => block['text'] as string).join('');
 }
 
 /**
@@ -316,7 +322,9 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
     if (unit.kind === 'checkpoint-card') {
       const origin = input.origins.get(removal.nodeSeq);
       if (origin === undefined || origin.type !== 'user/message'
-        || origin.message.source.kind !== unit.sourceKind) {
+        || origin.message.source?.kind !== unit.sourceKind
+        || sha256Sync(new TextEncoder().encode(textOfContent(origin.message.content)))
+          !== removal.digest) {
         throw new Error(`cremator: removed checkpoint ${removal.unitId} is not the card at `
           + `seq ${String(removal.nodeSeq)}`);
       }

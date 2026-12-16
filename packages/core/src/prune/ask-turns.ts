@@ -1,10 +1,10 @@
 /**
- * The bulk prune ask split into one or three turns (ADR-0081, Branch B).
+ * The bulk prune ask split into one turn or one per unit kind (ADR-0081, Branch B).
  *
  * The shipped table ask is ONE user turn: the `jsonl-20-nokeepall` three-piece
  * message (`bulkTableAskMessage`) over every pending row. Branch B asks the
- * same rows in one conversation but in three turns — tool results, then
- * reasoning, then arguments — each turn carrying the shipped message over that
+ * same rows in one conversation but in per-kind turns — tool results, reasoning,
+ * arguments, then checkpoint cards — each turn carrying the shipped message over that
  * turn's own rows only. No prompt asset, no paraphrase and no per-turn row
  * renderer exist here: the table and the reader stay the shipped ones, so the
  * two cannot drift.
@@ -49,10 +49,10 @@ import { isTwoVerdictGrammar } from "./ask-message.js";
 export type { PruneAskTurns } from "../config.js";
 
 /**
- * The turn order of a `per-kind` ask: tool results, then reasoning, then
- * arguments (ADR-0081 Decision 2). The order is the layout's, never the rows'
- * bytes. The reasoning turn sits before arguments because ISSUE-652 may hide it;
- * the two other kinds stay usable if it is blind.
+ * The turn order of a `per-kind` ask: tool results, reasoning, arguments, then
+ * checkpoint cards (ADR-0081 Decision 2; Issue #19). The order is the layout's,
+ * never the rows' bytes. The reasoning turn sits before arguments because
+ * ISSUE-652 may hide it; the other kinds stay usable if it is blind.
  */
 export const PRUNE_ASK_TURN_KINDS: readonly UnitKind[] = [
   "tool-result",

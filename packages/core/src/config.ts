@@ -87,7 +87,8 @@ export type PrunePlanGrammar = PruneAskGrammar | "jsonl-20-nokeepall";
 /**
  * What the table ask covers (ADR-0079). `results` is the shipped scope: one
  * table over tool results only, which is today's ask byte for byte. `expanded`
- * additionally offers tool-call arguments and resendable assistant reasoning as
+ * additionally offers tool-call arguments, resendable assistant reasoning and
+ * checkpoint cards as
  * rows. Absent means `results`. This build resolves and carries the key, and
  * nothing reads it yet, so no row or ask byte moves.
  */
@@ -130,7 +131,7 @@ export interface RacoonsConfig {
   readonly pruneAskGrammar?: PrunePlanGrammar;
   /**
    * The table's unit scope (ADR-0079). Absent is `results`, the shipped ask:
-   * tool results only. `expanded` admits tool-call arguments and resendable
+   * tool results only. `expanded` admits tool-call arguments, resendable
    * assistant reasoning as tableable, withheld units. The mount reads the key;
    * core itself plans every unit a caller hands it, and a withheld unit never
    * enters a removal lane.

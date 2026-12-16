@@ -53,6 +53,7 @@ import type {
   DshTranscriptItem,
 } from './envelope.js';
 import { isDshToolResultItem, toCoreEnvelope } from './envelope.js';
+import { checkpointCardSourceOf } from './checkpoint-card.js';
 import { dshRetentionOf } from './retention.js';
 import type { DshRetentionVerdict } from './retention.js';
 import { createDshPort } from './port.js';
@@ -454,8 +455,8 @@ export interface ResolvedRacoonsConfig {
    * The table's unit scope (ADR-0079; ADR-0085; ADR-0088; ADR-0095), resolved
    * to `results` when absent in single-tier mode — the shipped ask over tool
    * results only — and to `expanded` when tiered compaction is on. `expanded`
-   * tables the two scope kinds as withheld units: a `forgetall` verdict on
-   * either is applied (rebuilt, receipted, recallable), and every other verdict
+   * tables the scope kinds as withheld units: a `forgetall` verdict on any of
+   * them is applied (rebuilt, receipted, recallable), and every other verdict
    * is recorded and never applied.
    */
   readonly pruneAskScope: PruneAskScope;
@@ -543,7 +544,7 @@ export interface RacoonsPluginOptions {
 
 /**
  * One session's pending rebuild batch: the pass's withheld
- * `forgetall` verdicts on the two kinds, plus the judged facts each removed
+ * `forgetall` verdicts on the scope kinds, plus the judged facts each removed
  * unit's archive row and receipt read. A verdict here stays pending until an
  * `applied` outcome names it (or a repaired block completes it); the listener
  * clears the entry when nothing of it can ever land again.
@@ -564,6 +565,7 @@ function handoffFactOf(sessionId: string, handoff: RebuildHandoff): RebuildHando
     verdicts: handoff.verdicts.map(verdict => ({
       unitId: verdict.unitId, kind: verdict.kind, action: verdict.action,
       keepWhole: verdict.keepWhole === true,
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq, digest: verdict.digest })),
     removedUnits: [...handoff.removedUnits.values()].map(unit => ({
       ...(unit.kind === 'tool-call-arguments'
@@ -602,6 +604,7 @@ function handoffOfFact(fact: RebuildHandoffFact): RebuildHandoff {
       unitId: verdict.unitId, kind: verdict.kind as RebuildPendingVerdict['kind'],
       action: verdict.action as RebuildPendingVerdict['action'],
       ...(verdict.keepWhole ? { keepWhole: true } : {}),
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq, digest: verdict.digest })),
     removedUnits,
   };
@@ -2437,8 +2440,9 @@ export function surfaceTranscript(session: DshMountSession, options: {
 } = {}): {
   items: DshTranscriptItem[];
   /**
-   * The two scope kinds harvested from the same surface walk (ADR-0079):
-   * tool-call arguments and resendable assistant reasoning. Kept out of
+   * The scope kinds harvested from the same surface walk (ADR-0079; Issue #19):
+   * tool-call arguments, resendable assistant reasoning and checkpoint cards.
+   * Kept out of
    * `items` because that list is the surface-aligned one.
    */
   scopeItems: DshScopeItem[];
@@ -2541,18 +2545,16 @@ export function surfaceTranscript(session: DshMountSession, options: {
     // scope node of its own (never the surface message itself): a `user/message`
     // that replaced a range and declares a non-user source kind, or a rebuild
     // copy of one (our own `source.crematorCopy` marker on an append row).
-    // Append-origin messages (host-injected context, user replies) are not cards.
-    const messageSource = isRecord(message['source']) ? message['source'] : null;
-    const isCardMessage = role === 'user' && provenance !== null
-      && provenance.sourceKind !== 'user'
-      && ((event.surfaceOp !== undefined && event.surfaceOp !== 'append')
-        || messageSource?.['crematorCopy'] === true);
-    if (isCardMessage) {
+    // Append-origin messages (host-injected context, user replies) and
+    // CREMATOR's own receipts/folds/summaries are not cards.
+    const cardSourceKind = role === 'user'
+      ? checkpointCardSourceOf(message, event.surfaceOp) : null;
+    if (cardSourceKind !== null) {
       const id = `dsh:${sessionId}:checkpoint:${String(origin)}`;
       if (!scopeSeen.has(id)) {
         scopeSeen.add(id);
         scopeItems.push({ id, role: 'user', kind: 'checkpoint-card',
-          parentMessageId: messageNodeId, sourceKind: provenance.sourceKind,
+          parentMessageId: messageNodeId, sourceKind: cardSourceKind,
           bytes: new TextEncoder().encode(textOf(content)),
           turnOrdinal: at.turn, stepOrdinal: at.step });
       }
@@ -5124,11 +5126,11 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           barBytes: config.barBytes,
           episodeNoNewPathSteps: config.episodeNoNewPathSteps,
           // ADR-0079, ADR-0085, ADR-0088: unit scope, resolved once at mount.
-          // `results` is the shipped scope; `expanded` adds the two kinds where
+          // `results` is the shipped scope; `expanded` adds the scope kinds where
           // `forgetall` is applied (rebuilt, receipted, recallable) and others stay withheld.
           askScope: config.pruneAskScope,
           // ADR-0081: the turn layout, resolved once at mount. The product
-          // default is `single` (owner ruling 2026-11-30); `per-kind` runs three.
+          // default is `single` (owner ruling 2026-11-30); `per-kind` runs one per kind.
           turns: config.pruneAskTurns,
           // ADR-0079 decision 8: an id this session already judged withheld is
           // not re-asked while its bytes stand. Read from the durable round
@@ -5356,7 +5358,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           [...entry.keptUnits.values()], releasedUnitIds);
       }
       // ISSUE-693: under the expanded scope the pass's judged verdicts on the
-      // two scope kinds ride to the `agent/request` listener in memory — the
+      // scope kinds ride to the `agent/request` listener in memory — the
       // hand-off ADR-0086 names — while the durable list above stays what it
       // is: a verdict leaves it only when an `applied` outcome names it. Each
       // verdict resolves to its unit through the pass's own plan and to its
@@ -5397,6 +5399,8 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           verdicts.push({ unitId: verdict.unitId, kind: verdict.kind,
             action: verdict.action,
             keepWhole: verdict.keepWhole,
+            ...(verdict.kind === 'checkpoint-card' && item.kind === 'checkpoint-card'
+              ? { sourceKind: item.sourceKind } : {}),
             nodeSeq: Number.isSafeInteger(seq) ? seq : null,
             digest: sha256Sync(bytes) });
           // Only a forgetall can become a removal, so only it carries the
@@ -7892,16 +7896,14 @@ function rebuildLogOf(session: DshMountSession): RebuildLogRead {
       const content = Array.isArray(message['content']) ? message['content'] : [];
       // A replacement checkpoint card carries its source kind and text digest,
       // so a `checkpoint-card` verdict resolves to this exact surface node
-      // (never an ordinary user message, append-origin or not).
-      const messageSource = isRecord(message['source']) ? message['source'] : null;
-      const sourceKind = typeof messageSource?.['kind'] === 'string'
-        ? messageSource['kind'] : null;
-      const isCopy = isRecord(message['source']) && message['source']['crematorCopy'] === true;
-      const checkpoint = visible && event.type === 'user/message' && sourceKind !== null
-        && sourceKind !== 'user'
-        && ((event.surfaceOp !== undefined && event.surfaceOp !== 'append') || isCopy)
-        ? { sourceKind, digest: sha256Sync(new TextEncoder().encode(textOf(content))) }
-        : null;
+      // (never an ordinary user message, append-origin, or CREMATOR's own
+      // receipt/fold/summary). The same predicate harvest uses decides.
+      const cardSourceKind = visible && event.type === 'user/message'
+        ? checkpointCardSourceOf(message, event.surfaceOp) : null;
+      const checkpoint = cardSourceKind === null
+        ? null
+        : { sourceKind: cardSourceKind,
+            digest: sha256Sync(new TextEncoder().encode(textOf(content))) };
       nodes.push({ type: event.type, seq, visible, contentBlocks: content.length,
         ...(checkpoint === null ? {} : { checkpoint }) });
       if (event.type === 'user/message') {

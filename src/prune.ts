@@ -60,6 +60,7 @@ import type { PruneRefusalReason, RecordOnlyPruneOutcome } from './prune-record.
 import { retryRefusedRows } from './prune-retry.js';
 import type { JudgeRoute } from './route.js';
 import { dshRetentionOf } from './retention.js';
+import { checkpointKindLabel } from './checkpoint-card.js';
 
 export type { PruneRefusalReason, PruneSummaryTrace, RecordOnlyPruneOutcome } from './prune-record.js';
 export { PRUNE_COMMAND } from './prune-record.js';
@@ -182,7 +183,7 @@ export function callFactsOf(transcript: readonly DshTranscriptItem[],
       // The row names the producer's own kind (never a tool name or a path):
       // `[checkpoint <source kind>]` keeps a card row distinguishable from a
       // user message without inventing facts about a file.
-      const kind = item.sourceKind.replace(/[\r\n\t]+/gu, ' ').trim();
+      const kind = checkpointKindLabel(item.sourceKind, '');
       facts.set(item.id, { toolName: kind.length > 0 ? `checkpoint ${kind}` : 'checkpoint' });
       continue;
     }

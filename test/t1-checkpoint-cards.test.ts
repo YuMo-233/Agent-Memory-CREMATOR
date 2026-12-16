@@ -16,6 +16,7 @@ import { readRebuildHandoff, writeRebuildHandoff } from '../src/mount-state.js';
 import type { RebuildHandoffFact } from '../src/mount-state.js';
 import { surfaceTranscript } from '../src/plugin.js';
 import type { DshMountEvent, DshMountSession } from '../src/plugin.js';
+import { checkpointKindLabel } from '../src/checkpoint-card.js';
 
 const encoder = new TextEncoder();
 const sha256 = (text: string): string =>
@@ -96,9 +97,10 @@ test('planRebuild accepts a checkpoint-card verdict only for the matching card d
       checkpoint: { sourceKind: 'example-checkpoint', digest } },
     { type: 'user/message', seq: 8, visible: true, contentBlocks: 1 },
   ];
-  const verdictFor = (seq: number, verdictDigest: string): RebuildPendingVerdict => ({
+  const verdictFor = (seq: number, verdictDigest: string,
+    sourceKind = 'example-checkpoint'): RebuildPendingVerdict => ({
     unitId: 'u-card', kind: 'checkpoint-card', action: 'forgetall',
-    nodeSeq: seq, digest: verdictDigest,
+    sourceKind, nodeSeq: seq, digest: verdictDigest,
   });
   const base = {
     nodes,
@@ -122,6 +124,14 @@ test('planRebuild accepts a checkpoint-card verdict only for the matching card d
   if (stale.ok) {
     assert.equal(stale.plan, null);
     assert.equal(stale.withheld[0]?.reason, 'unit-changed');
+  }
+
+  // A different producer kind never matches, even with the same text digest.
+  const wrongKind = planRebuild({ ...base, verdicts: [verdictFor(5, digest, 'other-producer')] });
+  assert.equal(wrongKind.ok, true);
+  if (wrongKind.ok) {
+    assert.equal(wrongKind.plan, null);
+    assert.equal(wrongKind.withheld[0]?.reason, 'unit-changed');
   }
 
   // An ordinary user message (no checkpoint marker) never matches a card verdict.
@@ -152,7 +162,7 @@ test('buildRebuild burns the card into a receipt line and a recall archive, and 
     nativeCompactionOpen: false,
     surfaceSeqs: [2, 3, 5, 8],
     verdicts: [{ unitId: 'u-card', kind: 'checkpoint-card', action: 'forgetall',
-      nodeSeq: 5, digest }],
+      sourceKind: 'example-checkpoint', nodeSeq: 5, digest }],
   });
   assert.equal(planned.ok, true);
   if (!planned.ok || planned.plan === null) return;
@@ -212,7 +222,7 @@ test('buildRebuild refuses a checkpoint removal whose origin is not that card', 
     nativeCompactionOpen: false,
     surfaceSeqs: [2, 3, 5],
     verdicts: [{ unitId: 'u-card', kind: 'checkpoint-card', action: 'forgetall',
-      nodeSeq: 5, digest }],
+      sourceKind: 'example-checkpoint', nodeSeq: 5, digest }],
   });
   assert.equal(planned.ok, true);
   if (!planned.ok || planned.plan === null) return;
@@ -245,7 +255,7 @@ test('the durable handoff keeps a checkpoint-card removed unit intact across a r
     const fact: RebuildHandoffFact = {
       sessionId: 'sess',
       verdicts: [{ unitId: 'u-card', kind: 'checkpoint-card', action: 'forgetall',
-        keepWhole: false, nodeSeq: 5, digest }],
+        keepWhole: false, sourceKind: 'example-checkpoint', nodeSeq: 5, digest }],
       removedUnits: [{
         kind: 'checkpoint-card', unitId: 'u-card', nodeId: 'dsh:sess:checkpoint:5',
         bytesBase64: Buffer.from('checkpoint card text').toString('base64'),
@@ -307,4 +317,44 @@ test('surfaceTranscript harvests replacement cards and their rebuild copies, not
   assert.equal(fromCopy.scopeItems.length, 1);
   assert.equal(fromCopy.scopeItems[0]?.kind, 'checkpoint-card');
   assert.equal(fromCopy.scopeItems[0]?.id, 'dsh:sess:checkpoint:2');
+});
+
+
+test('surfaceTranscript never treats CREMATOR receipts, folds or summaries as cards', () => {
+  const events: DshMountEvent[] = [
+    { type: 'turn/start', seq: 0, data: { turn: 1 } },
+    { type: 'step/start', seq: 1, data: { turn: 1, step: 1 } },
+    { type: 'user/message', seq: 2, data: {
+      id: 'm-receipt', role: 'user', content: [{ type: 'text', text: '[not retained] x' }],
+      source: { kind: 'cremator-receipt' } },
+      surfaceOp: { op: 'replace', startSeq: 0, endSeq: 1 } },
+    { type: 'user/message', seq: 3, data: {
+      id: 'm-fold', role: 'user', content: [{ type: 'text', text: 'fold summary' }],
+      source: { kind: 'compact-checkpoint', compactionId: 'c1', plugin: 'cremator', form: 'fold' } },
+      surfaceOp: { op: 'replace', startSeq: 0, endSeq: 2 } },
+    { type: 'user/message', seq: 4, data: {
+      id: 'm-summary', role: 'user', content: [{ type: 'text', text: 't3 summary' }],
+      source: { kind: 'cremator-summary', part: 1 } },
+      surfaceOp: { op: 'replace', startSeq: 0, endSeq: 3 } },
+    { type: 'user/message', seq: 5, data: {
+      id: 'm-host', role: 'user', content: [{ type: 'text', text: 'host checkpoint' }],
+      source: { kind: 'compact-checkpoint', compactionId: 'c2' } },
+      surfaceOp: { op: 'replace', startSeq: 0, endSeq: 4 } },
+  ];
+  const session: DshMountSession = {
+    id: 'sess', seq: events.length, surface: { nodes: [2, 3, 4, 5] },
+    eventAt: (seq: number) => events[seq],
+    append: () => ({ type: 'user/message', seq: 0, data: {} }),
+  };
+  const harvested = surfaceTranscript(session);
+  assert.equal(harvested.scopeItems.length, 1);
+  assert.equal(harvested.scopeItems[0]?.sourceKind, 'compact-checkpoint');
+  assert.equal(harvested.scopeItems[0]?.id, 'dsh:sess:checkpoint:5');
+});
+
+test('checkpoint kind labels stay on one line and never break the receipt format', () => {
+  assert.equal(checkpointKindLabel('example-checkpoint', 'unknown'), 'example-checkpoint');
+  assert.equal(checkpointKindLabel('a]\n·\u2028b', 'unknown'), 'a b');
+  assert.equal(checkpointKindLabel('[]', 'unknown'), 'unknown');
+  assert.equal(checkpointKindLabel('x'.repeat(100), 'unknown').length, 64);
 });

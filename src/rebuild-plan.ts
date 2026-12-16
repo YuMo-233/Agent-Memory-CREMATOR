@@ -76,6 +76,12 @@ export interface RebuildPendingVerdict {
    * that a literal `keepall` is whole by its own name.
    */
   readonly keepWhole?: boolean;
+  /**
+   * A checkpoint-card verdict's declared producer kind. The planner matches it
+   * together with the text digest, so a verdict can never name a different
+   * card that happens to carry the same text.
+   */
+  readonly sourceKind?: string;
 }
 
 /**
@@ -347,7 +353,7 @@ export function planRebuild(input: RebuildPlanInput): RebuildPlanOutcome {
   };
   for (const verdict of input.verdicts) {
     // A non-`forgetall` answer never joins the batch, whatever its node did;
-    // one withheld line per such verdict on the two kinds. The reason says
+    // one withheld line per such verdict on the scope kinds. The reason says
     // what happened: a keep of the whole unit is `keep-whole`, and only a
     // real partial keep-span is `partial-answer` (ISSUE-810). The unit stays
     // either way.
@@ -467,7 +473,9 @@ function matchesVerdictNode(node: RebuildSurfaceNode, verdict: RebuildPendingVer
       && node.unitDigests.includes(verdict.digest);
   }
   if (node.type === 'user/message' && verdict.kind === 'checkpoint-card') {
-    return node.checkpoint !== undefined && node.checkpoint.digest === verdict.digest;
+    return node.checkpoint !== undefined && verdict.sourceKind !== undefined
+      && node.checkpoint.sourceKind === verdict.sourceKind
+      && node.checkpoint.digest === verdict.digest;
   }
   return false;
 }

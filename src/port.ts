@@ -23,7 +23,8 @@ export interface DshPortOptions {
   readonly transcript?: readonly DshTranscriptItem[];
   /**
    * The scope items the snapshot carries beside the surface nodes (ADR-0079):
-   * tool-call arguments and resendable assistant reasoning. Absent means the
+   * tool-call arguments, resendable assistant reasoning and checkpoint cards.
+   * Absent means the
    * snapshot has no `scopeNodes` key at all, which is exactly the shipped shape.
    */
   readonly scopeTranscript?: readonly DshScopeItem[];

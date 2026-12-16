@@ -233,6 +233,8 @@ export interface RebuildHandoffVerdictRecord {
    * written before the field existed reads as `false` — the old label.
    */
   readonly keepWhole: boolean;
+  /** Checkpoint card only: the card's declared source kind, verified with the digest. */
+  readonly sourceKind?: string;
   readonly nodeSeq: number | null;
   readonly digest: string;
 }
@@ -1142,8 +1144,12 @@ function readHandoffOf(doc: MountDoc): HandoffRead {
       || (verdict.nodeSeq !== null && !isCount(verdict.nodeSeq)) || !isString(verdict.digest)) {
       return { fact: null, rejected: 'the rebuildHandoff record holds a structurally invalid row' };
     }
+    if (verdict.sourceKind !== undefined && !isString(verdict.sourceKind)) {
+      return { fact: null, rejected: 'the rebuildHandoff record holds a structurally invalid row' };
+    }
     verdicts.push({ unitId: verdict.unitId, kind: verdict.kind, action: verdict.action,
       keepWhole: verdict.keepWhole === true,
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq as number | null, digest: verdict.digest });
   }
   const removedUnits: RebuildHandoffUnitRecord[] = [];
