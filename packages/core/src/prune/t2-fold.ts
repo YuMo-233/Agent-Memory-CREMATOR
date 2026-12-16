@@ -1,6 +1,3 @@
-/**
- * Pure renderer for Tier-2 (T2) folded context.
- */
 
 export type FoldItem =
   | { readonly kind: 'reasoning'; readonly text: string }
@@ -26,7 +23,7 @@ export type FoldItem =
   | { readonly kind: 'action'; readonly line: string };
 
 const FOLDED_PREAMBLE =
-  '[cremator-folded v1] Earlier context folded: reasoning, user messages, loaded skills, context checkpoints, and a one-line log of tool actions.';
+  '[cremator-folded v1] Earlier context folded: reasoning, user messages, loaded skills, and a one-line log of tool actions.';
 
 function renderFoldItem(item: FoldItem): string {
   switch (item.kind) {

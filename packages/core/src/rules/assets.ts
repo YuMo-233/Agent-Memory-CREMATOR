@@ -1,11 +1,3 @@
-/**
- * The renderers and the re-export surface for the model-facing copy.
- *
- * The copy itself — the marker and receipt templates, the inventory and the
- * shipped prompts — lives in `./assets-templates.ts`; every name it exports is
- * re-exported here, so `rules/assets.js` stays the one import site for callers
- * and for `index.ts`.
- */
 
 import type { LineRange, RecallId } from "../types/identity.js";
 import type { PathEvidence } from "../types/transcript.js";
@@ -27,7 +19,6 @@ export {
 interface NegativeFactInput {
   readonly target: string;
   readonly entries: readonly PathEvidence[];
-  // Callers may supply the sentence explicitly; the PRD copy is the default.
   readonly noneMatched?: string;
 }
 
@@ -75,36 +66,17 @@ export function spanMarker({
 
 interface ReceiptLineInput {
   readonly path: string;
-  /** Empty means the whole node is not retained: no range segment ships. */
   readonly ranges: readonly LineRange[];
-  /** Absent or blank ships the floor line without the model's description. */
   readonly label: string | null;
   readonly recallId: RecallId;
 }
 
-/**
- * The separator between a receipt's parts. A path or label comes from the host,
- * so it can spell this sequence itself; `neutralizedReceiptPart` keeps the
- * rendered line at one marker (ISSUE-911).
- */
 const RECEIPT_SEPARATOR = " · ";
 
-/**
- * One receipt part's text, one line and unable to spell the receipt's own
- * separator (ISSUE-911): every ` · ` becomes ` - `. A path like
- * `a · necromancy b` therefore cannot add a second `· necromancy` marker, so
- * the line parses back to exactly one receipt.
- */
 function neutralizedReceiptPart(value: string): string {
   return oneLine(value).split(RECEIPT_SEPARATOR).join(" - ");
 }
 
-/**
- * The programmatic line that replaces a forgotten unit (PRD §6.3). It states
- * only "not retained": unselected content is not condemned. Path and label are
- * collapsed to one line and their separator neutralized so a receipt can never
- * grow extra lines or a second recall marker.
- */
 export function receiptLine({
   path,
   ranges,
@@ -112,7 +84,6 @@ export function receiptLine({
   recallId,
 }: ReceiptLineInput): string {
   const target = neutralizedReceiptPart(path);
-  // One <ranges> segment: `lines X–Y`, comma-joined when the spans are disjoint.
   const span = ranges.length === 0
     ? ""
     : ` lines ${ranges.map(range => `${range.startLine}–${range.endLineInclusive}`).join(", ")}`;

@@ -1,6 +1,3 @@
-/**
- * Pure prompt and wrapper helpers for Tier-3 (T3) checkpoint summaries.
- */
 
 export function summaryInstruction(part: number): string {
   if (part === 1) {
@@ -26,7 +23,6 @@ export function wrapSummary(part: number, raw: string): string {
   const closeTag = '</cremator-summary>';
   const open = /^<cremator-summary(?:\s[^>]*)?>/u.exec(trimmed);
   if (open !== null && trimmed.endsWith(closeTag)) {
-    // ISSUE-1077: an empty body inside the tags is an empty summary.
     const body = trimmed.slice(open[0].length, trimmed.length - closeTag.length);
     if (body.trim().length === 0) return '';
   }

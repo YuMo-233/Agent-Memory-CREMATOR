@@ -12,32 +12,12 @@ import type { SqlValue } from "./rows.js";
 import type { LedgerArchive, HydratedLedger, LedgerEvent } from "./types.js";
 import { LedgerError } from "./types.js";
 
-/**
- * Hydrate (PRD §6.7; ISSUE-045 chunk C9, ADR-0019). An exported archive is
- * verified against itself — its digest, its canonical encoding, every blob's
- * own hash and length, each recall's manifest and rows exactly as `readRecall`
- * will read them, and each event row exactly as `decodeEntry` will decode it —
- * and only then inserted, in the dependency order the ledger's foreign keys
- * require. Verification is complete before the first byte is published, so a
- * refused archive leaves the target ledger untouched.
- *
- * Additive by construction: hydrate inserts rows and never deletes one. The
- * durable per-session file stays the record of record (ADR-0015); an archive is
- * a second copy of the same facts, not a newer authority.
- */
 
 export interface VerifiedArchive {
   readonly document: LedgerArchiveDocument;
-  /** Bodies proven against their declared hash and length, in archive order. */
   readonly blobs: readonly ArchiveBlob[];
 }
 
-/**
- * The digest gate first, then the format gate: an archive whose own digest
- * disagrees with its bytes is refused before anything parses it. `sessionId`
- * must agree too — an archive is one session, and the caller names the one it
- * asked for.
- */
 export async function verifyArchive(archive: LedgerArchive): Promise<VerifiedArchive> {
   assertHash(archive.archiveSha256);
   const digest = await sha256(new Uint8Array(archive.bytes));
@@ -50,14 +30,11 @@ export async function verifyArchive(archive: LedgerArchive): Promise<VerifiedArc
   }
   assertSessionRows(document);
   const blobs = await verifiedBlobs(document);
-  // A reader now has every fact it will read later. Refuse here, before a body
-  // is published, rather than storing a row `readRecall` or `events()` rejects.
   await assertArchivedRecalls(document, blobs);
   assertArchivedEvents(document);
   return { document, blobs };
 }
 
-/** Publish every body first; rows are only inserted once their content exists. */
 export async function publishArchiveBlobs(
   blobs: readonly ArchiveBlob[], store: BlobStore,
 ): Promise<void> {
@@ -70,26 +47,9 @@ export async function publishArchiveBlobs(
   }
 }
 
-/**
- * Insert one verified archive inside the caller's transaction. Identical rows
- * are a no-op and a row that disagrees with an existing key is
- * `idempotency-conflict`, exactly as every other writer in this ledger answers.
- *
- * The archive's own sequence numbers are preserved for genuinely new events,
- * so `events()` answers the exported session identically — byte-equal rows in
- * the same order. An event whose `event_key` already holds an identical payload
- * is a no-op at the target's own sequence (ISSUE-323, matching `appendEvent`).
- * A target that already holds a different row at one of those numbers is
- * refused rather than renumbered: the two copies disagree about a fact, and
- * silently mixing them would make both look authoritative (ADR-0015).
- */
 export function commitArchive(db: DatabaseSync, document: LedgerArchiveDocument): HydratedLedger {
   for (const spec of ARCHIVE_TABLES) {
     for (const row of document.tables[spec.name]) {
-      // Event content identity is `event_key`, as `appendEvent` rules
-      // (ISSUE-323): the same facts landed at another local sequence are a
-      // no-op, and a different payload under one key is a conflict. The
-      // sequence key below still guards the slot for a genuinely new event.
       if (spec.name === "ledger_events") {
         const eventKey = row["event_key"];
         if (typeof eventKey !== "string") {
@@ -112,11 +72,6 @@ export function commitArchive(db: DatabaseSync, document: LedgerArchiveDocument)
         }
         key[column] = found;
       }
-      // `created_at_ms` is landing time, not content identity (PRD §6.7:
-      // re-lands are idempotent keyed by (span, sha256)). Compare the content
-      // columns only and pass the timestamp as the insert-only argument, as
-      // `commitPreparation` does on the live write path (ISSUE-315): an
-      // existing row keeps the target's own landing time.
       const values: Record<string, SqlValue> = {};
       let createdAtMs: number | undefined;
       for (const [column, value] of Object.entries(row)) {
@@ -137,7 +92,6 @@ export function commitArchive(db: DatabaseSync, document: LedgerArchiveDocument)
   };
 }
 
-/** Every session-bearing row belongs to the archive's one session. */
 function assertSessionRows(document: LedgerArchiveDocument): void {
   for (const table of ["applications", "ledger_events"] as const) {
     for (const row of document.tables[table]) {
@@ -148,12 +102,6 @@ function assertSessionRows(document: LedgerArchiveDocument): void {
   }
 }
 
-/**
- * One body per metadata row, and one metadata row per body: the two lists are
- * the same set, or the archive contradicts itself. Each body is hashed here,
- * never trusted from the document, so an edited byte is refused even when the
- * archive digest was recomputed over the edit.
- */
 async function verifiedBlobs(document: LedgerArchiveDocument): Promise<readonly ArchiveBlob[]> {
   const declared = new Map<Sha256, number>();
   for (const row of document.tables.blobs) {
@@ -189,11 +137,6 @@ async function verifiedBlobs(document: LedgerArchiveDocument): Promise<readonly 
   return blobs;
 }
 
-/**
- * Every hash and recall id a row points at is in the archive. The ledger's own
- * foreign keys would refuse these too, but only after a transaction opened;
- * this refuses before a single body is published.
- */
 function assertReferences(document: LedgerArchiveDocument, hashes: Iterable<Sha256>): void {
   const known = new Set<Sha256>(hashes);
   const recalls = new Set<string>();
@@ -234,14 +177,6 @@ function assertReferences(document: LedgerArchiveDocument, hashes: Iterable<Sha2
   }
 }
 
-/**
- * Every archived recall must be readable exactly as `readRecall` will read it:
- * the manifest body hashes to its named length, parses canonically, re-hashes to
- * the same value, and every recall, part and span row agrees with it field for
- * field, including each part body and each removed-slice hash. A forged archive
- * can recompute its own digest, so these facts are what keep it from being
- * published and then rejected on its first read.
- */
 async function assertArchivedRecalls(
   document: LedgerArchiveDocument, blobs: readonly ArchiveBlob[],
 ): Promise<void> {
@@ -254,7 +189,6 @@ async function assertArchivedRecalls(
   for (const row of document.tables.recalls) {
     const id = archivedText(row, "recall_id");
     const hash = archivedHash(row, "manifest_sha256");
-    // `readRecall` refuses a row whose id is not derived from its manifest hash.
     if (id !== recallIdFor(hash)) mismatch("Archive recall id differs from its manifest hash");
     const manifestBytes = bodies.get(hash);
     const manifestLength = lengths.get(hash);
@@ -264,8 +198,6 @@ async function assertArchivedRecalls(
     await verifyBytes(manifestBytes, hash, manifestLength);
     const manifest = parseRecallManifest(manifestBytes);
     if (await manifestSha256(manifest) !== hash) mismatch("Archive manifest hash differs");
-    // `verifyApplication` refuses a recall of another session on the live path
-    // (ISSUE-316); an archive must not plant one either.
     if (manifest.sessionId !== document.sessionId) {
       mismatch("Archive recall manifest belongs to another session");
     }
@@ -295,7 +227,6 @@ async function assertArchivedRecalls(
       }
       const body = bodies.get(part.blobSha256);
       if (body === undefined) mismatch("Archive part names no body");
-      // `readRecall` proves both names hold the same bytes of the manifest's length.
       await verifyBytes(body, part.blobSha256, part.source.byteLength);
       await verifyBytes(body, part.source.sha256, part.source.byteLength);
       const storedSpans = spans.filter(span => archivedInteger(span, "part_index") === index);
@@ -317,14 +248,6 @@ async function assertArchivedRecalls(
   }
 }
 
-/**
- * Event rows are decoded by `decodeEntry`, the same reader `events()` uses: the
- * payload must carry the row's own kind, session, key and time, and the stored
- * sequence must be a positive safe integer. Every intent-bearing event must
- * also agree with its intent — the cross-checks `appendEvent` enforces on the
- * live write path (ISSUE-316). Without this, `commitArchive` would insert a row
- * that `events()` later rejects, or a fact the live path would never accept.
- */
 function assertArchivedEvents(document: LedgerArchiveDocument): void {
   const intents = new Map<string, ArchiveRow>();
   for (const row of document.tables.applications) intents.set(String(row["intent_id"]), row);
@@ -347,13 +270,6 @@ function assertArchivedEvents(document: LedgerArchiveDocument): void {
   }
 }
 
-/**
- * The intent cross-checks of `appendEvent`, applied to an archived event before
- * anything is published: the row names the payload's intent, the sessions
- * agree, a prepared hash matches the intent, and an applied receipt matches the
- * intent's session, base revision and hash with a well-formed time and result
- * revision. A kind that carries no intent must name none.
- */
 function assertEventAgainstIntent(
   event: LedgerEvent, row: ArchiveRow, intents: ReadonlyMap<string, ArchiveRow>,
 ): void {
@@ -392,9 +308,6 @@ function assertEventAgainstIntent(
     mismatch(`Archive prepared hash differs from its intent (${event.eventKey})`);
   }
   if (receipt !== undefined &&
-      // The same applied-receipt shape the live append boundary enforces
-      // (ISSUE-490): a result revision that is empty or unchanged can never be
-      // reconciled, so the archive must not plant one either.
       (receipt["sessionId"] !== event.sessionId ||
        typeof receipt["baseRevision"] !== "string" || receipt["baseRevision"].length === 0 ||
        receipt["baseRevision"] !== intent["base_revision"] ||

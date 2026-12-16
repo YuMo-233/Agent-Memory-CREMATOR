@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * The `cremator-dsh-setup` command line (ADR-0083).
- *
- * Dry run is the default: the command prints what it would change and writes
- * nothing. `--write` applies it. Exit codes: 0 done (or already up to date),
- * 2 refused because this build does not provide the compaction service, and 1
- * for a usage or read error.
- */
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,15 +94,11 @@ function main(argv: readonly string[]): number {
   return exitCodeFor(result);
 }
 
-/** The bin's exit code for one result: 2 refused, 1 a named-profile usage or read error, else 0. */
 export function exitCodeFor(result: SetupResult): number {
   if (result.status === 'refused') return 2;
   return result.status === 'error' ? 1 : 0;
 }
 
-// Run only when this file is the entry point, so a test can import the parser.
-// Both sides go through realpathSync: a bin symlink leaves argv[1] spelled
-// differently from the path Node reports for the module (ISSUE-593).
 const SELF = fileURLToPath(import.meta.url);
 function isSelf(argvPath: string | undefined): boolean {
   if (argvPath === undefined) return false;

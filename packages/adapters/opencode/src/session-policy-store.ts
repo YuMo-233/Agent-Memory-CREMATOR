@@ -1,15 +1,3 @@
-/**
- * The durable home of one session's tier policy (ISSUE-1192; ADR-0110).
- *
- * `policy.json` sits in the session's own directory beside `mount-state.json`
- * and `ledger.sqlite`, so a restart reads back what the pill wrote. A
- * `:memory:` target keeps the record for the process only, and reports that it
- * is not durable; the mount still applies it.
- *
- * ADR-0115: `defaults.json` at the storage root is the same record for every
- * session on that mount — the values a session without its own write starts
- * from. Same fields, same parser, same serializer, one level up from `sessions/`.
- */
 import { constants, copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync,
   writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -20,27 +8,18 @@ import {
   type OpencodeSessionPolicy,
 } from './tier-policy.js';
 
-/** The record's file name inside the session directory. */
 export const SESSION_POLICY_FILE = 'policy.json';
 
-/** The all-sessions defaults' file name at the storage root (ADR-0115). */
 export const ALL_SESSIONS_DEFAULTS_FILE = 'defaults.json';
 
-/** Where one selection keeps the all-sessions defaults, or null for memory. */
 export function allSessionsDefaultsPath(selection: StorageSelection): string | null {
   return selection.kind === 'durable' ? join(selection.root, ALL_SESSIONS_DEFAULTS_FILE) : null;
 }
 
-/** Where one target keeps its policy, or null for a memory target. */
 export function sessionPolicyPath(target: StorageTarget): string | null {
   return target.kind === 'durable' ? join(dirname(target.databasePath), SESSION_POLICY_FILE) : null;
 }
 
-/**
- * The record's identity. A `:memory:` mount hands every session the same
- * `:memory:` path, so the in-process store keys those records by session;
- * a durable target already names its session by its directory.
- */
 export function sessionPolicyTarget(target: StorageTarget, sessionId: string): StorageTarget {
   if (target.kind !== 'memory') return target;
   return Object.freeze({ ...target, databasePath: `${target.databasePath}#${sessionId}` });
@@ -51,7 +30,6 @@ interface CachedPolicy {
   readonly policy: OpencodeSessionPolicy;
 }
 
-/** ISSUE-1428: an existing policy file that cannot be read or parsed. */
 export class PolicyFileUnreadable extends Error {
   constructor(message: string) {
     super(message);
@@ -68,7 +46,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The file's state, keeping "missing" distinct from "cannot be read or parsed". */
 function readPolicyFileState(path: string): PolicyFileState {
   let text: string;
   try {
@@ -88,11 +65,6 @@ function unreadableAsidePath(path: string): string {
   return `${path}.unreadable-${stamp}`;
 }
 
-/**
- * Copy a file a save must not overwrite to a timestamped sibling. Exclusive
- * create keeps a repeated save from replacing an earlier kept copy; a rare
- * same-millisecond collision gets a short unique suffix.
- */
 function keepUnreadableCopy(path: string): string {
   const aside = unreadableAsidePath(path);
   try {
@@ -106,7 +78,6 @@ function keepUnreadableCopy(path: string): string {
   }
 }
 
-/** Refuse one save, keeping the unreadable file and copying it aside first. */
 function refuseUnreadable(path: string, reason: string): never {
   let aside: string | null = null;
   let copyFailure: string | null = null;
@@ -122,20 +93,14 @@ function refuseUnreadable(path: string, reason: string): never {
       : `a copy was kept at ${aside}`));
 }
 
-/**
- * Reads and writes the per-session record. Reads are cached on the file's
- * modification time because the ladder asks at every window change.
- */
 export class OpencodeSessionPolicyStore {
   private readonly cached = new Map<string, CachedPolicy>();
   private readonly memory = new Map<string, OpencodeSessionPolicy>();
 
-  /** True when a write to this target survives a restart. */
   isDurable(target: StorageTarget): boolean {
     return sessionPolicyPath(target) !== null;
   }
 
-  /** The stored record, or the empty one when none was written or it is unreadable. */
   read(target: StorageTarget): OpencodeSessionPolicy {
     const path = sessionPolicyPath(target);
     if (path === null) return this.memory.get(target.databasePath) ?? EMPTY_SESSION_POLICY;
@@ -159,11 +124,6 @@ export class OpencodeSessionPolicyStore {
     return policy;
   }
 
-  /**
-   * Writes the record atomically; a failed write leaves the old one in place.
-   * ISSUE-1428: a file that cannot be read or parsed is never replaced — the
-   * save refuses, keeps it, and copies it aside first.
-   */
   write(target: StorageTarget, policy: OpencodeSessionPolicy): void {
     const path = sessionPolicyPath(target);
     if (path === null) {
@@ -179,7 +139,6 @@ export class OpencodeSessionPolicyStore {
     this.cached.delete(path);
   }
 
-  /** Removes the record, restoring the mount's behavior (the menu's Reset). */
   clear(target: StorageTarget): void {
     const path = sessionPolicyPath(target);
     if (path === null) {
@@ -191,17 +150,10 @@ export class OpencodeSessionPolicyStore {
   }
 }
 
-/**
- * Reads and writes the one record every session on this storage root starts
- * from (ADR-0115). It is keyed by the root, not by a session, because two
- * sessions on one mount must read the same defaults. A `:memory:` root keeps the
- * record for the process only.
- */
 export class OpencodePolicyDefaultsStore {
   private cached: CachedPolicy | null = null;
   private memory: OpencodeSessionPolicy = EMPTY_SESSION_POLICY;
 
-  /** The stored defaults, or the empty record when none was written or it is unreadable. */
   read(selection: StorageSelection): OpencodeSessionPolicy {
     const path = allSessionsDefaultsPath(selection);
     if (path === null) return this.memory;
@@ -225,7 +177,6 @@ export class OpencodePolicyDefaultsStore {
     return policy;
   }
 
-  /** Writes atomically; an unreadable file is refused and copied aside (ISSUE-1428). */
   write(selection: StorageSelection, policy: OpencodeSessionPolicy): void {
     const path = allSessionsDefaultsPath(selection);
     if (path === null) {
@@ -241,12 +192,6 @@ export class OpencodePolicyDefaultsStore {
     this.cached = null;
   }
 
-  /**
-   * Removes the record, so the mount's own config answers again — the popover's
-   * "Reset to default" (ADR-0115 decision 6). A `:memory:` root forgets the
-   * in-process record instead. It is the same removal the per-session store
-   * performs, one level up.
-   */
   clear(selection: StorageSelection): void {
     const path = allSessionsDefaultsPath(selection);
     if (path === null) {

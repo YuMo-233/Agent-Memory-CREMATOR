@@ -1,24 +1,10 @@
-/**
- * The answer text's own structure, before any JSON library sees it
- * (ISSUE-022 chunk 3; ADR-0009).
- *
- * `JSON.parse` silently keeps the last of two equal keys, and a duplicated index
- * must keep its unit. So the batch ask reads the top-level keys of the answer
- * text itself: this module scans one JSON object's key list without building a
- * second parser for the values, which the wire parser already owns.
- *
- * Everything here is total: a text that is not one object yields `null` keys,
- * never a throw.
- */
 
-/** "1", "2", … but never "0", "01", "1.5" or a number past the safe range. */
 export function canonicalIndex(key: string): number | null {
   if (!/^[1-9][0-9]*$/u.test(key)) return null;
   const index = Number(key);
   return Number.isSafeInteger(index) ? index : null;
 }
 
-/** Canonical indices first in numeric order, then the rest in code-unit order. */
 export function orderedKeys(record: Record<string, unknown>): readonly string[] {
   return Object.keys(record).sort((left, right) => {
     const leftIndex = canonicalIndex(left);
@@ -30,12 +16,6 @@ export function orderedKeys(record: Record<string, unknown>): readonly string[] 
   });
 }
 
-/**
- * The top-level keys of one JSON object text, in order, or `null` when the text
- * is not exactly one object. Values are skipped, not decoded: a string is
- * skipped to its closing quote, a nested object or array to its matching close,
- * and a scalar to its delimiter.
- */
 export function topLevelKeys(text: string): readonly string[] | null {
   let at = 0;
   const space = (): void => {

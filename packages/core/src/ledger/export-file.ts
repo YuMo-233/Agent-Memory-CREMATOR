@@ -9,17 +9,6 @@ import { asRows, text } from "./rows.js";
 import type { LedgerArchive } from "./types.js";
 import { LedgerError } from "./types.js";
 
-/**
- * Export (PRD §6.7; ISSUE-045 chunk C9, ADR-0019). One session becomes a
- * self-contained archive: its rows, every blob body those rows name, and a
- * manifest written by the same canonical encoder every ledger digest uses.
- * The archive is additive — the durable per-session file stays the record of
- * record (ADR-0015) — and it is never written automatically.
- *
- * This module owns the archive format: its kind, its version, its table order
- * and its encoding. `rehydrate.ts` reads through `parseArchiveDocument`, so the
- * writer and the reader cannot disagree about what an archive is.
- */
 
 export const ARCHIVE_KIND = "racoons:ledger-archive";
 export const ARCHIVE_VERSION = 1;
@@ -31,16 +20,9 @@ export type ArchiveTableName =
 export interface ArchiveTableSpec {
   readonly name: ArchiveTableName;
   readonly columns: readonly string[];
-  /** The row identity `rehydrate.ts` re-inserts under; identical rows are a no-op. */
   readonly key: readonly string[];
 }
 
-/**
- * One row of each table, in dependency order — the order a hydrate inserts and
- * the ledger's own foreign keys require. The column lists are copied from the
- * writer (`commit-preparation.ts`) and the migration (`migration.ts`) explicitly,
- * never `SELECT *`, so a legacy column can never leak into an archive.
- */
 export const ARCHIVE_TABLES: readonly ArchiveTableSpec[] = [
   { name: "blobs", columns: ["sha256", "byte_length", "created_at_ms"], key: ["sha256"] },
   { name: "recalls", columns: ["recall_id", "manifest_sha256", "created_at_ms"], key: ["recall_id"] },
@@ -63,14 +45,6 @@ export const ARCHIVE_TABLES: readonly ArchiveTableSpec[] = [
   { name: "ledger_events",
     columns: ["sequence", "event_key", "session_id", "intent_id", "kind", "at_ms",
       "payload_json"],
-    // `sequence` is the archived order itself, so a hydrate reproduces it for
-    // genuinely new events. Event content identity is `event_key` (ISSUE-323):
-    // `commitArchive` first recognizes an already-present key with an identical
-    // payload as a no-op at the target's own sequence, as `appendEvent` does.
-    // A target that already holds a different row at that number refuses the
-    // archive (`idempotency-conflict`) instead of renumbering one copy of a
-    // session and calling the two identical (ADR-0015: the durable file is the
-    // record of record, so a diverging copy is a conflict, never a merge).
     key: ["sequence"] },
 ];
 
@@ -81,10 +55,6 @@ export interface ArchiveBlob {
   readonly bytes: Bytes;
 }
 
-/**
- * The archive document. `blobs` holds the bodies themselves; `tables.blobs`
- * holds the metadata rows that name them, exactly as the durable file does.
- */
 export interface LedgerArchiveDocument {
   readonly kind: typeof ARCHIVE_KIND;
   readonly version: typeof ARCHIVE_VERSION;
@@ -93,23 +63,12 @@ export interface LedgerArchiveDocument {
   readonly blobs: readonly ArchiveBlob[];
 }
 
-/**
- * One session's rows plus every blob they name, encoded as one canonical
- * document. Deterministic: two exports of an unchanged session are byte-equal,
- * because every query has a total order and the encoder sorts object keys.
- */
 export async function exportSession(
   db: DatabaseSync, store: BlobStore, sessionId: SessionId,
 ): Promise<LedgerArchive> {
   if (typeof sessionId !== "string" || sessionId.trim() === "") {
     throw new LedgerError("storage", "An archive needs one non-empty session id");
   }
-  // One read transaction pins one WAL snapshot, so a commit landing between
-  // two SELECTs cannot tear the archive (ISSUE-317). Every synchronous
-  // metadata read happens inside it, before touching asynchronous blob
-  // storage: one archive must describe one consistent instant (recall.ts's
-  // discipline, for the same reason). Blob bodies are content-addressed and
-  // immutable, so they may still be read after the transaction closes.
   db.exec("BEGIN");
   let recorded: ReturnType<typeof tableRows>;
   try {
@@ -151,11 +110,6 @@ export async function exportSession(
   return { sessionId, archiveSha256: await sha256(bytes), bytes };
 }
 
-/**
- * Reads an archive back into the one shape the writer produced. Kind, version,
- * table set, column set, value types and the canonical encoding are all facts
- * of the archive's own bytes: each disagreement refuses, none is repaired.
- */
 export function parseArchiveDocument(bytes: Bytes): LedgerArchiveDocument {
   let raw: unknown;
   try {
@@ -210,8 +164,6 @@ export function parseArchiveDocument(bytes: Bytes): LedgerArchiveDocument {
   const document: LedgerArchiveDocument = {
     kind: ARCHIVE_KIND, version: ARCHIVE_VERSION, sessionId, tables, blobs,
   };
-  // The canonical encoder is the archive's only encoding: a document re-spelled
-  // with different bytes is refused, never read leniently.
   const canonical = canonicalBytesWithByteArrays(document);
   if (canonical.byteLength !== bytes.byteLength ||
       canonical.some((byte, index) => byte !== bytes[index])) {
@@ -220,7 +172,6 @@ export function parseArchiveDocument(bytes: Bytes): LedgerArchiveDocument {
   return document;
 }
 
-/** The table rows a session owns, in the archive's dependency order. */
 function tableRows(
   db: DatabaseSync, sessionId: SessionId, recalls: readonly string[],
   supplied: Readonly<Record<"recalls" | "recall_parts" | "blobs", readonly Row[]>>,
@@ -242,7 +193,6 @@ function tableRows(
   };
 }
 
-/** The recall ids a session's own removals name. */
 function recallIdsFor(db: DatabaseSync, sessionId: SessionId): readonly string[] {
   return asRows(db.prepare(`SELECT DISTINCT recall_id FROM application_removals
     WHERE intent_id IN (SELECT intent_id FROM applications WHERE session_id = ?)
@@ -260,7 +210,6 @@ function where(
     WHERE ${clause} ORDER BY ${order}`).all(...parameters), name);
 }
 
-/** A query with an `IN` list; an empty list matches no row, never every row. */
 function inClause(
   db: DatabaseSync, name: "blobs" | "recalls" | "recall_parts" | "removed_spans",
   values: readonly string[], order: string,
@@ -280,7 +229,6 @@ function project(name: ArchiveTableName, rows: readonly Row[]): readonly Archive
   });
 }
 
-/** The one value narrowing: a column this ledger wrote is a JSON scalar. */
 function value(row: Row, column: string): SqlValue {
   const found = row[column];
   if (found === null || typeof found === "string" || typeof found === "number") return found;

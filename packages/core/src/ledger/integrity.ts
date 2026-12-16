@@ -28,11 +28,6 @@ export function hasCode(error: unknown, code: string): boolean {
     "code" in error && error.code === code;
 }
 
-/**
- * Stable JSON for immutable metadata and event comparison; never stores bytes.
- * Decodes `canonicalManifestBytes` from util/bytes.ts, the single canonical
- * encoder, and maps its TypeError to a storage LedgerError. No second encoding.
- */
 export function stableJson(value: unknown): string {
   try { return new TextDecoder().decode(canonicalManifestBytes(value)); }
   catch (error) { throw storageError(error, "Metadata must contain only finite JSON values"); }

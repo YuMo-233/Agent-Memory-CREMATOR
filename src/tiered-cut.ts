@@ -1,15 +1,8 @@
-/**
- * Surface-order cut planner for tiered compaction (T2 fold and T3 summary).
- * Maps live dsh session surface nodes onto `@cremator/core`'s pure
- * `planEarlyCompactCut`, resolving origin seqs so ADR-0085 reasoning drops
- * still count toward `keepReasoningTurns`.
- */
 
 import { planEarlyCompactCut } from '@cremator/core';
 import type { CutNode } from '@cremator/core';
 import { resolvedOriginSeq } from './rebuild-plan.js';
 
-/** Minimal structural slice of a dsh session needed to plan a tiered cut. */
 export interface TieredCutSession {
   readonly surface?: { readonly nodes?: readonly number[] };
   eventAt?(seq: number): unknown;
@@ -27,10 +20,6 @@ export type TieredCutPlan =
     readonly endSeq: number;
     readonly shadowedSeqs: readonly number[];
     readonly prefixSeqs: readonly number[];
-    /**
-     * ISSUE-1310: the rows the cut keeps after the span, in surface order —
-     * the fold's kept tail. A fold's quote counts them beside its own text.
-     */
     readonly tailSeqs: readonly number[];
     readonly priorSummaryCount: number;
   }

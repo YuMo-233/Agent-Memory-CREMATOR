@@ -31,7 +31,6 @@ export class Meter {
 
   reconcile(observation: UsageObservation): MeterReading {
     const { inputTokens, outputTokens } = observation.usage;
-    // Some adapters omit this field at runtime; absence is still unknown.
     const cachedInputTokens = observation.usage.cachedInputTokens ?? null;
     assertCount(observation.estimatedInputTokens, "estimatedInputTokens");
     assertCount(inputTokens, "inputTokens");

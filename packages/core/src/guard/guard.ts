@@ -20,11 +20,6 @@ import type {
   GuardOptions, UnappliedDecision, ValidationInput, ValidationIssue, ValidationResult,
 } from "./types.js";
 
-/**
- * A pass's cancellation token as the engine reads it (ISSUE-914). The engine owns
- * the mutable object: `cancelled` flips when the deadline or the signal fires,
- * and the engine's fenced ledger and port refuse every write after it.
- */
 export interface ValidationFence {
   readonly cancelled: boolean;
 }
@@ -37,7 +32,6 @@ export class Guard {
     this.#ledger = options.ledger;
   }
   validate(input: ValidationInput): Promise<ValidationResult> {
-    // Capture now, not when a queued validation starts. Never expose this copy to rules.
     let value: ValidationInput | null = null;
     let copyError: unknown = null;
     try { value = privateCopy(input); }
@@ -68,8 +62,6 @@ export class Guard {
         report("invalid-plan", "Plans must contain only declared fields, sources, ranges, notes and operations");
       }
       if (issues.length > 0) return this.#reject(issues);
-      // Bind only from an input that passed the gate above: a rejected
-      // malformed first input must never latch the instance (ISSUE-305).
       if (this.#sessionId === null) this.#sessionId = value.snapshot.sessionId;
       const nodes = new Map<string, TranscriptNode>(value.snapshot.nodes.map(node => [node.id, node]));
       const episodes = new EpisodeTracker({ noNewPathSteps: value.config.thresholds.episodeNoNewPathSteps }).detect({
@@ -78,12 +70,6 @@ export class Guard {
         currentStepOrdinal: value.snapshot.currentStepOrdinal,
         completedThroughTurnOrdinal: value.snapshot.completedThroughTurnOrdinal,
       });
-      // ADR-0020: no component pre-decides which content is kept. The guard
-      // validates the agent's own plan; candidate scope is the tracker's rule
-      // and nothing here filters a removal by content class.
-      // ADR-0131: a decision row the pass applies nothing for is named in
-      // `unapplied` and still applies the rest of its answer; it is never an
-      // issue, so it never fails the pass.
       const unapplied: UnappliedDecision[] = [];
       const c: CheckContext = { value, nodes, episodes,
         freshStart: computeFreshZone(value.snapshot, value.config).startNodeIndex, issues, unapplied };
@@ -91,9 +77,6 @@ export class Guard {
       checkVerdicts(c, value.plans);
       checkSources(c, value.plans);
       checkOperations(c, value.plans);
-      // The proof, forget and write-invalidation lanes (ISSUE-045 chunks C4, C1,
-      // C6). Each is silent until its own chunk fills it; the seam is here so a
-      // later chunk adds behaviour, not a wiring change.
       checkProofs(c, value.plans);
       checkForget(c);
       checkInvalidation(c, value.plans);
@@ -106,9 +89,6 @@ export class Guard {
       return { ok: true, application: finalized.application,
         ...(unapplied.length === 0 ? {} : { unapplied }) };
     } catch (error) {
-      // A ledger I/O fault is transient storage trouble, not a plan defect: it
-      // is classified distinctly so a storage blip is never read as a malformed
-      // plan (ISSUE-313). The caller may retry once storage recovers.
       if (error instanceof LedgerError) {
         return { ok: false, issues: [this.#issue("ledger-io", error.message)] };
       }

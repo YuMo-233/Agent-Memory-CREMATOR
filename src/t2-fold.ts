@@ -1,10 +1,3 @@
-/**
- * Tier-2 (T2) context folder for dsh sessions: walks a shadowed surface span
- * chronologically, keeping reasoning, user messages, prior folded blocks,
- * unpruned skill outputs, content T1 kept whole (ADR-0101), and a one-line
- * action log of the rest (recovering ADR-0085 stripped arguments from copy
- * origins or log `tool/call` rows).
- */
 
 import { renderFoldedContext } from '@cremator/core';
 import type { FoldItem } from '@cremator/core';
@@ -15,11 +8,6 @@ import type { TieredCutSession } from './tiered-cut.js';
 export interface TieredFoldSession extends TieredCutSession {
   readonly length?: number;
   readonly seq?: number;
-  /**
-   * The host session id. ADR-0101's keep lookup builds a node id from it
-   * (`dsh:<sessionId>:result:<callId>`, `dsh:<sessionId>:arguments:<callId>`),
-   * so a fake without one carries no kept content.
-   */
   readonly id?: string;
 }
 
@@ -76,6 +64,25 @@ function firstPatchPath(patchText: string): string | null {
     }
   }
   return null;
+}
+
+/** Most PTC sub-calls named in one folded action line before truncating. */
+const PTC_SUBCALLS_SHOWN = 8;
+/** Longest one named PTC sub-call before clipping (code points, ellipsis kept). */
+const PTC_SUBCALL_LINE_MAX = 160;
+/** Longest whole PTC action line before clipping. */
+const PTC_ACTION_LINE_MAX = 1200;
+
+function clipLine(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let count = 0;
+  let index = 0;
+  for (const ch of text) {
+    if (count === max - 1) return `${text.slice(0, index)}…`;
+    count += 1;
+    index += ch.length;
+  }
+  return text;
 }
 
 export function actionLineFor(
@@ -205,20 +212,6 @@ function callIdOfToolResult(
   return null;
 }
 
-/**
- * Whether a result event's whole visible text is the product's receipt rather
- * than content the model wrote (ADR-0101 decision 4; ISSUE-1323).
- *
- * The tombstone text decides: the whole text must be one receipt line
- * (`./receipt-shape.ts`). A body that merely opens with `[not retained]` is the
- * owner's file and is carried like any other, and a partial keep is the kept
- * lines plus the marker, which never matches this shape.
- *
- * The event's `surfaceOp` is not read. The host states an append as the string
- * `'append'` and a replacement as an object, so a check on it would decide
- * nothing the text does not: a receipt the host appended is still the product's
- * tombstone, and a replacement that carries content is still content.
- */
 function isReceiptResultText(text: string): boolean {
   return isReceiptShapeText(text);
 }
@@ -234,11 +227,6 @@ function sourceKindOfUser(
   return typeof msgSource?.['kind'] === 'string' ? msgSource['kind'] : null;
 }
 
-/**
- * A T2 fold written under the host's compaction boundary (ISSUE-1435): the
- * checkpoint marker alone is the host's, so CREMATOR's own fold marker says
- * this replacement is a folded history that must ride into the next fold.
- */
 function isCrematorFoldSourceOf(
   ev: Record<string, unknown>,
   message: Record<string, unknown> | null,
@@ -270,7 +258,6 @@ export function foldItemsOf(
   carryCheckpoints = true,
 ): FoldItem[] {
   const toolResultTextByCallId = new Map<string, string>();
-  // The calls whose live result is the product's receipt, not content.
   const receiptedCallIds = new Set<string>();
   for (const seq of shadowedSeqs) {
     const ev = session.eventAt?.(seq);
@@ -284,7 +271,6 @@ export function foldItemsOf(
     }
   }
 
-  /** A recovered call payload: the verbatim argument string and its parse. */
   interface CallPayload {
     readonly raw: string;
     readonly parsed: Record<string, unknown>;
@@ -296,15 +282,126 @@ export function foldItemsOf(
     return parsed === null ? null : { raw, parsed };
   }
 
+  /** Sub-calls a PTC parent dispatched, read from log-only dispatch rows. */
+  interface PtcSubCall {
+    readonly name: string;
+    args: Record<string, unknown> | null;
+  }
+
+  function logLengthOf(): number {
+    return typeof session.length === 'number'
+      ? session.length
+      : typeof session.seq === 'number'
+        ? session.seq
+        : 0;
+  }
+
+  let ptcSubCallsByParent: Map<string, PtcSubCall[]> | null = null;
+  /**
+   * PTC children of one parent call. dsh writes each bridged sub-call as
+   * log-only `tool/ptc-dispatch-start` + `tool/ptc-dispatch` rows keyed by
+   * `parentCallId`, so the fold can name them without touching the surface or
+   * any rebuild rule. A sub-call with only a start row (never settled) is
+   * still named; the settled row updates its arguments when they parse.
+   */
+  function ptcSubCallsOf(parentCallId: string): readonly PtcSubCall[] | null {
+    if (ptcSubCallsByParent === null) {
+      ptcSubCallsByParent = new Map();
+      const logLen = logLengthOf();
+      if (typeof session.eventAt === 'function' && logLen > 0) {
+        // Pair ids are scoped to their parent. A parent whose sub-call ids
+        // repeat (a replayed block or a reused call id) cannot be attributed
+        // safely, so it falls back to the plain action line.
+        const seenByParent = new Map<string, Map<string, { subCall: PtcSubCall; settled: boolean }>>();
+        const ambiguousParents = new Set<string>();
+        for (let s = 0; s < logLen; s += 1) {
+          const ev = session.eventAt(s);
+          if (!isRecord(ev)) continue;
+          const type = ev['type'];
+          if (type !== 'tool/ptc-dispatch' && type !== 'tool/ptc-dispatch-start') continue;
+          const data = isRecord(ev['data']) ? ev['data'] : null;
+          if (data === null) continue;
+          const rowParent = data['parentCallId'];
+          const name = data['name'];
+          if (typeof rowParent !== 'string' || typeof name !== 'string') continue;
+          if (ambiguousParents.has(rowParent)) continue;
+          let seen = seenByParent.get(rowParent);
+          const subCallId = data['subCallId'];
+          if (typeof subCallId !== 'string') {
+            ambiguousParents.add(rowParent);
+            continue;
+          }
+          if (seen !== undefined) {
+            const prior = seen.get(subCallId);
+            if (prior !== undefined) {
+              if (type === 'tool/ptc-dispatch-start' || prior.settled) {
+                ambiguousParents.add(rowParent);
+                continue;
+              }
+              prior.settled = true;
+              const settledArgs = parseValidArgs(data['arguments']);
+              if (settledArgs !== null) prior.subCall.args = settledArgs;
+              continue;
+            }
+          }
+          const subCall: PtcSubCall = { name, args: parseValidArgs(data['arguments']) };
+          if (seen === undefined) {
+            seen = new Map();
+            seenByParent.set(rowParent, seen);
+          }
+          seen.set(subCallId, { subCall, settled: type === 'tool/ptc-dispatch' });
+          let list = ptcSubCallsByParent.get(rowParent);
+          if (list === undefined) {
+            list = [];
+            ptcSubCallsByParent.set(rowParent, list);
+          }
+          list.push(subCall);
+        }
+        for (const parent of ambiguousParents) ptcSubCallsByParent.delete(parent);
+      }
+    }
+    return ptcSubCallsByParent.get(parentCallId) ?? null;
+  }
+
+  /**
+   * The action line for a call, naming PTC sub-calls after the parent's own
+   * line when the log carries them. Bounded per sub-call and overall so a long
+   * `run_code` program does not flood the folded context; non-PTC calls and
+   * parent-less logs keep the plain line.
+   */
+  function actionLineForCall(
+    name: string,
+    callId: string | null,
+    args: Record<string, unknown> | null,
+  ): string {
+    const base = actionLineFor(name, args);
+    if (callId === null) return base;
+    const subCalls = ptcSubCallsOf(callId);
+    if (subCalls === null || subCalls.length === 0) return base;
+    const prefix = `${base} (`;
+    // Reserve room for the trailing `; +N more)` marker so the total is
+    // bounded without silently dropping the truncation notice.
+    const budget = PTC_ACTION_LINE_MAX - Array.from(prefix).length - 16;
+    const shown: string[] = [];
+    let used = 0;
+    for (const subCall of subCalls.slice(0, PTC_SUBCALLS_SHOWN)) {
+      const line = clipLine(actionLineFor(subCall.name, subCall.args), PTC_SUBCALL_LINE_MAX);
+      const cost = Array.from(line).length + (shown.length > 0 ? 2 : 0);
+      if (used + cost > budget) break;
+      shown.push(line);
+      used += cost;
+    }
+    if (shown.length === 0) return clipLine(base, PTC_ACTION_LINE_MAX);
+    const hidden = subCalls.length - shown.length;
+    const more = hidden > 0 ? `; +${hidden} more` : '';
+    return clipLine(`${prefix}${shown.join('; ')}${more})`, PTC_ACTION_LINE_MAX);
+  }
+
   let earliestToolCalls: Map<string, CallPayload> | null = null;
   function recoverFromLog(callId: string): CallPayload | null {
     if (earliestToolCalls === null) {
       earliestToolCalls = new Map();
-      const logLen = typeof session.length === 'number'
-        ? session.length
-        : typeof session.seq === 'number'
-          ? session.seq
-          : 0;
+      const logLen = logLengthOf();
       if (typeof session.eventAt === 'function' && logLen > 0) {
         for (let s = 0; s < logLen; s += 1) {
           const ev = session.eventAt(s);
@@ -321,13 +418,6 @@ export function foldItemsOf(
     return earliestToolCalls.get(callId) ?? null;
   }
 
-  /**
-   * The call's arguments as the context held them (ADR-0101). The verbatim
-   * string rides beside the parse: a kept arguments block is carried as text,
-   * never re-rendered from the parsed object. Recovery order is the fold's
-   * existing one — the block's own arguments, the copy origin's block, then the
-   * earliest `tool/call` log row.
-   */
   function recoverCall(
     seq: number,
     callId: string | null,
@@ -359,7 +449,6 @@ export function foldItemsOf(
     return null;
   }
 
-  /** The parsed form of the same recovery, for the action line. */
   function recoverArgs(
     seq: number,
     callId: string | null,
@@ -368,7 +457,6 @@ export function foldItemsOf(
     return recoverCall(seq, callId, rawArgs)?.parsed ?? null;
   }
 
-  /** The live node id a T1 keep names, or null when the fake has no session id. */
   function keptNodeId(kind: 'result' | 'arguments', callId: string): string | null {
     return typeof session.id === 'string' && session.id.length > 0
       ? `dsh:${session.id}:${kind}:${callId}`
@@ -381,12 +469,6 @@ export function foldItemsOf(
     return nodeId !== null && keptNodeIds.has(nodeId);
   }
 
-  /**
-   * The live text of a kept result, or null when no keep names it or its live
-   * form is a receipt (ADR-0101 decision 4). The same read decides both the
-   * call site's stub suppression and the result event's carried block, so the
-   * two can never disagree.
-   */
   function keptResultTextOf(callId: string): string | null {
     if (!isKept('result', callId)) return null;
     const text = toolResultTextByCallId.get(callId) ?? '';
@@ -394,12 +476,8 @@ export function foldItemsOf(
   }
 
   const items: FoldItem[] = [];
-  // Every call the span advertises, so a result event that follows can name
-  // its own call (ADR-0101's kept-result label).
   const callInfoByCallId = new Map<string, { readonly name: string;
     readonly payload: CallPayload | null }>();
-  // A skill step carries its body or its receipt at the call site; its result
-  // row must not also become a kept result.
   const skillCallIds = new Set<string>();
   for (const seq of shadowedSeqs) {
     const ev = session.eventAt?.(seq);
@@ -426,8 +504,6 @@ export function foldItemsOf(
             callInfoByCallId.set(callId, { name: block['name'], payload: recovered });
           }
           if (block['name'] === 'skill' && callId !== null) {
-            // ADR-0102: a skill whose body is still in the context is carried
-            // whole; a skill T1 pruned is not brought back.
             skillCallIds.add(callId);
             const resultText = toolResultTextByCallId.get(callId);
             if (
@@ -441,25 +517,20 @@ export function foldItemsOf(
               items.push({ kind: 'skill', name: skillName, text: resultText });
               continue;
             }
-            // ISSUE-995 / ADR-0102 decision 2: a skill whose body is not live
-            // emits its action stub and nothing else. The kept-arguments branch
-            // below must not bring the forgotten skill name back through the
-            // call's payload.
             items.push({ kind: 'action', line: actionLineFor(block['name'], recoveredArgs) });
             continue;
           }
-          // ADR-0101: a kept arguments unit is carried verbatim, never reduced
-          // to an action stub.
           if (callId !== null && recovered !== null && isKept('arguments', callId)) {
             items.push({ kind: 'kept',
               label: `arguments of ${actionLineFor(block['name'], recovered.parsed)}`,
               text: recovered.raw });
             continue;
           }
-          // A kept result is carried at its own event; the call site emits no
-          // duplicate stub. A receipted result keeps the stub (decision 4).
           if (callId !== null && keptResultTextOf(callId) !== null) continue;
-          items.push({ kind: 'action', line: actionLineFor(block['name'], recoveredArgs) });
+          items.push({
+            kind: 'action',
+            line: actionLineForCall(block['name'], callId, recoveredArgs),
+          });
         }
       }
       continue;
@@ -469,8 +540,6 @@ export function foldItemsOf(
       const message = messageOfEvent(session, ev);
       const callId = callIdOfToolResult(ev, message);
       if (callId === null || skillCallIds.has(callId)) continue;
-      // A receipt is the dropped unit's live form; it follows the receipt path
-      // and is never carried as content (ADR-0101 decision 4).
       const resultText = keptResultTextOf(callId);
       if (resultText === null) continue;
       const info = callInfoByCallId.get(callId);

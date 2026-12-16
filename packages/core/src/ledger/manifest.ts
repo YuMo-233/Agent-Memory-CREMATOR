@@ -88,7 +88,6 @@ export function buildRecallManifest(
   }) };
 }
 
-/** The only encoding used for persisted manifests and manifest hashes. */
 export function encodeRecallManifest(manifest: RecallManifest): Bytes {
   if (manifest.version !== 1) fail("Unsupported manifest version");
   return canonicalManifestBytes(buildRecallManifest(manifest));

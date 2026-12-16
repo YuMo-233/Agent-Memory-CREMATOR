@@ -1,9 +1,3 @@
-/**
- * Pure cut planner for tiered compaction (T2 fold and T3 summary).
- * Finds a clean, tool-call/result balanced prefix `[startIdx, cutIdx)` to
- * replace while preserving the leading system message, any prior T3 summary
- * checkpoints, and the latest `keepReasoningTurns` qualifying turns.
- */
 
 export interface CutNode {
   readonly seq: number;

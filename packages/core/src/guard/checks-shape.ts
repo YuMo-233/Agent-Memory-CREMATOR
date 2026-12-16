@@ -27,8 +27,6 @@ function note(v: unknown): boolean {
     case "receipt": return keys(v, ["id", "kind", "removalId", "unitId", "path", "ranges", "label"])
       && text(v.removalId) && text(v.unitId) && text(v.path) && array(v.ranges, lines)
       && (v.label === null || typeof v.label === "string");
-    // A proof receipt carries the byte fact that justified the burn and no
-    // label at all: a proven removal has nothing to describe (ADR-0018).
     case "proof-receipt": return keys(v, ["id", "kind", "proofKind", "removalId", "unitId", "path", "ranges"])
       && proofKind(v.proofKind) && text(v.removalId) && text(v.unitId) && text(v.path)
       && array(v.ranges, lines);
@@ -60,7 +58,6 @@ export function isPlan(v: unknown): v is RulePlan {
     && array(v.notes, note) && array(v.operations, op);
 }
 
-/** Copy plain data only; reject accessors, prototypes, aliases to external bytes and cycles. */
 export function privateCopy<T>(input: T): T {
   const active = new Set<object>();
   function copy(v: unknown): unknown {

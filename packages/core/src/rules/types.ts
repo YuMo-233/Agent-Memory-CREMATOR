@@ -31,34 +31,17 @@ export interface Removal {
   readonly sources: readonly RemovedSource[];
 }
 
-/**
- * The byte fact a proof removal rests on (PRD §6.6; ISSUE-045 chunk C3):
- * `stale-read` — the file was written after the read, so the read is wrong
- * bytes; `superseded-read` — an exact later re-read makes this copy redundant;
- * `superseded-by-reread` — a later whole-file read of the same path makes this
- * copy an older snapshot of the same object (ADR-0037 decision 2, class 2);
- * `call-echo` — the result's payload is an exact restatement of the argument
- * payload its own call declared, so it adds nothing the request did not say
- * (ADR-0037 decision 2, class 1; ISSUE-151). A proof is deterministic code's
- * claim about witnessed bytes, never a judgment (ADR-0006, ADR-0018).
- */
 export type ProofKind =
   | "stale-read"
   | "superseded-read"
   | "superseded-by-reread"
   | "call-echo";
 
-/**
- * The rule id each proof kind registers under. The id is the proof kind's own
- * name, so a proof plan's rule says which byte fact it claims (chunk C3); the
- * guard's rule vocabulary admits all of them before C3 registers them.
- */
 export const PROOF_RULE_IDS = [
   "stale-read", "superseded-read", "superseded-by-reread", "call-echo",
 ] as const;
 export type ProofRuleId = (typeof PROOF_RULE_IDS)[number];
 
-/** True when a rule id names a byte fact rather than a planning lane. */
 export function isProofRuleId(ruleId: string): ruleId is ProofRuleId {
   return (PROOF_RULE_IDS as readonly string[]).includes(ruleId);
 }
@@ -79,28 +62,17 @@ export type Note =
       readonly kind: "receipt";
       readonly removalId: RemovalId;
       readonly unitId: UnitId;
-      /** The first hit path the receipt names; never empty. */
       readonly path: string;
-      /** Line ranges of the forgotten span; empty when the whole node went. */
       readonly ranges: readonly LineRange[];
-      /** Null ships the floor line without the model's description. */
       readonly label: string | null;
     }
-  /**
-   * The receipt a proof burn leaves in place of the removed unit. It carries
-   * `proofKind` — the byte fact that justified the burn — and no descriptor:
-   * a proven removal has nothing to describe (ADR-0018; PRD §6.6). The renderer
-   * still emits the ordinary receipt line (path, ranges, recall id).
-   */
   | {
       readonly id: NoteId;
       readonly kind: "proof-receipt";
       readonly proofKind: ProofKind;
       readonly removalId: RemovalId;
       readonly unitId: UnitId;
-      /** The first hit path the receipt names; never empty. */
       readonly path: string;
-      /** Line ranges of the burned span; empty when the whole node went. */
       readonly ranges: readonly LineRange[];
     };
 
@@ -119,11 +91,6 @@ export interface SealOp {
   readonly noteId: NoteId;
 }
 
-/**
- * One forgotten unit: archive exactly the unit's span and append its receipt.
- * The cut is the unit's own node index ("revert to just before the read"), so
- * the operation names the unit rather than a placement.
- */
 export interface VerdictOp {
   readonly kind: "verdict";
   readonly removalId: RemovalId;
@@ -131,13 +98,6 @@ export interface VerdictOp {
   readonly noteId: NoteId;
 }
 
-/**
- * One proven removal (ADR-0018; PRD §6.6): archive exactly the removed ranges
- * and append one receipt. It applies by the same checkpoint-revert primitive as
- * a verdict removal — the node index *is* the cut — and reads exactly one gate,
- * `capabilities.revertHistory`. Unlike a verdict it answers no batch: the agent
- * never emits one and the guard re-derives it from bytes.
- */
 export interface ProofOp {
   readonly kind: "proof";
   readonly proofKind: ProofKind;

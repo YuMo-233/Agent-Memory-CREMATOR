@@ -8,10 +8,6 @@ import { reporter } from "./context.js";
 import { renderedNoteId } from "./render.js";
 import type { RenderedRecord } from "./types.js";
 
-/**
- * What the guard approved for one verdict application: the host-facing plan,
- * the units it settles and the rendered receipts its appends name.
- */
 export interface RevertApplication {
   readonly plan: RevertPlan;
   readonly unitIds: readonly UnitId[];
@@ -22,35 +18,9 @@ interface ForgottenUnit {
   readonly index: number;
   readonly unitId: UnitId;
   readonly receipt: RenderedRecord;
-  /** The bytes the removal drops; the rest of the node stays in the request. */
   readonly freedBytes: number;
 }
 
-/**
- * The final audit of a checkpoint-revert (design-protocol §2, §4, §5 Slice 3).
- *
- * A revert plan is a claim about the transcript, so the guard re-derives every
- * claim from the snapshot and the plans rather than trusting the planner:
- *
- * - the cut falls on a forgotten node, no declared verdict removal lies before
- *   it, and the forgotten indices at or after it are contiguous with the
- *   rebuilt suffix (`invalid-plan`, `unaccounted-removal`);
- * - survivors are exactly the nodes after the cut minus the forgotten ones, in
- *   transcript order (`invalid-plan`);
- * - one receipt anchors per forgotten node, at the nearest survivor before it
- *   or the prefix tail for the first one (`invalid-note`, `adjacency-changed`);
- * - the cost is the §2 arithmetic for that cut, present, integral and
- *   non-negative (`invalid-plan`);
- * - `unitIds` names the forgotten units in transcript order (`invalid-plan`).
- *
- * The watermark fence is `checkSources`': a removal below the fresh zone is
- * refused there as `cut-below-watermark` before any candidate is built, because
- * on a verdict event a removal's node index **is** the cut. Keeping one owner
- * for that fact prevents two codes describing the same violation.
- *
- * Nothing here renders, archives or applies; `candidate.ts` built the receipts
- * and `application.ts` seals the plan digest after this check passes.
- */
 export function checkRevertApplication(c: CheckContext, candidate: Candidate): void {
   const report = reporter(c, null, null);
   const revert = candidate.revert;
@@ -71,7 +41,6 @@ export function checkRevertApplication(c: CheckContext, candidate: Candidate): v
   const forgotten = forgottenUnits(c, candidate, report);
   if (forgotten === null) return;
 
-  // A cut that does not land on a forgotten node frees nothing it claims to.
   if (!forgotten.has(plan.cutIndex)) {
     report("invalid-plan", "A revert cut must fall on a forgotten node");
   }
@@ -96,16 +65,6 @@ export function checkRevertApplication(c: CheckContext, candidate: Candidate): v
   }
 }
 
-/**
- * Maps each reverted node index to its unit, rendered receipt and freed bytes.
- * The verdict and proof plans are the only sources of removals on such an
- * event; `checkVerdicts` and `checkProofs` have already proven each removal
- * names exactly one unit and only ranges that answer gives up — the whole span
- * for `forgetall`, the dropped lines for a partial keep.
- *
- * The candidate renames a note id to its rendered record id, so the lookup key
- * is that derived id, never the plan's own note id.
- */
 function forgottenUnits(
   c: CheckContext, candidate: Candidate, report: Report,
 ): ReadonlyMap<number, ForgottenUnit> | null {
@@ -133,12 +92,6 @@ function forgottenUnits(
   return result;
 }
 
-/**
- * One append per forgotten node at or after the cut, anchored to the nearest
- * survivor before it; the first anchor is the prefix tail `nodes[cutIndex-1]`,
- * and only a head cut anchors at `null` (design-protocol §4, PM seam ruling).
- * The expected anchors are re-derived here, not read back from the plan.
- */
 function checkAppends(
   nodes: readonly TranscriptNode[], plan: RevertPlan, forgotten: ReadonlyMap<number, ForgottenUnit>,
   candidate: Candidate, report: Report,
@@ -147,7 +100,7 @@ function checkAppends(
   let anchor: string | null = plan.cutIndex > 0 ? (nodes[plan.cutIndex - 1]?.id ?? null) : null;
   for (let index = plan.cutIndex; index < nodes.length; index++) {
     const node = nodes[index], unit = forgotten.get(index);
-    if (node === undefined) break; // unreachable: index < nodes.length
+    if (node === undefined) break;
     if (unit === undefined) { anchor = node.id; continue; }
     expected.push({ afterNodeId: anchor, noteId: unit.receipt.recordId });
   }
@@ -168,17 +121,6 @@ function checkAppends(
   }
 }
 
-/**
- * The per-node fallback shape (ADR-0036): one single-node replacement per
- * forgotten node at or after the cut, in transcript order, each naming that
- * node and its own receipt. The list is re-derived from the snapshot and the
- * rendered receipts, never read back from the plan, so a forgery that drops,
- * reorders or misfiles an entry is refused here rather than reaching a host.
- *
- * Both shapes ship together and must name the same receipts: the host picks
- * one at apply time, and a divergence would let the two paths apply different
- * removals for one approved plan.
- */
 function checkPerNode(
   nodes: readonly TranscriptNode[], plan: RevertPlan,
   forgotten: ReadonlyMap<number, ForgottenUnit>, report: Report,
@@ -204,25 +146,6 @@ function checkPerNode(
   }
 }
 
-/**
- * The §2 arithmetic, recomputed from the snapshot, the plans' removal ranges and
- * the rendered receipts. The plan's own numbers must match it field for field; a
- * hand-edited cost would otherwise let a host apply a cut the planner never
- * chose.
- *
- * A forgotten unit frees only the bytes its removal drops: the plan's ranges are
- * what the guard re-derives, so a partial keep frees its dropped ranges and the
- * remainder of the node is priced as kept (ISSUE-509). A whole-node removal
- * frees the whole node and the result is unchanged.
- *
- * The chooser's `freed >= minCutFreedBytes` and `net > 0` filters are **not**
- * re-applied: they select a cut for the full revisit, while a per-unit verdict
- * reverts to just before the read and may legitimately free a small span
- * (ledger `application-integrity.ts` states the same rule). Only the identity
- * `net = freed − kept − receipt` is enforced — `net` prices the one request that
- * pays the kept suffix again, so a negative value is not a refusal reason when a
- * verdict dictated the cut and the standing delta is freed − receipt (ISSUE-083).
- */
 function checkCost(
   plan: RevertPlan, forgotten: ReadonlyMap<number, ForgottenUnit>,
   nodes: readonly TranscriptNode[], report: Report,

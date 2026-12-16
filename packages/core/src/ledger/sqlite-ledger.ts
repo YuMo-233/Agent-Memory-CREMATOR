@@ -37,13 +37,8 @@ export class SqliteLedger implements Ledger {
   static async open(options: SqliteLedgerOptions): Promise<SqliteLedger> {
     let db: DatabaseSync | undefined;
     try {
-      // A version-1 file is rebuilt into a fresh v2 file before SQLite opens
-      // the path; see migration.ts for the ordering that makes this crash-safe.
       prepareLedgerFile({ databasePath: options.databasePath });
       db = new DatabaseSync(options.databasePath);
-      // A second connection may hold the write lock (another process or the
-      // caller's own inspection handle). Wait for it instead of failing the
-      // first append with SQLITE_BUSY.
       db.exec("PRAGMA busy_timeout = 5000");
       db.exec("PRAGMA foreign_keys = ON");
       db.exec("PRAGMA journal_mode = WAL");
@@ -88,7 +83,6 @@ export class SqliteLedger implements Ledger {
   async *events(sessionId: SessionId): AsyncIterable<LedgerEntry> {
     this.#assertOpen();
     try {
-      // Snapshot rows before yielding: no live cursor escapes into asynchronous code.
       const rows = this.#db.prepare(`SELECT * FROM ledger_events
         WHERE session_id = ? ORDER BY sequence`).all(sessionId);
       for (const row of rows) yield decodeEntry(asRow(row, "ledger_events"));
@@ -97,30 +91,16 @@ export class SqliteLedger implements Ledger {
 
   async recall(id: RecallId, options?: RecallOptions): Promise<RecallRecord> {
     this.#assertOpen();
-    // The source lane (ISSUE-045 chunk C7) lives inside `readRecall`, so both
-    // lanes share one error envelope: a refusal from a changed file keeps its
-    // own `LedgerError` code, and a non-ledger failure is still `storage`.
     try { return await readRecall(this.#db, this.#store, id, options); }
     catch (error) { throw storageError(error, `Cannot recall ${id}`); }
   }
 
-  /**
-   * One session as a self-contained archive: its rows, the bodies they name, and
-   * a manifest, in deterministic order, with a sha256 over the archive (PRD §6.7;
-   * ISSUE-045 chunk C9). Additive — the durable per-session file stays the record
-   * of record (ADR-0015) — and explicit: nothing here runs automatically.
-   */
   async export(sessionId: SessionId): Promise<LedgerArchive> {
     this.#assertOpen();
     try { return await exportSession(this.#db, this.#store, sessionId); }
     catch (error) { throw storageError(error, `Cannot export session ${sessionId}`); }
   }
 
-  /**
-   * Rebuild a session from an archive. Verification (digest, canonical encoding,
-   * every blob's hash and length, every foreign reference) completes before the
-   * first body is published, so a refused archive leaves this ledger untouched.
-   */
   async hydrate(archive: LedgerArchive): Promise<HydratedLedger> {
     this.#assertOpen();
     try {

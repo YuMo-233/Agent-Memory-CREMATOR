@@ -13,12 +13,10 @@ import type { RecallRecord } from "../ledger/manifest.js";
 
 type NegativeAssets = RecordAssets["negative"] extends ReadonlyMap<string, infer V> ? V : never;
 
-/** One forgotten unit as the receipt branch renders it: the unit, its node and its receipt. */
 interface ForgottenReceipt {
   readonly unitId: UnitId;
   readonly nodeId: NodeId;
   readonly record: RenderedRecord;
-  /** The bytes the removal drops; the rest of the node stays in the request. */
   readonly freedBytes: number;
 }
 
@@ -29,10 +27,6 @@ export interface Candidate {
   readonly sealedEpisodeIds: string[];
   readonly expectedGenerated: ReadonlyMap<string, Uint8Array>;
   readonly expectedRecords: ReadonlyMap<string, Uint8Array>;
-  /**
-   * The checkpoint-revert this candidate applies, or `null` when no verdict
-   * removal is in the plan. The guard only approves what it can name here.
-   */
   readonly revert: RevertApplication | null;
 }
 export async function buildCandidate(c: CheckContext): Promise<Candidate> {
@@ -46,9 +40,6 @@ export async function buildCandidate(c: CheckContext): Promise<Candidate> {
     if (originalNote === undefined) throw new Error("Missing checked note");
     const note: Note = { ...originalNote, id: renderedNoteId(c.value, plan.ruleId, originalNote.id) };
     const negative = new Map<string, NegativeAssets>();
-    // The entry-time cap has no materialization arm: ADR-0014 (2026-10-23)
-    // scrapped it. A `cap` operation falls through to the unsupported-operation
-    // refusal below, so no rule can put an in-place rewrite on the path.
     if (op.kind === "seal" && op.mode === "append") {
       const episode = c.episodes.find(e => e.id === op.episodeId);
       if (episode === undefined) throw new Error("Missing checked episode");
@@ -60,10 +51,6 @@ export async function buildCandidate(c: CheckContext): Promise<Candidate> {
       expectedRecords.set(note.id, encode(negativeFact(data)));
       sealedEpisodeIds.push(episode.id);
     } else if (op.kind === "verdict" || op.kind === "proof") {
-      // A verdict or proof removal is never rewritten in place: the unit's bytes
-      // leave the transcript and one receipt takes their place (design-protocol
-      // §2; ADR-0018 §2). A proof burn differs only in what its receipt says —
-      // path, ranges and recall id, no descriptor — and in the archive kind.
       const removal = plan.removals.find(r => r.id === op.removalId), source = removal?.sources[0];
       const node = source === undefined ? undefined : c.nodes.get(source.source.nodeId);
       if (removal === undefined || source === undefined || node === undefined || node.kind !== "tool-result") {
@@ -77,14 +64,7 @@ export async function buildCandidate(c: CheckContext): Promise<Candidate> {
         ? renderVerdictReceipt(note, recall)
         : renderProofReceipt(note, recall);
       appendRecords.push(rendered);
-      // The expectation is re-encoded from the receipt's own inputs, never
-      // copied from the render: the output check compares two independent
-      // derivations, mirroring the seal-append lane (ISSUE-314).
       expectedRecords.set(rendered.recordId, expected);
-      // A partial keep drops only the ranges its answer gives up; those bytes are
-      // what the unit frees, and the rest of the node stays in the request
-      // (ISSUE-509). A whole-node removal names the whole span, so the sum is the
-      // unit's own length and the cost is exactly what it was before.
       forgotten.set(node.id, { unitId: op.unitId, nodeId: node.id, record: rendered,
         freedBytes: freedBytesOf(source.ranges) });
     } else throw new Error("Unsupported operation reached the renderer");
@@ -93,7 +73,6 @@ export async function buildCandidate(c: CheckContext): Promise<Candidate> {
     revert: planRevert(c, forgotten) };
 }
 
-/** The receipt line a forgotten unit leaves: path, ranges, optional label, recall id. */
 function renderVerdictReceipt(note: Note, recall: RecallRecord): { record: RenderedRecord; expected: Uint8Array } {
   if (note.kind !== "receipt") throw new Error("A decision operation requires a tombstone");
   const receipt: ReceiptAssets = { path: note.path, ranges: note.ranges, label: note.label,
@@ -102,15 +81,9 @@ function renderVerdictReceipt(note: Note, recall: RecallRecord): { record: Rende
     negative: new Map(), receipt: new Map<string, ReceiptAssets>([[note.id, receipt]]),
   })[0];
   if (rendered === undefined) throw new Error("Missing decision tombstone");
-  // Independent re-encoding from the receipt's inputs (ISSUE-314): the output
-  // check's expected bytes never come from the rendered buffer itself.
   return { record: rendered, expected: new TextEncoder().encode(receiptLine(receipt)) };
 }
 
-/**
- * A proof burn's receipt: the same line shape with no descriptor at all. The
- * note has no label slot, so nothing can be described into the line (ADR-0018).
- */
 function renderProofReceipt(note: Note, recall: RecallRecord): { record: RenderedRecord; expected: Uint8Array } {
   if (note.kind !== "proof-receipt") throw new Error("A proof operation requires a proof tombstone");
   const receipt: ProofReceiptAssets = { path: note.path, ranges: note.ranges, recallId: recall.id };
@@ -123,27 +96,6 @@ function renderProofReceipt(note: Note, recall: RecallRecord): { record: Rendere
     path: receipt.path, ranges: receipt.ranges, label: null, recallId: receipt.recallId })) };
 }
 
-/**
- * The revert a verdict batch applies (design-protocol §2, §4; PRD §6.4).
- *
- * Per-unit application skips the cut chooser: the cut is the earliest forgotten
- * unit's own node index ("revert to just before the read"), so every forgotten
- * node lies in one contiguous rebuilt suffix and one revert covers the batch.
- * The cost is the §2 arithmetic for that cut; the chooser's freed-byte floor and
- * positive-net filters belong to the full-revisit cut, where the cut is chosen
- * rather than dictated by a verdict. `netFreedBytes` prices ONE request — freed
- * minus the kept suffix re-sent minus the receipt — while the standing delta is
- * freed − receipt, so a verdict's dictated cut may price negative for one request
- * and still shrink every later one (ISSUE-083).
- *
- * Each receipt anchors to the survivor before it, and the first one anchors to
- * the prefix tail `nodes[cutIndex - 1]` so no receipt lands before the salvage;
- * only a cut at the transcript head anchors at `null`.
- *
- * A forgotten unit frees only the bytes its removal drops, the plan's own
- * ranges: a `forgetall` names the whole span, while a partial `keeplines` names
- * the dropped lines and leaves the kept ones in the request (ISSUE-509).
- */
 function planRevert(c: CheckContext, forgotten: ReadonlyMap<NoteId, ForgottenReceipt>): RevertApplication | null {
   if (forgotten.size === 0) return null;
   const nodes = c.value.snapshot.nodes;
@@ -162,7 +114,7 @@ function planRevert(c: CheckContext, forgotten: ReadonlyMap<NoteId, ForgottenRec
   let anchor: NodeId | null = cutIndex > 0 ? (nodes[cutIndex - 1]?.id ?? null) : null;
   for (let index = cutIndex; index < nodes.length; index++) {
     const node = nodes[index];
-    if (node === undefined) break; // unreachable: index < nodes.length
+    if (node === undefined) break;
     const receipt = byNode.get(node.id);
     if (receipt === undefined) { survivors.push(node.id); anchor = node.id; continue; }
     appends.push({ afterNodeId: anchor, noteId: receipt.record.recordId });

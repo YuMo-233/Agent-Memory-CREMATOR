@@ -7,11 +7,6 @@ export type ApplicationBody = Omit<ValidatedApplication, symbol | "applicationSh
 export function applicationBytes(application: ApplicationBody): Uint8Array {
   return canonicalApplicationBytes({ domain: "racoons:application:v1", application });
 }
-/**
- * The digest of one approved revert plan (guard/types.ts `planSha256`): the host
- * receives it through the application, so a host-side substitution of the cut
- * or an anchor is detectable against what the ledger prepared (ADR-0004).
- */
 export function revertBytes(revert: Omit<ValidatedRevert, "planSha256">): Uint8Array {
   return canonicalApplicationBytes({ domain: "racoons:revert:v1", revert });
 }
@@ -20,15 +15,12 @@ export function makeApplication(value: ValidationInput, candidate: Candidate): V
     sessionId: value.snapshot.sessionId, eventId: value.input.eventId,
     baseRevision: value.snapshot.revision,
     phase: "at-rest",
-    // A verdict removal is applied by checkpoint-revert; an application with no
-    // revert payload appends its records instead.
     mode: candidate.revert === null ? "append" : "revert",
     replacements: candidate.replacements, appendRecords: candidate.appendRecords,
     archives: candidate.archives, sealedEpisodeIds: candidate.sealedEpisodeIds,
     createdAtMs: value.nowMs,
     ...(candidate.revert === null ? {} : { revert: sealRevert(candidate.revert) }),
   };
-  // This assertion installs only the private compile-time brand after final validation.
   return { ...body, applicationSha256: digest(applicationBytes(body)) } as ValidatedApplication;
 }
 function sealRevert(revert: Candidate["revert"]): ValidatedRevert {
