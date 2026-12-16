@@ -66,7 +66,8 @@ export function t1PrefetchTargetsOf(baselineTokens: number | null,
     return null;
   }
   const fire = t1FireTargetOf(baselineTokens, thresholdTokens, windowTokens, tierLineTokens);
-  if (fire === null) return null;
+  if (fire === null || thresholdTokens === null) return null;
+  if (fire.at < thresholdTokens) return null;
   const base = baselineTokens !== null && Number.isSafeInteger(baselineTokens)
     && baselineTokens >= 0 ? baselineTokens : 0;
   const span = fire.at - base;
@@ -650,6 +651,23 @@ export class PruneWindowTrigger {
     }
     this.t1Count += 1;
     this.noteT1Completed();
+  }
+
+  /**
+   * A prefetched non-tiered pass settled before the trigger fired: re-baseline
+   * and arm the post-pass baseline exactly as a synchronous T1 pass would.
+   */
+  notePrefetchPassApplied(reading?: number, billed = true): void {
+    if (this.effectiveBar === null) return;
+    if (reading !== undefined && validReading(reading)) {
+      this.noteBaselineAt(reading, billed);
+      this.belowSinceFire = false;
+      this.rebuildBaseline = false;
+      this.baselineFromCompaction = false;
+      const stopAt = this.postPassStopThreshold;
+      this.baselineOverPassLine = stopAt !== null && reading >= stopAt;
+    }
+    this.notePassCompleted();
   }
 
   noteTierSpliceCompleted(postSpliceTokens: number): boolean {

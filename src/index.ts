@@ -106,7 +106,8 @@ export type {
 } from './prune.js';
 export { applyPrunePass } from './prune-apply.js';
 export type { PruneApplyEngine, PruneApplyOptions } from './prune-apply.js';
-export { PruneWindowTrigger } from '@cremator/core';
+export { PruneWindowTrigger, t1PrefetchTargetsOf } from '@cremator/core';
+export type { T1PrefetchTargets } from '@cremator/core';
 export { PRUNE_ROUND_FILE, readPruneRound, readPruneTriggerState,
   readWithheldUnitIds, writePruneRound } from './prune-round-store.js';
 export { DSH_PARITY_CHECKLIST } from './parity.js';

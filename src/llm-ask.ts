@@ -41,6 +41,10 @@ export interface StreamAskOptions {
   readonly sessionId?: string;
   /** Read-only seed prefix supplied by this pass when the global main cache misses. */
   readonly localPrefix?: ForkPrefix;
+  /** Tool history from the seed request, kept even when no raw prefix is usable. */
+  readonly toolHistory?: unknown;
+  /** Reasoning effort from the seed request, kept even when no raw prefix is usable. */
+  readonly reasoningEffort?: unknown;
 }
 
 export interface StreamAnswer {
@@ -170,13 +174,15 @@ export async function askWire(llm: DshLlmService,
   assertWireAskIntact(request);
   const prefix = forkPrefixFor(options.sessionId, request)
     ?? usableLocalPrefix(options.localPrefix, request);
+  const toolHistory = prefix !== null && prefix.toolHistory !== undefined
+    ? prefix.toolHistory : options.toolHistory;
+  const reasoningEffort = prefix !== null && prefix.reasoningEffort !== undefined
+    ? prefix.reasoningEffort : options.reasoningEffort;
   return askRequest(llm, {
     ...(request.system === '' ? {} : { system: request.system }),
     ...(request.tools.length === 0 ? {} : { tools: request.tools }),
-    ...(prefix === null || prefix.toolHistory === undefined
-      ? {} : { toolHistory: prefix.toolHistory }),
-    ...(prefix === null || prefix.reasoningEffort === undefined
-      ? {} : { reasoningEffort: prefix.reasoningEffort }),
+    ...(toolHistory === undefined ? {} : { toolHistory }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     messages: sendMessages(prefix, request.messages, options),
   }, options);
 }

@@ -63,6 +63,8 @@ export interface TableLoopOptions {
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   readonly localPrefix?: ForkPrefix;
+  readonly toolHistory?: unknown;
+  readonly reasoningEffort?: unknown;
 }
 
 export interface PruneAskTurnCount {
@@ -280,6 +282,9 @@ export async function runTables(options: TableLoopOptions): Promise<TableLoopOut
             ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
             ...(options.signal === undefined ? {} : { signal: options.signal }),
             ...(options.localPrefix === undefined ? {} : { localPrefix: options.localPrefix }),
+            ...(options.toolHistory === undefined ? {} : { toolHistory: options.toolHistory }),
+            ...(options.reasoningEffort === undefined
+              ? {} : { reasoningEffort: options.reasoningEffort }),
             sessionId });
       } catch (error) {
         journal('prune-send-refused', { sessionId, round,

@@ -1555,22 +1555,23 @@ export function createRacoonsMount(options: {
   const pruneRequests = new Set<string>();
 
   const passRunning = new Set<string>();
-  const passClaims = new Map<symbol, { readonly entry: RacoonsSessionEntry;
-    readonly previous: symbol | null }>();
+  const passClaims = new Map<symbol, RacoonsSessionEntry>();
   const claimPass = (entry: RacoonsSessionEntry): symbol => {
     const token = Symbol(entry.sessionId);
-    passClaims.set(token, { entry, previous: entry.passOwner ?? null });
+    passClaims.set(token, entry);
     entry.passOwner = token;
     passRunning.add(entry.sessionId);
     return token;
   };
   const releasePass = (entry: RacoonsSessionEntry, token: symbol): void => {
-    const claim = passClaims.get(token);
-    if (claim === undefined || claim.entry !== entry) return;
+    if (passClaims.get(token) !== entry) return;
     passClaims.delete(token);
-    if (entry.passOwner !== token) return;
-    entry.passOwner = claim.previous;
-    if (claim.previous === null) passRunning.delete(entry.sessionId);
+    let remaining: symbol | null = null;
+    for (const [other, owner] of passClaims) {
+      if (owner === entry) { remaining = other; break; }
+    }
+    if (entry.passOwner === token) entry.passOwner = remaining;
+    if (remaining === null) passRunning.delete(entry.sessionId);
   };
   const tieredSplicedSteps = new Map<string, string>();
   const hijackFallbackJournaled = new Set<string>();
@@ -2400,13 +2401,13 @@ const hijackLockJournaled = new Map<string, number>();
   }
 
   function surfaceWire(session: DshMountSession, sessionId: string,
-    stopNodeId: string | null,
+    stopNodeId: string | null, seedJournal: MountJournal = journal,
   ): CapturedMainRequest | null {
     const nodes = Array.isArray(session.surface?.nodes) ? session.surface.nodes : [];
     const captured = mainWire.last(sessionId);
     const prefix: SeedPrefix | null = captured !== null
       ? { system: captured.wire.system, tools: captured.wire.tools }
-      : hostSeedPrefix(session, sessionId, nodes);
+      : hostSeedPrefix(session, sessionId, nodes, seedJournal);
     if (prefix === null) return null;
     const messages: unknown[] = [];
     let reached = false;
@@ -2453,10 +2454,10 @@ const hijackLockJournaled = new Map<string, number>();
   }
 
   function hostSeedPrefix(session: DshMountSession, sessionId: string,
-    nodes: readonly number[],
+    nodes: readonly number[], seedJournal: MountJournal = journal,
   ): SeedPrefix | null {
     const refuse = (reason: string): null => {
-      journal('seed-prefix', { sessionId, source: 'request-header', reason });
+      seedJournal('seed-prefix', { sessionId, source: 'request-header', reason });
       return null;
     };
     const head = nodes[0];
@@ -2474,7 +2475,7 @@ const hijackLockJournaled = new Map<string, number>();
       && tool['name'].trim() !== '')) {
       return refuse('malformed-tools');
     }
-    journal('seed-prefix', { sessionId, source: 'request-header', tools: tools.length,
+    seedJournal('seed-prefix', { sessionId, source: 'request-header', tools: tools.length,
       promptNode });
     return { system: '', tools };
   }
@@ -2724,7 +2725,7 @@ const hijackLockJournaled = new Map<string, number>();
         rememberPrefix: false,
         llm,
         route: () => resolveRoute(entry.host ?? session),
-        seed: () => surfaceWire(session, entry.sessionId, null),
+        seed: () => surfaceWire(session, entry.sessionId, null, bufferedJournal),
         journal: bufferedJournal,
         timeoutMs: config.judgeTimeoutMs,
         signal: prefetch.controller.signal,
@@ -2939,7 +2940,12 @@ const hijackLockJournaled = new Map<string, number>();
       }
       const blockedNow = t1StateBlocked();
       if (blockedNow !== null) return discard(blockedNow, {}, 'backoff');
-      const currentSnapshot = await entry.port.snapshot();
+      let currentSnapshot: SessionSnapshot;
+      try {
+        currentSnapshot = await entry.port.snapshot();
+      } catch (error) {
+        return discard('snapshot-error', { message: messageOf(error) }, 'backoff');
+      }
       if (entry.prefetch !== prefetch) return none;
       const mismatch = snapshotMismatch(currentSnapshot);
       if (mismatch !== null) return discard('surface-changed', mismatch);
@@ -2963,7 +2969,12 @@ const hijackLockJournaled = new Map<string, number>();
       }
       const blockedAfter = t1StateBlocked();
       if (blockedAfter !== null) return discard(blockedAfter, {}, 'backoff');
-      const postStanddown = await entry.port.snapshot();
+      let postStanddown: SessionSnapshot;
+      try {
+        postStanddown = await entry.port.snapshot();
+      } catch (error) {
+        return discard('snapshot-error', { message: messageOf(error) }, 'backoff');
+      }
       if (entry.prefetch !== prefetch) return none;
       const mismatchAfter = snapshotMismatch(postStanddown);
       if (mismatchAfter !== null) return discard('surface-changed', mismatchAfter);
@@ -3030,7 +3041,7 @@ const hijackLockJournaled = new Map<string, number>();
         } else if (tieredLadderOn) {
           entry.pruneTrigger.noteT1PrefetchApplied(baselineReading, baselineBilled);
         } else {
-          entry.pruneTrigger.notePassCompleted();
+          entry.pruneTrigger.notePrefetchPassApplied(baselineReading, baselineBilled);
         }
         entry.latchBaselineScale = baselineBilled ? 'host' : 'local';
         if (baselineBilled) entry.hostReadingSeen = true;
@@ -4170,6 +4181,9 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     const entry = sessions.get(sessionId);
     if (entry !== undefined) {
       cancelPrefetch(entry, 'session-evicted');
+      const pendingApply = entry.prefetch?.applying === true
+        ? entry.prefetch.applyDone : null;
+      if (pendingApply !== null) await pendingApply.catch(() => {});
       const completions = entry.prefetchCompletions;
       if (completions !== undefined && completions.size > 0) {
         await Promise.allSettled([...completions]);

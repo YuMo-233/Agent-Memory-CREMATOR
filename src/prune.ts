@@ -164,12 +164,18 @@ export async function runRecordOnlyPrune(
     ...(options.onTableAskLeft === undefined ? {} : { onTableAskLeft: options.onTableAskLeft }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(seeded.toolHistory === undefined ? {} : { toolHistory: seeded.toolHistory }),
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
     ...(localPrefix === null ? {} : { localPrefix }) });
   const corrected = await retryRefusedRows({ sessionId, round: plan.round,
     rows: plan.askRows, loop, stamps: plan.stamps, llm: options.llm,
     route, journal, grammar: plan.grammar,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(seeded.toolHistory === undefined ? {} : { toolHistory: seeded.toolHistory }),
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
     ...(localPrefix === null ? {} : { localPrefix }) });
   const application = mergeSettled(plan, corrected);
   const keepAllUnitIds = [...corrected.kept.values()]

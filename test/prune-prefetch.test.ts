@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { runSuite, test } from './support/cases.mjs';
 import { t1PrefetchTargetsOf } from '@cremator/core';
 import { createMainWireCapture } from '../src/main-wire.js';
+import { askWire } from '../src/llm-ask.js';
 import { forkPrefixFor } from '../src/fork-prefix.js';
 import type {
   DshLlmChunk, DshLlmStreamOptions, DshMountEvent, DshMountSession,
@@ -1029,6 +1030,84 @@ test('compaction end followed by start keeps the deferred cold rearm pending', a
     await h.mount.close();
     rmSync(h.root, { recursive: true, force: true });
   }
+});
+
+test('a baseline change discards a ready prefetch instead of applying it', async () => {
+  const h = harness({ id: 's-prefetch-baseline', seed: seedArgumentsOnly });
+  try {
+    h.mount.observeWire(mainWireOf(h.session.id));
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    h.llm.release(0);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+
+    const snapshot = entry.pruneTrigger.snapshot();
+    entry.pruneTrigger.restore({ ...snapshot, lastFireUsage: 150_000, belowSinceFire: false });
+    const end = await h.mount.runTurnEnd(h.session, 2);
+    assert.equal(end.entry.prefetch, null);
+    assert.ok(kinds(h.journal, 'prune-prefetch-discarded')
+      .some(line => line['reason'] === 'baseline-changed'));
+    assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 0);
+    assert.equal(end.entry.pruneRounds, 0);
+    assert.equal(end.entry.pruneTrigger.snapshot().t1Count, 0);
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('a non-tiered prefetch re-baselines the trigger as a synchronous T1 pass would',
+  async () => {
+    const h = harness({
+      id: 's-prefetch-nontiered',
+      config: prefetchConfig({ tieredCompaction: false }),
+      seed: seedArgumentsOnly,
+    });
+    try {
+      h.mount.observeWire(mainWireOf(h.session.id));
+      const entry = await h.mount.sessionFor(h.session.id, h.session);
+      entry.billedPromptTokens = 82_000;
+      entry.latchBaselineScale = 'host';
+      await h.mount.runStep(h.session, { turn: 2, step: 1 });
+      await waitFor(() => h.llm.calls.length === 1);
+      h.llm.release(0);
+      await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+      const end = await h.mount.runTurnEnd(h.session, 2);
+      assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
+      const state = end.entry.pruneTrigger.snapshot();
+      assert.equal(state.lastFireUsage, 82_000);
+      assert.equal(state.baselinePending, true);
+      assert.equal(state.baselineReason, 'pass');
+      assert.equal(state.rebuildBaseline ?? false, false);
+    } finally {
+      await h.mount.close();
+      rmSync(h.root, { recursive: true, force: true });
+    }
+  });
+
+test('seed toolHistory and reasoningEffort survive when no prefix can be used', async () => {
+  const calls: DshLlmStreamOptions[] = [];
+  const llm = {
+    stream(options: DshLlmStreamOptions): AsyncIterable<DshLlmChunk> {
+      calls.push(options);
+      return (async function* emit() {
+        yield { type: 'text-delta', index: 0, text: 'answer' };
+        yield { type: 'finish', reason: 'stop' };
+      })();
+    },
+  };
+  const toolHistory = { tools: [{ name: 'read' }], updates: [] };
+  const outcome = await askWire(llm as never, {
+    system: '', tools: [], messages: [{ role: 'user', text: 'ask' }],
+  }, {
+    provider: 'p', model: 'm', toolHistory, reasoningEffort: 'low',
+  });
+  assert.equal(outcome.status, 'answered');
+  assert.deepEqual(calls[0]?.toolHistory, toolHistory);
+  assert.equal(calls[0]?.reasoningEffort, 'low');
 });
 
 runSuite('test/prune-prefetch.test.ts');

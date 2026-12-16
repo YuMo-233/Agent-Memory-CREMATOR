@@ -27,6 +27,8 @@ export interface CorrectionTurnOptions {
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   readonly localPrefix?: ForkPrefix;
+  readonly toolHistory?: unknown;
+  readonly reasoningEffort?: unknown;
 }
 
 function messageOf(error: unknown): string {
@@ -79,6 +81,9 @@ export async function retryRefusedRows(options: CorrectionTurnOptions): Promise<
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
         ...(options.signal === undefined ? {} : { signal: options.signal }),
         ...(options.localPrefix === undefined ? {} : { localPrefix: options.localPrefix }),
+        ...(options.toolHistory === undefined ? {} : { toolHistory: options.toolHistory }),
+        ...(options.reasoningEffort === undefined
+          ? {} : { reasoningEffort: options.reasoningEffort }),
         sessionId });
   } catch (error) {
     journal('prune-send-refused', { sessionId, round, retried: true,
