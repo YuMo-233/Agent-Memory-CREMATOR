@@ -1,6 +1,7 @@
 import { EpisodeTracker, UnitTracker } from '@cremator/core';
 import {
-  applyPruneAnswers, ForkError, isTwoVerdictGrammar, planPrunePass, seedFork,
+  applyPruneAnswers, ForkError, hashMessage, hashSystem, hashTools,
+  isTwoVerdictGrammar, planPrunePass, seedFork,
 } from '@cremator/core';
 import type {
   DedupeClasses, Episode, PruneAskScope, PruneAskTurns, PrunePlanGrammar, PruneCallFacts,
@@ -245,11 +246,14 @@ function localPrefixOf(seeded: CapturedMainRequest): ForkPrefix | null {
   const raw = seeded.rawMessages;
   if (!Array.isArray(raw)) return null;
   const projectedCount = seeded.wire.messages.length;
-  if (projectedCount === 0 || raw.length !== projectedCount) return null;
+  if (projectedCount === 0 || raw.length < projectedCount) return null;
   return {
     messages: raw as ForkPrefix['messages'],
     projectedCount,
     toolHistory: seeded.toolHistory,
+    systemHash: hashSystem(seeded.wire.system),
+    toolsHash: hashTools(seeded.wire.tools),
+    projectedHash: hashMessage(seeded.wire.messages),
     ...(seeded.reasoningEffort === undefined
       ? {} : { reasoningEffort: seeded.reasoningEffort }),
   };

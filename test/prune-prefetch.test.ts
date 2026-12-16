@@ -8,7 +8,7 @@ import { createMainWireCapture } from '../src/main-wire.js';
 import { forkPrefixFor } from '../src/fork-prefix.js';
 import type {
   DshLlmChunk, DshLlmStreamOptions, DshMountEvent, DshMountSession,
-  RacoonsPluginConfig, RebuildHandoff,
+  HostCompactionPoint, RacoonsPluginConfig, RebuildHandoff,
 } from '../src/plugin.js';
 import { createRacoonsMount, resolvePluginConfig, resolveStorage } from '../src/plugin.js';
 
@@ -182,6 +182,9 @@ function harness(params: {
   readonly answers?: readonly string[];
   readonly config?: ReturnType<typeof resolvePluginConfig>;
   readonly seed?: (session: FakeSession) => void;
+  readonly hostCompaction?: (session: DshMountSession,
+    fallback: { readonly reading: number | null; readonly windowTokens: number | null })
+    => Promise<HostCompactionPoint>;
 }) {
   const root = mkdtempSync(join(tmpdir(), 'cremator-prefetch-'));
   const session = fakeSession(params.id);
@@ -198,6 +201,7 @@ function harness(params: {
     llm: llm as never,
     judgeRoute: ROUTE,
     rebuildHandoffs: handoffs,
+    ...(params.hostCompaction === undefined ? {} : { hostCompaction: params.hostCompaction }),
   });
   session.on((live, event) => mount.observe(live, event));
   return { session, journal, llm, mount, handoffs, root };
@@ -215,7 +219,11 @@ test('prunePrefetch defaults on at 0.8 and computes the fire and prefetch target
   assert.equal(resolvePluginConfig({ prunePrefetchRatio: 0.5 }).prunePrefetchRatio, 0.5);
   assert.throws(() => resolvePluginConfig({ prunePrefetchRatio: 1 }), /prunePrefetchRatio/);
   assert.throws(() => resolvePluginConfig({ prunePrefetchRatio: 0 }), /prunePrefetchRatio/);
+  assert.throws(() => resolvePluginConfig({ prunePrefetch: false, prunePrefetchRatio: 2 }),
+    /prunePrefetchRatio/);
   assert.throws(() => resolvePluginConfig({ prunePrefetch: 'yes' as never }), /prunePrefetch/);
+  assert.throws(() => resolvePluginConfig(
+    { prunePrefetch: 'yes' as never, prunePrefetchRatio: 2 }), /prunePrefetch must be a boolean/);
   assert.deepEqual(t1PrefetchTargetsOf(null, 100_000, 500_000, 200_000, 0.8),
     { fireAt: 100_000, prefetchAt: 80_000 });
   assert.deepEqual(t1PrefetchTargetsOf(120_000, 100_000, 500_000, 200_000, 0.8),
@@ -302,6 +310,8 @@ test('a stale prefetch is discarded when the compaction generation or round move
       assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 0);
       assert.equal(h.handoffs.size, 0);
       assert.equal(end.entry.pruneTrigger.snapshot().t1Count, 0);
+      assert.equal(end.entry.tableAskFired, false,
+        'a discarded prefetch does not consume the one-time table ask');
     } finally {
       await h.mount.close();
       rmSync(h.root, { recursive: true, force: true });
@@ -886,6 +896,8 @@ test('without a main wire capture the prefetch still sends its own raw seed pref
       return data.message ?? event.data;
     };
     session.toolHistory = () => [{ callId: 'c1', tool: 'read' }];
+    h.session.append('developer/message', { message: { role: 'developer',
+      content: [text('developer note')] } }, { surfaceOp: 'append' });
     const entry = await h.mount.sessionFor(h.session.id, h.session);
     entry.billedPromptTokens = 82_000;
     entry.latchBaselineScale = 'host';
@@ -895,6 +907,8 @@ test('without a main wire capture the prefetch still sends its own raw seed pref
     const messages = call.messages as unknown as Record<string, unknown>[];
     assert.ok(messages.some(message => message['role'] === 'tool'),
       'the raw tool message survives instead of being flattened to a user turn');
+    assert.ok(messages.some(message => message['role'] === 'developer'),
+      'a raw message dropped from the projected wire still stays in the local prefix');
     assert.deepEqual(call.toolHistory, [{ callId: 'c1', tool: 'read' }]);
   } finally {
     await h.mount.close();
@@ -924,6 +938,93 @@ test('windowless mode still prefetches against the windowless T1 bar', async () 
     const end = await h.mount.runTurnEnd(h.session, 2);
     assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
     assert.equal(end.entry.pruneRounds, 1);
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('a ready prefetch is consumed at the host point instead of forcing a second T1 ask',
+  async () => {
+    let hostReading = 50_000;
+    const hostThreshold = 90_000;
+    const h = harness({
+      id: 's-prefetch-host-point',
+      config: prefetchConfig({ pruneAskScope: 'results' }),
+      answers: ['{"1":{"forgetall":true,"summary":"host point"}}'],
+      seed: seedLargeResult,
+      hostCompaction: async () => ({ found: true, reading: hostReading,
+        thresholdTokens: hostThreshold, windowTokens: 500_000, source: 'host' }),
+    });
+    try {
+      h.mount.observeWire(mainWireOf(h.session.id));
+      const entry = await h.mount.sessionFor(h.session.id, h.session);
+      entry.billedPromptTokens = 82_000;
+      entry.latchBaselineScale = 'host';
+      await h.mount.runStep(h.session, { turn: 2, step: 1 });
+      await waitFor(() => h.llm.calls.length === 1);
+      h.llm.release(0);
+      await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+
+      hostReading = 95_000;
+      entry.billedPromptTokens = 85_000;
+      const step = await h.mount.runStep(h.session, { turn: 3, step: 1 });
+      assert.equal(h.llm.calls.length, 1,
+        'the host point consumes the ready prefetch instead of asking the judge again');
+      assert.equal(kinds(h.journal, 'prune-prefetch-discarded').length, 0);
+      assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
+      assert.equal(step.entry.pruneRounds, 1);
+      assert.equal(step.entry.passOwner ?? null, null,
+        'the nested hijack pass restores the outer lock owner before releasing');
+    } finally {
+      await h.mount.close();
+      rmSync(h.root, { recursive: true, force: true });
+    }
+  });
+
+test('compaction end followed by start keeps the deferred cold rearm pending', async () => {
+  const h = harness({
+    id: 's-prefetch-compaction-sequence',
+    config: prefetchConfig({ pruneAskScope: 'results' }),
+    seed: seedLargeResult,
+  });
+  try {
+    h.mount.observeWire(mainWireOf(h.session.id));
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    h.llm.release(0);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+
+    const engine = entry.engine as unknown as {
+      process(input: unknown): Promise<unknown>;
+    };
+    const original = engine.process.bind(engine);
+    let markStarted: () => void = () => {};
+    let releaseEngine: () => void = () => {};
+    const started = new Promise<void>(resolve => { markStarted = resolve; });
+    const gate = new Promise<void>(resolve => { releaseEngine = resolve; });
+    engine.process = async input => {
+      if ((input as { kind?: string }).kind === 'prune') {
+        markStarted();
+        await gate;
+      }
+      return original(input);
+    };
+
+    const ending = h.mount.runTurnEnd(h.session, 2);
+    await started;
+    h.session.append('compaction/end', { reason: 'native' });
+    h.session.append('compaction/start', { reason: 'native' });
+    releaseEngine();
+    const end = await ending;
+    assert.equal(end.entry.prefetch, null);
+    const state = end.entry.pruneTrigger.snapshot();
+    assert.equal(state.baselinePending, true);
+    assert.equal(state.baselineReason, 'cold',
+      'the pending end still rearms after a later start replaced the phase');
   } finally {
     await h.mount.close();
     rmSync(h.root, { recursive: true, force: true });

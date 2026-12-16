@@ -96,6 +96,7 @@ export type {
 } from './llm-ask.js';
 export { captureMainRequest, createMainWireCapture } from './main-wire.js';
 export type { CapturedMainRequest, MainWireCapture } from './main-wire.js';
+export type { ForkPrefix } from './fork-prefix.js';
 export { JudgeRouteError, judgeRouteOf, normalizeJudgeRoute } from './route.js';
 export type { JudgeRoute, JudgeRouteField } from './route.js';
 export type { MountJournal } from './journal-kinds.js';

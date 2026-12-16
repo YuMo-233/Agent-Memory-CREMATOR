@@ -1,5 +1,5 @@
 import {
-  ForkError, forkErrorMessage, hashSystem, hashTools,
+  ForkError, forkErrorMessage, hashMessage, hashSystem, hashTools,
 } from '@cremator/core';
 import type { ApiUsage, Sha256 } from '@cremator/core';
 import type { DshLlmChunk, DshLlmService, DshLlmStreamOptions } from './plugin.js';
@@ -147,11 +147,29 @@ function sendMessages(prefix: ForkPrefix | null,
     ...messages.slice(prefix.projectedCount).map(message => projectTurn(message, options))];
 }
 
+function usableLocalPrefix(prefix: ForkPrefix | undefined,
+  request: WireAskRequest): ForkPrefix | null {
+  if (prefix === undefined) return null;
+  if (!Number.isSafeInteger(prefix.projectedCount) || prefix.projectedCount <= 0) return null;
+  if (!Array.isArray(prefix.messages) || prefix.messages.length < prefix.projectedCount) return null;
+  if (request.messages.length < prefix.projectedCount) return null;
+  if (prefix.systemHash !== undefined && hashSystem(request.system) !== prefix.systemHash) {
+    return null;
+  }
+  if (prefix.toolsHash !== undefined && hashTools(request.tools) !== prefix.toolsHash) return null;
+  if (prefix.projectedHash !== undefined
+    && hashMessage(request.messages.slice(0, prefix.projectedCount)) !== prefix.projectedHash) {
+    return null;
+  }
+  return prefix;
+}
+
 export async function askWire(llm: DshLlmService,
   request: WireAskRequest,
   options: StreamAskOptions): Promise<StreamOutcome> {
   assertWireAskIntact(request);
-  const prefix = forkPrefixFor(options.sessionId, request) ?? options.localPrefix ?? null;
+  const prefix = forkPrefixFor(options.sessionId, request)
+    ?? usableLocalPrefix(options.localPrefix, request);
   return askRequest(llm, {
     ...(request.system === '' ? {} : { system: request.system }),
     ...(request.tools.length === 0 ? {} : { tools: request.tools }),
