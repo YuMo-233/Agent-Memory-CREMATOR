@@ -48,8 +48,11 @@
  * commit, not to this module.
  */
 
-/** The two scope kinds a stored rebuild removes (ADR-0079; ADR-0085). */
-export type RebuildVerdictKind = 'tool-call-arguments' | 'assistant-reasoning';
+/** The scope kinds a stored rebuild removes (ADR-0079; ADR-0085, plus checkpoint cards). */
+export type RebuildVerdictKind =
+  | 'tool-call-arguments'
+  | 'assistant-reasoning'
+  | 'checkpoint-card';
 
 /** The ask's actions, as the pass's withheld list carries them. */
 export type RebuildVerdictAction = 'keepall' | 'keeplines' | 'forgetlines' | 'forgetall';
@@ -157,12 +160,18 @@ export type RebuildNode =
     readonly contentBlocks: number;
   }
 
-  /** A user, system or developer message, verbatim except for the empty-content rule. */
+  /**
+   * A user, system or developer message, verbatim except for the empty-content
+   * rule. A replacement checkpoint card (`user/message` with a non-user source
+   * kind and a replacement surfaceOp) also carries its source kind and text
+   * digest, so a `checkpoint-card` verdict can match this exact card node.
+   */
   | {
     readonly type: 'user/message' | 'system/message' | 'developer/message';
     readonly seq: number;
     readonly visible: boolean;
     readonly contentBlocks: number;
+    readonly checkpoint?: { readonly sourceKind: string; readonly digest: string };
   };
 
 /** The planner's whole input: the log's shape, the two refusal inputs and the batch. */
@@ -364,8 +373,10 @@ export function planRebuild(input: RebuildPlanInput): RebuildPlanOutcome {
     }
     // The node stands where the pass left it, but its unit bytes do not: an
     // edit between the pass and this request, or a unit an earlier block
-    // already removed. The verdict stays withheld either way.
-    if (node.type !== 'assistant/message' || !node.unitDigests.includes(verdict.digest)) {
+    // already removed. The verdict stays withheld either way. A checkpoint
+    // verdict matches only a replacement card of the same text digest, never
+    // an ordinary user message.
+    if (!matchesVerdictNode(node, verdict)) {
       withhold(verdict, 'unit-changed');
       continue;
     }
@@ -449,6 +460,18 @@ export function planRebuild(input: RebuildPlanInput): RebuildPlanOutcome {
   };
 }
 
+/** Whether one visible node is the unit a verdict judged: same kind family and digest. */
+function matchesVerdictNode(node: RebuildSurfaceNode, verdict: RebuildPendingVerdict): boolean {
+  if (node.type === 'assistant/message') {
+    return (verdict.kind === 'assistant-reasoning' || verdict.kind === 'tool-call-arguments')
+      && node.unitDigests.includes(verdict.digest);
+  }
+  if (node.type === 'user/message' && verdict.kind === 'checkpoint-card') {
+    return node.checkpoint !== undefined && node.checkpoint.digest === verdict.digest;
+  }
+  return false;
+}
+
 /** The host's pairing delta for one visible node: +1 per advertised call, −1 per result. */
 function pairingDelta(node: RebuildNode): number {
   if (node.type === 'assistant/message') return node.toolCallIds.length;
@@ -466,11 +489,13 @@ function planCopies(visible: readonly RebuildSurfaceNode[], boundaryIndex: numbe
   input: RebuildPlanInput): readonly PlannedCopy[] | null {
   const removedBySeq = new Map<number, string[]>();
   const reasoningRemovalSeqs = new Set<number>();
+  const checkpointRemovalSeqs = new Set<number>();
   for (const removal of removals) {
     const ids = removedBySeq.get(removal.nodeSeq);
     if (ids === undefined) removedBySeq.set(removal.nodeSeq, [removal.unitId]);
     else ids.push(removal.unitId);
     if (removal.kind === 'assistant-reasoning') reasoningRemovalSeqs.add(removal.nodeSeq);
+    if (removal.kind === 'checkpoint-card') checkpointRemovalSeqs.add(removal.nodeSeq);
   }
 
   const copies: PlannedCopy[] = [];
@@ -508,6 +533,9 @@ function planCopies(visible: readonly RebuildSurfaceNode[], boundaryIndex: numbe
       continue;
     }
 
+    // A removed checkpoint card is dropped whole: its text is banked in the
+    // ledger archive and named by its receipt line, never copied again.
+    if (node.type === 'user/message' && checkpointRemovalSeqs.has(node.seq)) continue;
     const role = node.type === 'user/message' ? 'user'
       : node.type === 'system/message' ? 'system' : 'developer';
     // The empty-content rule covers assistant, system and developer nodes

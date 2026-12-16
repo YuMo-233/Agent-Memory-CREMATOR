@@ -1,24 +1,30 @@
 import type { Removal } from "../rules/types.js";
 import type { SessionId, SourceRef, UnitId } from "../types/identity.js";
 import type {
-  AssistantReasoningNode, SessionSnapshot, ToolCallArgumentsNode, ToolResultNode,
-  TranscriptNode,
+  AssistantReasoningNode, CheckpointCardNode, SessionSnapshot, ToolCallArgumentsNode,
+  ToolResultNode, TranscriptNode,
 } from "../types/transcript.js";
 import { canonicalManifestBytes } from "../util/bytes.js";
 import { sha256Sync } from "../util/hash.js";
 import { WholeResultSegmenter } from "./segmenter.js";
 import type { ProcessingUnit, UnitSegmenter, UnitSpan } from "./types.js";
 
-/** The three node kinds a unit may be cut from (ADR-0079). */
-export type CandidateNode = ToolResultNode | ToolCallArgumentsNode | AssistantReasoningNode;
+/** The node kinds a unit may be cut from (ADR-0079, plus replacement checkpoint cards). */
+export type CandidateNode =
+  | ToolResultNode
+  | ToolCallArgumentsNode
+  | AssistantReasoningNode
+  | CheckpointCardNode;
 
 /**
  * ADR-0020 scope as selection, widened by ADR-0079: a candidate is a tool-result
- * node, a tool-call-arguments node, an assistant-reasoning node, or a processing
- * unit cut from one.
+ * node, a tool-call-arguments node, an assistant-reasoning node, a checkpoint-card
+ * node, or a processing unit cut from one.
  *
  * A `message` node (system, developer, user or assistant — the human's input and
  * the agent's own output) and a `racoons-record` node are **not candidates**.
+ * The replacement checkpoint card a compactor wrote is its own `checkpoint-card`
+ * scope node, never the message node it replaced.
  * They are not a protected class; they are simply never units, so no unit id
  * exists for them and no rule, verdict, prune ask or manual forget can name
  * one. This predicate is the one selection rule: the tracker
@@ -31,7 +37,7 @@ export type CandidateNode = ToolResultNode | ToolCallArgumentsNode | AssistantRe
  */
 export function isCandidateNode(node: TranscriptNode): node is CandidateNode {
   return node.kind === "tool-result" || node.kind === "tool-call-arguments"
-    || node.kind === "assistant-reasoning";
+    || node.kind === "assistant-reasoning" || node.kind === "checkpoint-card";
 }
 
 /**
@@ -146,8 +152,9 @@ export class UnitTracker {
       nodeId: node.id,
       kind: node.kind,
       source,
-      // Only a tool result carries path evidence. The two scope kinds name a
-      // call or a turn, never a file, and a made-up path would be an inference.
+      // Only a tool result carries path evidence. The scope kinds name a call,
+      // a turn or a checkpoint card, never a file, and a made-up path would be
+      // an inference.
       path: node.kind === "tool-result" ? firstHitPath(node) : null,
       span,
       byteLength: span.byteRange.endByteExclusive - span.byteRange.startByte,

@@ -56,7 +56,7 @@
 
 import type { NodeId, UnitId } from "../types/identity.js";
 import type {
-  AssistantReasoningNode, ToolCallArgumentsNode, ToolResultNode,
+  AssistantReasoningNode, CheckpointCardNode, ToolCallArgumentsNode, ToolResultNode,
 } from "../types/transcript.js";
 import type { ProcessingUnit } from "../units/types.js";
 import { ENTRY_ASK_MIN_QUOTE_LINES, quoteCountOf } from "../rules/anchors.js";
@@ -73,10 +73,14 @@ export type {
 } from "./ask-message.js";
 
 /**
- * The two node kinds that live in `SessionSnapshot.scopeNodes` (ADR-0079): one
- * call's argument payload, and one assistant turn's resendable reasoning.
+ * The node kinds that live in `SessionSnapshot.scopeNodes` (ADR-0079): one
+ * call's argument payload, one assistant turn's resendable reasoning, and one
+ * replacement checkpoint card on the surface.
  */
-export type PruneScopeNode = ToolCallArgumentsNode | AssistantReasoningNode;
+export type PruneScopeNode =
+  | ToolCallArgumentsNode
+  | AssistantReasoningNode
+  | CheckpointCardNode;
 
 /**
  * One unit offered to the ask, with the node that holds its bytes. The node is
@@ -127,7 +131,10 @@ export type PruneAskAnchorOptions = Omit<
  *   call ordinal and is labeled `reasoning` — never a tool name and never a
  *   path. It selects the one-line path too, so a reasoning body that decodes to
  *   exactly one line gets the same two byte-share quotes; a multi-line body is
- *   unchanged because the path never triggers on it.
+ *   unchanged because the path never triggers on it;
+ * - a checkpoint-card unit carries the card's own `(turn T step S)` and the
+ *   caller's label (`checkpoint <source kind>`, else `checkpoint`), with the
+ *   ordinary line anchors over its text.
  *
  * The kind, not a caller flag, decides: a mixed row list cannot put the
  * one-line arithmetic on a multi-line body or a call ordinal on a turn.
@@ -147,6 +154,16 @@ function kindOptionsOf(
       return {
         oneLineBody: true,
         callFacts: { toolName: "reasoning" },
+        ...(item.node === undefined ? {} : {
+          rowDetail: {
+            turnOrdinal: item.node.turnOrdinal,
+            stepOrdinal: item.node.stepOrdinal,
+          } satisfies PruneRowDetail,
+        }),
+      };
+    case "checkpoint-card":
+      return {
+        callFacts: { toolName: item.callFacts?.toolName ?? "checkpoint" },
         ...(item.node === undefined ? {} : {
           rowDetail: {
             turnOrdinal: item.node.turnOrdinal,

@@ -453,9 +453,15 @@ function withheldForGood(routed: readonly RebuildPendingVerdict[],
 function editOf(units: ReadonlyMap<string, RebuildRemovedUnit>,
   removal: PlannedRemoval): RebuildLedgerEdit {
   const unit = unitOf(units, removal);
-  return unit.kind === 'tool-call-arguments'
-    ? { unitId: removal.unitId, callId: unit.callId, blockOrdinals: [] }
-    : { unitId: removal.unitId, callId: null, blockOrdinals: [...unit.blockOrdinals] };
+  if (unit.kind === 'tool-call-arguments') {
+    return { unitId: removal.unitId, callId: unit.callId, blockOrdinals: [] };
+  }
+  if (unit.kind === 'assistant-reasoning') {
+    return { unitId: removal.unitId, callId: null, blockOrdinals: [...unit.blockOrdinals] };
+  }
+  // A checkpoint card is dropped whole as its own message copy: no call and
+  // no content block is edited.
+  return { unitId: removal.unitId, callId: null, blockOrdinals: [] };
 }
 
 /** One removed unit's judged facts; a unit the caller did not hand over is a caller bug and throws. */
@@ -495,17 +501,24 @@ function removedUnitsOf(input: RebuildRepairInput): ReadonlyMap<string, RebuildR
 /** One stored unit record as the builder reads it: the bytes decoded, the slot facts as stored. */
 function unitOfRecord(record: RebuildUnitRecord): RebuildRemovedUnit {
   const bytes = new Uint8Array(Buffer.from(record.bytesBase64, 'base64'));
-  return record.kind === 'tool-call-arguments'
-    ? {
+  if (record.kind === 'tool-call-arguments') {
+    return {
       kind: 'tool-call-arguments', unitId: record.unitId, nodeId: record.nodeId, bytes,
       callId: record.callId ?? '', callOrdinal: record.callOrdinal ?? 0,
       toolName: record.toolName ?? null,
-    }
-    : {
+    };
+  }
+  if (record.kind === 'assistant-reasoning') {
+    return {
       kind: 'assistant-reasoning', unitId: record.unitId, nodeId: record.nodeId, bytes,
       blockOrdinals: record.blockOrdinals ?? [], turnOrdinal: record.turnOrdinal ?? 0,
       stepOrdinal: record.stepOrdinal ?? 0,
     };
+  }
+  return {
+    kind: 'checkpoint-card', unitId: record.unitId, nodeId: record.nodeId, bytes,
+    sourceKind: record.sourceKind ?? '', seq: record.seq ?? 0,
+  };
 }
 
 /**

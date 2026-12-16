@@ -177,7 +177,16 @@ export function callFactsOf(transcript: readonly DshTranscriptItem[],
   // from the `tool/call` row at harvest and ride the scope item as label
   // metadata; the scope list is passed beside the surface items for that.
   for (const item of scopeItems) {
-    if (item.kind !== 'tool-call-arguments' || facts.has(item.id)) continue;
+    if (facts.has(item.id)) continue;
+    if (item.kind === 'checkpoint-card') {
+      // The row names the producer's own kind (never a tool name or a path):
+      // `[checkpoint <source kind>]` keeps a card row distinguishable from a
+      // user message without inventing facts about a file.
+      const kind = item.sourceKind.replace(/[\r\n\t]+/gu, ' ').trim();
+      facts.set(item.id, { toolName: kind.length > 0 ? `checkpoint ${kind}` : 'checkpoint' });
+      continue;
+    }
+    if (item.kind !== 'tool-call-arguments') continue;
     const label = [item.toolName, item.targetPath, 'arguments']
       .filter((part): part is string => typeof part === 'string' && part.length > 0)
       .join(' ');

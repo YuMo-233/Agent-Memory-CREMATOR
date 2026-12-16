@@ -15,9 +15,11 @@ export interface UnitSpan {
 
 /**
  * The node kind a unit was cut from. A `tool-result` unit is removable; the
- * two scope kinds are tableable but withheld on dsh (ADR-0079).
+ * scope kinds are tableable but withheld on dsh (ADR-0079).
  */
-export const UNIT_KINDS = ["tool-result", "tool-call-arguments", "assistant-reasoning"] as const;
+export const UNIT_KINDS = [
+  "tool-result", "tool-call-arguments", "assistant-reasoning", "checkpoint-card",
+] as const;
 
 /** One node kind a unit may be cut from. */
 export type UnitKind = (typeof UNIT_KINDS)[number];

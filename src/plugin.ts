@@ -570,10 +570,14 @@ function handoffFactOf(sessionId: string, handoff: RebuildHandoff): RebuildHando
         ? { kind: 'tool-call-arguments' as const, unitId: unit.unitId, nodeId: unit.nodeId,
           bytesBase64: Buffer.from(unit.bytes).toString('base64'), callId: unit.callId,
           callOrdinal: unit.callOrdinal, toolName: unit.toolName }
-        : { kind: 'assistant-reasoning' as const, unitId: unit.unitId, nodeId: unit.nodeId,
-          bytesBase64: Buffer.from(unit.bytes).toString('base64'),
-          blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
-          stepOrdinal: unit.stepOrdinal }),
+        : unit.kind === 'assistant-reasoning'
+          ? { kind: 'assistant-reasoning' as const, unitId: unit.unitId, nodeId: unit.nodeId,
+            bytesBase64: Buffer.from(unit.bytes).toString('base64'),
+            blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
+            stepOrdinal: unit.stepOrdinal }
+          : { kind: 'checkpoint-card' as const, unitId: unit.unitId, nodeId: unit.nodeId,
+            bytesBase64: Buffer.from(unit.bytes).toString('base64'),
+            sourceKind: unit.sourceKind, seq: unit.seq }),
     })),
   };
 }
@@ -586,9 +590,12 @@ function handoffOfFact(fact: RebuildHandoffFact): RebuildHandoff {
     removedUnits.set(unit.unitId, unit.kind === 'tool-call-arguments'
       ? { kind: 'tool-call-arguments', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
         callId: unit.callId, callOrdinal: unit.callOrdinal, toolName: unit.toolName }
-      : { kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
-        blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
-        stepOrdinal: unit.stepOrdinal });
+      : unit.kind === 'assistant-reasoning'
+        ? { kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
+          blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
+          stepOrdinal: unit.stepOrdinal }
+        : { kind: 'checkpoint-card', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
+          sourceKind: unit.sourceKind, seq: unit.seq });
   }
   return {
     verdicts: fact.verdicts.map(verdict => ({
@@ -2530,6 +2537,26 @@ export function surfaceTranscript(session: DshMountSession, options: {
       turnOrdinal: at.turn, stepOrdinal: at.step,
       ...toolCallIds.length > 0 ? { toolCallIds } : {},
       ...provenance === null ? {} : { provenance } });
+    // A replacement checkpoint card is tableable under the expanded scope as a
+    // scope node of its own (never the surface message itself): a `user/message`
+    // that replaced a range and declares a non-user source kind, or a rebuild
+    // copy of one (our own `source.crematorCopy` marker on an append row).
+    // Append-origin messages (host-injected context, user replies) are not cards.
+    const messageSource = isRecord(message['source']) ? message['source'] : null;
+    const isCardMessage = role === 'user' && provenance !== null
+      && provenance.sourceKind !== 'user'
+      && ((event.surfaceOp !== undefined && event.surfaceOp !== 'append')
+        || messageSource?.['crematorCopy'] === true);
+    if (isCardMessage) {
+      const id = `dsh:${sessionId}:checkpoint:${String(origin)}`;
+      if (!scopeSeen.has(id)) {
+        scopeSeen.add(id);
+        scopeItems.push({ id, role: 'user', kind: 'checkpoint-card',
+          parentMessageId: messageNodeId, sourceKind: provenance.sourceKind,
+          bytes: new TextEncoder().encode(textOf(content)),
+          turnOrdinal: at.turn, stepOrdinal: at.step });
+      }
+    }
     // ADR-0079: the same message yields at most one reasoning item and one
     // arguments item per call it declares. Both name this message as parent and
     // stay out of `items`; `textOf` above keeps its result-only behavior, so the
@@ -5342,7 +5369,8 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         && options.rebuildHandoffs !== undefined) {
         const scopeItems = new Map(entry.port.scopeTranscript()
           .filter(item => item.kind === 'tool-call-arguments'
-            || item.kind === 'assistant-reasoning')
+            || item.kind === 'assistant-reasoning'
+            || item.kind === 'checkpoint-card')
           .map(item => [item.id, item]));
         // The call number each ask row showed the agent — the anchor's own
         // ordinal, so the block's receipt slot quotes the row's `(call #n)`.
@@ -5354,7 +5382,8 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         const removedUnits = new Map<string, RebuildRemovedUnit>();
         for (const verdict of passOutcome.application.withheld ?? []) {
           if (verdict.kind !== 'tool-call-arguments'
-            && verdict.kind !== 'assistant-reasoning') continue;
+            && verdict.kind !== 'assistant-reasoning'
+            && verdict.kind !== 'checkpoint-card') continue;
           const unit = passOutcome.plan.units.find(given => given.id === verdict.unitId);
           const item = unit === undefined ? undefined : scopeItems.get(unit.nodeId);
           if (unit === undefined || item === undefined) continue;
@@ -5378,9 +5407,13 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
                 bytes, callId: item.callId,
                 callOrdinal: shownOrdinal.get(verdict.unitId) ?? 1,
                 toolName: item.toolName ?? null }
-              : { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
-                bytes, blockOrdinals: [...item.blockOrdinals],
-                turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal });
+              : item.kind === 'assistant-reasoning'
+                ? { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
+                  bytes, blockOrdinals: [...item.blockOrdinals],
+                  turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal }
+                : { kind: 'checkpoint-card', unitId: verdict.unitId, nodeId: unit.nodeId,
+                  bytes, sourceKind: item.sourceKind,
+                  seq: Number.isSafeInteger(seq) ? seq : 0 });
           }
         }
         // One batch per pass, merged over a batch a refusal or an open begin
@@ -7857,7 +7890,20 @@ function rebuildLogOf(session: DshMountSession): RebuildLogRead {
         : isRecord(data['message']) ? data['message'] : null;
       if (message === null) continue;
       const content = Array.isArray(message['content']) ? message['content'] : [];
-      nodes.push({ type: event.type, seq, visible, contentBlocks: content.length });
+      // A replacement checkpoint card carries its source kind and text digest,
+      // so a `checkpoint-card` verdict resolves to this exact surface node
+      // (never an ordinary user message, append-origin or not).
+      const messageSource = isRecord(message['source']) ? message['source'] : null;
+      const sourceKind = typeof messageSource?.['kind'] === 'string'
+        ? messageSource['kind'] : null;
+      const isCopy = isRecord(message['source']) && message['source']['crematorCopy'] === true;
+      const checkpoint = visible && event.type === 'user/message' && sourceKind !== null
+        && sourceKind !== 'user'
+        && ((event.surfaceOp !== undefined && event.surfaceOp !== 'append') || isCopy)
+        ? { sourceKind, digest: sha256Sync(new TextEncoder().encode(textOf(content))) }
+        : null;
+      nodes.push({ type: event.type, seq, visible, contentBlocks: content.length,
+        ...(checkpoint === null ? {} : { checkpoint }) });
       if (event.type === 'user/message') {
         origins.set(seq, { seq, type: 'user/message', message: message as RebuildMessage });
         continue;

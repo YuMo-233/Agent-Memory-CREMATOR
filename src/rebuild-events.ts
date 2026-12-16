@@ -97,6 +97,17 @@ export type RebuildRemovedUnit =
     /** The turn and step the ask table showed. */
     readonly turnOrdinal: number;
     readonly stepOrdinal: number;
+  }
+  | {
+    readonly kind: 'checkpoint-card';
+    readonly unitId: string;
+    readonly nodeId: string;
+    /** The card's exact visible text bytes, banked whole. */
+    readonly bytes: Uint8Array;
+    /** The card's declared source kind (never `user`). */
+    readonly sourceKind: string;
+    /** The card's origin log seq, named by its receipt line. */
+    readonly seq: number;
   };
 
 /** The dsh event types the block writes; never a type of our own. */
@@ -271,6 +282,10 @@ export function receiptSlotFor(unit: RebuildRemovedUnit): string {
     const name = unit.toolName === null ? '' : `${unit.toolName} `;
     return `${name}(call #${String(unit.callOrdinal)}) arguments`;
   }
+  if (unit.kind === 'checkpoint-card') {
+    const kind = unit.sourceKind.replace(/[\r\n\t]+/gu, ' ').trim();
+    return `checkpoint ${kind.length > 0 ? kind : 'unknown'} seq ${String(unit.seq)}`;
+  }
   return `reasoning turn ${String(unit.turnOrdinal)} step ${String(unit.stepOrdinal)}`;
 }
 
@@ -297,6 +312,14 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
     }
     if (sha256Sync(unit.bytes) !== removal.digest) {
       throw new Error(`cremator: removed unit ${removal.unitId} changed bytes`);
+    }
+    if (unit.kind === 'checkpoint-card') {
+      const origin = input.origins.get(removal.nodeSeq);
+      if (origin === undefined || origin.type !== 'user/message'
+        || origin.message.source.kind !== unit.sourceKind) {
+        throw new Error(`cremator: removed checkpoint ${removal.unitId} is not the card at `
+          + `seq ${String(removal.nodeSeq)}`);
+      }
     }
     units.set(removal.unitId, unit);
     const archive = archiveRowFor(unit, input);
@@ -478,7 +501,9 @@ function archiveRowFor(unit: RebuildRemovedUnit, input: RebuildBlockInput): Arch
     removalId: `rebuild:${unit.nodeId}`,
     operationKind: 'verdict',
     episodeId: null,
-    title: unit.kind === 'tool-call-arguments' ? 'tool-call arguments' : 'assistant reasoning',
+    title: unit.kind === 'tool-call-arguments' ? 'tool-call arguments'
+      : unit.kind === 'assistant-reasoning' ? 'assistant reasoning'
+        : 'context checkpoint',
     recall,
   };
 }
@@ -497,6 +522,7 @@ function keptContent(message: RebuildMessage, removed: readonly RebuildRemovedUn
       for (const ordinal of unit.blockOrdinals) drop.add(ordinal);
       continue;
     }
+    if (unit.kind !== 'tool-call-arguments') continue;
     const recallId = recallIdByUnit.get(unit.unitId);
     if (recallId === undefined) {
       throw new Error(`cremator: no recall id for removed unit ${unit.unitId}`);

@@ -161,6 +161,10 @@ export interface RebuildUnitRecord {
   /** Reasoning only: the turn and step the ask table showed. */
   readonly turnOrdinal?: number;
   readonly stepOrdinal?: number;
+  /** Checkpoint card only: the card's declared source kind. */
+  readonly sourceKind?: string;
+  /** Checkpoint card only: the card's origin log seq. */
+  readonly seq?: number;
 }
 
 /** One planned row of the block, as the begin row records it. */
@@ -256,6 +260,14 @@ export type RebuildHandoffUnitRecord =
     readonly blockOrdinals: readonly number[];
     readonly turnOrdinal: number;
     readonly stepOrdinal: number;
+  }
+  | {
+    readonly kind: 'checkpoint-card';
+    readonly unitId: string;
+    readonly nodeId: string;
+    readonly bytesBase64: string;
+    readonly sourceKind: string;
+    readonly seq: number;
   };
 
 /**
@@ -871,10 +883,13 @@ function readUnitOf(value: unknown): RebuildUnitRecord | null {
   const turnOrdinal = optionalCountOf(unit.turnOrdinal);
   const stepOrdinal = optionalCountOf(unit.stepOrdinal);
   const blockOrdinals = unit.blockOrdinals === undefined ? [] : countListOf(unit.blockOrdinals);
+  const sourceKind = unit.sourceKind;
+  const seq = optionalCountOf(unit.seq);
   if ((callId !== undefined && !isString(callId))
     || (toolName !== undefined && toolName !== null && !isString(toolName))
+    || (sourceKind !== undefined && !isString(sourceKind))
     || callOrdinal === null || turnOrdinal === null || stepOrdinal === null
-    || blockOrdinals === null) return null;
+    || seq === null || blockOrdinals === null) return null;
   return {
     kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId, bytesBase64: unit.bytesBase64,
     ...(callId === undefined ? {} : { callId }),
@@ -883,6 +898,8 @@ function readUnitOf(value: unknown): RebuildUnitRecord | null {
     ...(unit.blockOrdinals === undefined ? {} : { blockOrdinals }),
     ...(turnOrdinal === undefined ? {} : { turnOrdinal }),
     ...(stepOrdinal === undefined ? {} : { stepOrdinal }),
+    ...(sourceKind === undefined ? {} : { sourceKind }),
+    ...(seq === undefined ? {} : { seq }),
   };
 }
 
@@ -1088,6 +1105,11 @@ function readHandoffUnitOf(value: unknown): RebuildHandoffUnitRecord | null {
     return { kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId,
       bytesBase64: unit.bytesBase64, blockOrdinals,
       turnOrdinal: unit.turnOrdinal, stepOrdinal: unit.stepOrdinal };
+  }
+  if (unit.kind === 'checkpoint-card') {
+    if (!isString(unit.sourceKind) || !isCount(unit.seq)) return null;
+    return { kind: 'checkpoint-card', unitId: unit.unitId, nodeId: unit.nodeId,
+      bytesBase64: unit.bytesBase64, sourceKind: unit.sourceKind, seq: unit.seq };
   }
   return null;
 }
