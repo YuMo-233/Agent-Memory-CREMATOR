@@ -1,6 +1,6 @@
 {
   "name": "cremator-dsh",
-  "version": "0.2.6",
+  "version": "0.2.7-fork.1",
   "private": false,
   "license": "Apache-2.0",
   "type": "module",
@@ -63,6 +63,9 @@
       ]
     }
   },
+  "bundledDependencies": [
+    "@cremator/core"
+  ],
   "files": [
     "dist",
     "cordis.patch.yml",
@@ -84,7 +87,7 @@
     }
   },
   "dependencies": {
-    "@cremator/core": "^0.2.6",
+    "@cremator/core": "^0.2.7",
     "@deepseek-ai/schemastery": "^3.20.0-alpha.2"
   },
   "workspaces": [
