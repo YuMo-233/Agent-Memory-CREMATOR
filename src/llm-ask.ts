@@ -39,6 +39,8 @@ export interface StreamAskOptions {
   readonly maxTokens?: number;
   readonly signal?: AbortSignal;
   readonly sessionId?: string;
+  /** Read-only seed prefix supplied by this pass when the global main cache misses. */
+  readonly localPrefix?: ForkPrefix;
 }
 
 export interface StreamAnswer {
@@ -149,7 +151,7 @@ export async function askWire(llm: DshLlmService,
   request: WireAskRequest,
   options: StreamAskOptions): Promise<StreamOutcome> {
   assertWireAskIntact(request);
-  const prefix = forkPrefixFor(options.sessionId, request);
+  const prefix = forkPrefixFor(options.sessionId, request) ?? options.localPrefix ?? null;
   return askRequest(llm, {
     ...(request.system === '' ? {} : { system: request.system }),
     ...(request.tools.length === 0 ? {} : { tools: request.tools }),

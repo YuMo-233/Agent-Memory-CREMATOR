@@ -7,6 +7,7 @@ import type {
 } from '@cremator/core';
 import { parseTableReply } from './judge-tables.js';
 import type { AnsweredRow, RowRefusal, TableLoopOutcome } from './judge-tables.js';
+import type { ForkPrefix } from './fork-prefix.js';
 import type { MountJournal } from './journal-kinds.js';
 import { askWire } from './llm-ask.js';
 import type { JudgeRoute } from './route.js';
@@ -25,6 +26,7 @@ export interface CorrectionTurnOptions {
   readonly grammar?: PrunePlanGrammar;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  readonly localPrefix?: ForkPrefix;
 }
 
 function messageOf(error: unknown): string {
@@ -76,6 +78,7 @@ export async function retryRefusedRows(options: CorrectionTurnOptions): Promise<
       { provider: options.route?.provider ?? '', model: options.route?.model ?? '',
         ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
         ...(options.signal === undefined ? {} : { signal: options.signal }),
+        ...(options.localPrefix === undefined ? {} : { localPrefix: options.localPrefix }),
         sessionId });
   } catch (error) {
     journal('prune-send-refused', { sessionId, round, retried: true,

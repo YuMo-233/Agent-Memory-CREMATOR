@@ -699,6 +699,14 @@ test('a cancel during apply still commits the applied round atomically', async (
       'the buffered verdicts are replayed on the committed round');
     assert.ok(kinds(h.journal, 'prune-apply').length >= 1);
     assert.equal(kinds(h.journal, 'prune-prefetch-discarded').length, 0);
+    const beforeEnd = end.entry.pruneTrigger.snapshot();
+    assert.notEqual(beforeEnd.baselineReason, 'cold',
+      'releasing the window during compaction/start does not rearm the cold boundary early');
+    h.session.append('compaction/end', { reason: 'native' });
+    const afterEnd = end.entry.pruneTrigger.snapshot();
+    assert.equal(afterEnd.baselinePending, true);
+    assert.equal(afterEnd.baselineReason, 'cold',
+      'compaction/end applies the deferred cold rearm once');
   } finally {
     await h.mount.close();
     rmSync(h.root, { recursive: true, force: true });
@@ -757,6 +765,165 @@ test('a synchronous pass waits for an in-flight prefetch apply instead of racing
     assert.equal(entry.pruneRounds, 2);
     assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
     assert.equal(pruneCalls.length, 2);
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('a ready prefetch is applied when the step fires T1 without asking again', async () => {
+  const h = harness({
+    id: 's-prefetch-fired',
+    config: prefetchConfig({
+      tieredCompaction: false, pruneAskScope: 'results',
+    }),
+    answers: ['{"1":{"forgetall":true,"summary":"first"}}',
+      '{"1":{"forgetall":true,"summary":"second"}}'],
+    seed: seedLargeResult,
+  });
+  try {
+    h.mount.observeWire(mainWireOf(h.session.id));
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    h.llm.release(0);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+    await h.mount.runTurnEnd(h.session, 2);
+
+    // Consume the post-pass baseline at 190k, then start the next prefetch around 275k.
+    entry.billedPromptTokens = 190_000;
+    await h.mount.runStep(h.session, { turn: 3, step: 1 });
+    entry.billedPromptTokens = 275_000;
+    await h.mount.runStep(h.session, { turn: 4, step: 1 });
+    await waitFor(() => h.llm.calls.length === 2);
+    h.llm.release(1);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 2);
+
+    entry.billedPromptTokens = 295_000;
+    await h.mount.runStep(h.session, { turn: 5, step: 1 });
+    assert.equal(h.llm.calls.length, 2, 'reading at the fire point reuses the prefetched answer');
+    assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 2);
+    assert.equal(kinds(h.journal, 'prune-prefetch-discarded').length, 0);
+    assert.equal(entry.pruneRounds, 2);
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('a synchronous pass waits for a prefetch that has not begun applying yet', async () => {
+  const h = harness({
+    id: 's-prefetch-preapply',
+    config: prefetchConfig({ pruneAskScope: 'results' }),
+    answers: ['{"1":{"forgetall":true,"summary":"first"}}',
+      '{"1":{"forgetall":true,"summary":"second"}}'],
+    seed: seedLargeResult,
+  });
+  try {
+    h.mount.observeWire(mainWireOf(h.session.id));
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    h.llm.release(0);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+
+    const port = entry.port as unknown as {
+      snapshot(): Promise<unknown>;
+    };
+    const originalSnapshot = port.snapshot.bind(port);
+    let markSnapshot: () => void = () => {};
+    let releaseSnapshot: () => void = () => {};
+    const snapshotStarted = new Promise<void>(resolve => { markSnapshot = resolve; });
+    const snapshotGate = new Promise<void>(resolve => { releaseSnapshot = resolve; });
+    let blocked = true;
+    port.snapshot = async () => {
+      if (blocked) {
+        blocked = false;
+        markSnapshot();
+        await snapshotGate;
+      }
+      return originalSnapshot();
+    };
+
+    const ending = h.mount.runTurnEnd(h.session, 2);
+    await snapshotStarted;
+    const manual = h.mount.runPrune(h.session);
+    await waitFor(() => h.llm.calls.length === 2);
+    h.llm.release(1);
+    releaseSnapshot();
+    await ending;
+    await manual;
+    assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 0,
+      'the canceled prefetch never applies after a synchronous pass took over');
+    assert.equal(entry.pruneRounds, 1);
+    const discards = kinds(h.journal, 'prune-prefetch-discarded');
+    assert.equal(discards.length, 1,
+      'the stale consume does not log a second discard for the canceled prefetch');
+    assert.equal(discards[0]?.['reason'], 'synchronous-pass');
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('without a main wire capture the prefetch still sends its own raw seed prefix', async () => {
+  const h = harness({
+    id: 's-prefetch-local-prefix',
+    config: prefetchConfig({ pruneAskScope: 'results' }),
+    seed: seedLargeResult,
+  });
+  try {
+    const session = h.session as unknown as {
+      deriveEventMessage?: (event: DshMountEvent) => unknown;
+      toolHistory?: () => unknown;
+    };
+    session.deriveEventMessage = event => {
+      const data = event.data as { readonly message?: unknown };
+      return data.message ?? event.data;
+    };
+    session.toolHistory = () => [{ callId: 'c1', tool: 'read' }];
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    const call = h.llm.calls[0]!;
+    const messages = call.messages as unknown as Record<string, unknown>[];
+    assert.ok(messages.some(message => message['role'] === 'tool'),
+      'the raw tool message survives instead of being flattened to a user turn');
+    assert.deepEqual(call.toolHistory, [{ callId: 'c1', tool: 'read' }]);
+  } finally {
+    await h.mount.close();
+    rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test('windowless mode still prefetches against the windowless T1 bar', async () => {
+  const h = harness({
+    id: 's-prefetch-windowless',
+    config: resolvePluginConfig({
+      floorBytes: 64, barBytes: 64, contextWindowTokens: null,
+      tieredCompaction: false, pruneAskScope: 'results',
+      windowlessT1BarTokens: 100_000,
+    }),
+    seed: seedLargeResult,
+  });
+  try {
+    const entry = await h.mount.sessionFor(h.session.id, h.session);
+    entry.billedPromptTokens = 82_000;
+    entry.latchBaselineScale = 'host';
+    await h.mount.runStep(h.session, { turn: 2, step: 1 });
+    await waitFor(() => h.llm.calls.length === 1);
+    assert.equal(kinds(h.journal, 'prune-prefetch-start').length, 1);
+    h.llm.release(0);
+    await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
+    const end = await h.mount.runTurnEnd(h.session, 2);
+    assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
+    assert.equal(end.entry.pruneRounds, 1);
   } finally {
     await h.mount.close();
     rmSync(h.root, { recursive: true, force: true });

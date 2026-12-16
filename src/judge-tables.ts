@@ -14,6 +14,7 @@ import type { MountJournal } from './journal-kinds.js';
 import { askWire } from './llm-ask.js';
 import { replyShapeOf } from './reply-shape.js';
 import type { StreamOutcome } from './llm-ask.js';
+import type { ForkPrefix } from './fork-prefix.js';
 import type { JudgeRoute } from './route.js';
 import type { DshLlmService } from './plugin.js';
 
@@ -61,6 +62,7 @@ export interface TableLoopOptions {
   readonly onTableAskLeft?: () => void;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  readonly localPrefix?: ForkPrefix;
 }
 
 export interface PruneAskTurnCount {
@@ -277,6 +279,7 @@ export async function runTables(options: TableLoopOptions): Promise<TableLoopOut
           { provider: options.route?.provider ?? '', model: options.route?.model ?? '',
             ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
             ...(options.signal === undefined ? {} : { signal: options.signal }),
+            ...(options.localPrefix === undefined ? {} : { localPrefix: options.localPrefix }),
             sessionId });
       } catch (error) {
         journal('prune-send-refused', { sessionId, round,

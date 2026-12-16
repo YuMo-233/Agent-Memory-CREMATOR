@@ -12,6 +12,7 @@ import { isDshToolResultItem } from './envelope.js';
 import { runTables } from './judge-tables.js';
 import type { TableLoopOutcome } from './judge-tables.js';
 import { forgetForkPrefix, rememberForkPrefix } from './fork-prefix.js';
+import type { ForkPrefix } from './fork-prefix.js';
 import type { MountJournal } from './journal-kinds.js';
 import { messageOf } from './llm-ask.js';
 import type { CapturedMainRequest } from './main-wire.js';
@@ -152,6 +153,7 @@ export async function runRecordOnlyPrune(
     journalPruneRecord(sessionId, outcome, journal);
     return outcome;
   }
+  const localPrefix = localPrefixOf(seeded);
 
   const loop = await runTables({ sessionId, round: plan.round, fork,
     rows: plan.askRows, stamps: plan.stamps, llm: options.llm,
@@ -160,12 +162,14 @@ export async function runRecordOnlyPrune(
     ...(options.firstTrigger === undefined ? {} : { firstTrigger: options.firstTrigger }),
     ...(options.onTableAskLeft === undefined ? {} : { onTableAskLeft: options.onTableAskLeft }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ...(options.signal === undefined ? {} : { signal: options.signal }) });
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(localPrefix === null ? {} : { localPrefix }) });
   const corrected = await retryRefusedRows({ sessionId, round: plan.round,
     rows: plan.askRows, loop, stamps: plan.stamps, llm: options.llm,
     route, journal, grammar: plan.grammar,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ...(options.signal === undefined ? {} : { signal: options.signal }) });
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(localPrefix === null ? {} : { localPrefix }) });
   const application = mergeSettled(plan, corrected);
   const keepAllUnitIds = [...corrected.kept.values()]
     .filter(row => row.answer.verdict.action === 'keepall')
@@ -235,6 +239,20 @@ function wireAnswerOf(answer: WireAnswer): Readonly<Record<string, unknown>> {
   }
   return { keeplines: [...verdict.ranges.map(range => [range.from, range.to]),
     answer.keeplinesSummary ?? ''] };
+}
+
+function localPrefixOf(seeded: CapturedMainRequest): ForkPrefix | null {
+  const raw = seeded.rawMessages;
+  if (!Array.isArray(raw)) return null;
+  const projectedCount = seeded.wire.messages.length;
+  if (projectedCount === 0 || raw.length !== projectedCount) return null;
+  return {
+    messages: raw as ForkPrefix['messages'],
+    projectedCount,
+    toolHistory: seeded.toolHistory,
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
+  };
 }
 
 function seedOnce(options: RecordOnlyPruneOptions, journal: MountJournal): CapturedMainRequest | null {

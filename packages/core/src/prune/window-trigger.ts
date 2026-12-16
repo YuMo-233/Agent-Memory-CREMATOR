@@ -365,6 +365,11 @@ export class PruneWindowTrigger {
     return resolved;
   }
 
+  /** The effective T1 bar, including the windowless fallback when no window is known. */
+  get barTokens(): number | null {
+    return this.effectiveBar;
+  }
+
   private get effectiveBar(): number | null {
     const resolved = this.threshold;
     if (resolved !== null) return resolved;
