@@ -182,7 +182,7 @@ test('ADR-0132: a session id with no live agent answers 404 and runs nothing', a
   }
 });
 
-test('ADR-0132: the route refuses a write with no same-origin proof', async () => {
+test('ADR-0132: the route refuses a foreign Origin and accepts an absent one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-cremate-origin-'));
   const server = new StubWebServer();
   const calls: CommandCall[] = [];
@@ -203,8 +203,8 @@ test('ADR-0132: the route refuses a write with no same-origin proof', async () =
     await handler(nodeRequest('POST', CREMATE_ROUTE_PATH,
       { host: SITE, 'content-type': 'application/json' },
       JSON.stringify({ sessionId: 'subagent-7', tier: 't1' })), missing.response);
-    assert.equal(missing.answer.status, 403, 'no Origin is no proof');
-    assert.equal(calls.length, 0, 'no refused write runs a command');
+    assert.equal(missing.answer.status, 200, 'an absent Origin (DSH desktop shell) is accepted');
+    assert.equal(calls.length, 1, 'the accepted write runs the command');
   } finally {
     await host.close();
     rmSync(dir, { recursive: true, force: true });
