@@ -20,6 +20,7 @@ export interface WindowResolutionDeps {
   readonly sessions: Map<string, RacoonsSessionEntry>;
   readonly targetOf: (sessionId: string) => ResolvedRacoonsStorage | undefined;
   readonly applyBoundaryPolicy: (entry: RacoonsSessionEntry) => void;
+  readonly onBoundaryChange?: (entry: RacoonsSessionEntry) => void;
 }
 
 export interface WindowResolution {
@@ -328,6 +329,7 @@ export function createWindowResolution(deps: WindowResolutionDeps): WindowResolu
     entry.windowModel = route.model;
     if (from.window !== window) entry.pruneTrigger.setWindowTokens(window);
     if (!switched && !windowChanged) return;
+    deps.onBoundaryChange?.(entry);
     if (from.window !== null) entry.pruneTrigger.noteColdBoundary();
     lowerRetainedPrefixArm(entry);
     entry.billedPromptTokens = null;
