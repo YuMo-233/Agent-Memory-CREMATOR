@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import {
   CharHeuristicTokenMeter, DEFAULT_CONFIG, DEFAULT_FLOOR_BYTES, DEFAULT_TIERED_COMPACTION,
-  Meter, RacoonsEngine,
+  Meter, RacoonsEngine, UnitTracker,
   createDefaultRules, estimateContent, floorForModel, isTwoVerdictGrammar,
   sha256Sync,
 } from '@cremator/core';
@@ -71,7 +71,7 @@ import { PREINSTALL_RECORD_FILE, forkClearWithholdsIdentity, markPreinstallRecon
   readPreinstallRecord, writePreinstallRecord } from './preinstall-record.js';
 import type { DurablePreinstallRecord, ForkClearRemainder } from './preinstall-record.js';
 import { PruneWindowTrigger, resolveContextWindowTokens,
-  resolvePruneThresholdTokens } from '@cremator/core';
+  resolvePruneThresholdTokens, t1PrefetchTargetsOf } from '@cremator/core';
 import { applyPrunePass } from './prune-apply.js';
 import { EMPTY_MODEL_SETTINGS, EMPTY_SESSION_DEFAULTS, MODEL_SETTINGS_CONFIG_KEY,
   SESSION_DEFAULTS_CONFIG_KEY, SessionPolicyStore, SessionPolicyUnavailable,
@@ -159,6 +159,8 @@ export interface RacoonsPluginConfig {
   readonly pruneAskGrammar?: PrunePlanGrammar;
   readonly pruneAskScope?: PruneAskScope;
   readonly pruneAskTurns?: PruneAskTurns;
+  readonly prunePrefetch?: boolean;
+  readonly prunePrefetchRatio?: number;
   readonly minCutFreedBytes?: number;
   readonly anchors?: AnchorMode;
   readonly enforcement?: RacoonsEnforcement;
@@ -195,6 +197,8 @@ export interface ResolvedRacoonsConfig {
   readonly pruneAskGrammar: PrunePlanGrammar;
   readonly pruneAskScope: PruneAskScope;
   readonly pruneAskTurns: PruneAskTurns;
+  readonly prunePrefetch: boolean;
+  readonly prunePrefetchRatio: number;
   readonly tieredCompaction: TieredCompactionConfig | null;
 }
 
@@ -429,8 +433,48 @@ export interface RacoonsApplicationRequest {
   };
 }
 
+export type PrefetchSettlement =
+  | { readonly status: 'ready'; readonly outcome: RecordOnlyPruneOutcome }
+  | { readonly status: 'refused'; readonly reason: string }
+  | { readonly status: 'failed'; readonly message: string };
+
+export interface PrefetchNodeStamp {
+  readonly id: string;
+  readonly sha256: string;
+  readonly kind: string;
+  readonly turnOrdinal: number;
+  readonly stepOrdinal: number;
+}
+
+export interface PrunePrefetch {
+  readonly baseRound: number;
+  readonly round: number;
+  readonly generation: number;
+  readonly reading: number;
+  readonly fireAt: number;
+  readonly prefetchAt: number;
+  readonly windowTokens: number | null;
+  readonly windowProvider: string | null;
+  readonly windowModel: string | null;
+  readonly threshold: number | null;
+  readonly tierLineTokens: number | null;
+  readonly controller: AbortController;
+  readonly buffered: { readonly kind: RacoonsJournalKind; readonly fields: Record<string, unknown> }[];
+  readonly nodes: readonly PrefetchNodeStamp[];
+  readonly scopeNodes: readonly PrefetchNodeStamp[];
+  tableAskLeft: boolean;
+  windowOpen: boolean;
+  applying: boolean;
+  cancelled: boolean;
+  completion: Promise<void> | null;
+  settlement: PrefetchSettlement | null;
+}
+
 export interface RacoonsSessionEntry {
   readonly sessionId: string;
+  prefetch?: PrunePrefetch | null;
+  prefetchRetryAt?: number | null;
+  prefetchCompletions?: Set<Promise<void>>;
   readonly engine: RacoonsEngine;
   readonly adapter: DshAdapter;
   readonly port: DshApplicationPort;
@@ -631,6 +675,21 @@ function surfaceAdvanced(session: DshMountSession, stamp: SurfaceStamp): boolean
     || now.contentGeneration !== stamp.contentGeneration;
 }
 
+function nodePrefixIntact(recorded: readonly PrefetchNodeStamp[],
+  actual: readonly { readonly id: string; readonly sha256: string;
+    readonly kind: string; readonly turnOrdinal: number;
+    readonly stepOrdinal: number }[]): boolean {
+  if (actual.length < recorded.length) return false;
+  for (let index = 0; index < recorded.length; index += 1) {
+    const expected = recorded[index]!;
+    const seen = actual[index]!;
+    if (seen.id !== expected.id || seen.sha256 !== expected.sha256
+      || seen.kind !== expected.kind || seen.turnOrdinal !== expected.turnOrdinal
+      || seen.stepOrdinal !== expected.stepOrdinal) return false;
+  }
+  return true;
+}
+
 export function sameTriggerState(a: StoredTriggerState | null,
   b: StoredTriggerState | null): boolean {
   if (a === null || b === null) return a === b;
@@ -696,6 +755,8 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
   const pruneAskScope = config.pruneAskScope
     ?? (tieredCompaction !== null ? 'expanded' : 'results');
   const pruneAskTurns = config.pruneAskTurns ?? 'single';
+  const prunePrefetch = config.prunePrefetch ?? true;
+  const prunePrefetchRatio = config.prunePrefetchRatio ?? 0.8;
   const minCutFreedBytes = config.minCutFreedBytes ?? 4096;
   const enforcement: unknown = config.enforcement ?? nestedEnforcementOf(config) ?? 'apply';
   const recordName = config.recordName ?? 'racoons/negation';
@@ -741,6 +802,13 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
   }
   if (pruneAskTurns !== 'single' && pruneAskTurns !== 'per-kind') {
     throw new Error('cremator: pruneAskTurns must be "single" or "per-kind"');
+  }
+  if (typeof prunePrefetch !== 'boolean') {
+    throw new Error('cremator: prunePrefetch must be a boolean');
+  }
+  if (typeof prunePrefetchRatio !== 'number' || !Number.isFinite(prunePrefetchRatio)
+    || prunePrefetchRatio <= 0 || prunePrefetchRatio >= 1) {
+    throw new Error('cremator: prunePrefetchRatio must be a number in (0, 1)');
   }
   if (config.pruneAskTurns === 'per-kind') {
     if (pruneAskScope !== 'expanded') {
@@ -790,6 +858,7 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
     windowlessT1BarTokens, windowlessEscalationTokens,
     floorBytes, dedupeSupersededByReread, dedupeCallEcho,
     pruneAskGrammar, pruneAskScope, pruneAskTurns,
+    prunePrefetch, prunePrefetchRatio,
     tieredCompaction,
   });
 }
@@ -1350,6 +1419,10 @@ export function createRacoonsMount(options: {
     sessions,
     targetOf: (sessionId) => targets.get(sessionId),
     applyBoundaryPolicy,
+    onBoundaryChange: (entry) => {
+      cancelPrefetch(entry, 'window-or-model-changed');
+      entry.prefetchRetryAt = null;
+    },
   });
   const {
     modelWindows, modelDefaultMaxTokens, storedWindowOf, storedCompletionDefaultOf,
@@ -1987,6 +2060,7 @@ const hijackLockJournaled = new Map<string, number>();
     }
     const entry: RacoonsSessionEntry = { sessionId, engine, adapter, port, ledger, ownedLedger,
       publications, host: host ?? null, pruneRounds: persistedRound,
+      prefetch: null, prefetchRetryAt: null,
       pruneTrigger: new PruneWindowTrigger(config.contextWindowTokens,
         config.pruneThresholdTokens, config.tieredCompaction,
         { barTokens: config.windowlessT1BarTokens,
@@ -2234,6 +2308,7 @@ const hijackLockJournaled = new Map<string, number>();
       let rearmed = false;
       let deferred = false;
       if (entry !== undefined) {
+        cancelPrefetch(entry, 'native-compaction');
         entry.compactionGeneration += 1;
         generation = entry.compactionGeneration;
         const window = openAskWindow(entry);
@@ -2439,6 +2514,451 @@ const hijackLockJournaled = new Map<string, number>();
     };
   }
 
+  function armRebuildHandoffs(entry: RacoonsSessionEntry,
+    passOutcome: RecordOnlyPruneOutcome | null): void {
+    if (config.pruneAskScope !== 'expanded' || passOutcome === null
+      || passOutcome.application === null
+      || options.rebuildHandoffs === undefined) return;
+    const scopeItems = new Map(entry.port.scopeTranscript()
+      .filter(item => item.kind === 'tool-call-arguments'
+        || item.kind === 'assistant-reasoning')
+      .map(item => [item.id, item]));
+    const shownOrdinal = new Map<string, number>();
+    for (const table of passOutcome.plan.tables) {
+      for (const row of table.rows) shownOrdinal.set(row.unit.id, row.anchor.callOrdinal);
+    }
+    const verdicts: RebuildPendingVerdict[] = [];
+    const removedUnits = new Map<string, RebuildRemovedUnit>();
+    for (const verdict of passOutcome.application.withheld ?? []) {
+      if (verdict.kind !== 'tool-call-arguments'
+        && verdict.kind !== 'assistant-reasoning') continue;
+      const unit = passOutcome.plan.units.find(given => given.id === verdict.unitId);
+      const item = unit === undefined ? undefined : scopeItems.get(unit.nodeId);
+      if (unit === undefined || item === undefined) continue;
+      const bytes = item.bytes.slice(unit.span.byteRange.startByte,
+        unit.span.byteRange.endByteExclusive);
+      const at = item.parentMessageId.lastIndexOf(':');
+      const seq = at >= 0 ? Number(item.parentMessageId.slice(at + 1)) : Number.NaN;
+      verdicts.push({ unitId: verdict.unitId, kind: verdict.kind,
+        action: verdict.action,
+        keepWhole: verdict.keepWhole,
+        nodeSeq: Number.isSafeInteger(seq) ? seq : null,
+        digest: sha256Sync(bytes) });
+      if (verdict.action === 'forgetall') {
+        removedUnits.set(verdict.unitId, item.kind === 'tool-call-arguments'
+          ? { kind: 'tool-call-arguments', unitId: verdict.unitId, nodeId: unit.nodeId,
+            bytes, callId: item.callId,
+            callOrdinal: shownOrdinal.get(verdict.unitId) ?? 1,
+            toolName: item.toolName ?? null }
+          : { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
+            bytes, blockOrdinals: [...item.blockOrdinals],
+            turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal });
+      }
+    }
+    if (verdicts.length === 0) return;
+    const target = targets.get(entry.sessionId);
+    const pending = options.rebuildHandoffs.get(entry.sessionId);
+    const batch: RebuildHandoff = {
+      verdicts: [...(pending?.verdicts ?? []), ...verdicts],
+      removedUnits: new Map([...(pending?.removedUnits ?? []), ...removedUnits]),
+    };
+    options.rebuildHandoffs.set(entry.sessionId, batch);
+    if (target !== undefined) {
+      writeRebuildHandoff(target, handoffFactOf(entry.sessionId, batch), journal);
+    }
+  }
+
+  function releasePrefetchWindow(entry: RacoonsSessionEntry,
+    prefetch: PrunePrefetch): void {
+    if (!prefetch.windowOpen) return;
+    prefetch.windowOpen = false;
+    entry.pruneWindows = Math.max(0, entry.pruneWindows - 1);
+    flushDeferredCompaction(entry);
+  }
+
+  function prefetchRetryPoint(prefetch: { readonly reading: number;
+    readonly fireAt: number }, currentReading?: number | null): number {
+    const base = currentReading !== undefined && currentReading !== null
+      ? Math.max(prefetch.reading, currentReading) : prefetch.reading;
+    const span = Math.max(1, prefetch.fireAt - base);
+    return Math.min(prefetch.fireAt, base + Math.max(1, Math.ceil(span / 3)));
+  }
+
+  function cancelPrefetch(entry: RacoonsSessionEntry, reason: string): void {
+    const prefetch = entry.prefetch ?? null;
+    if (prefetch === null) return;
+    if (prefetch.applying) {
+      prefetch.cancelled = true;
+      prefetch.controller.abort();
+      journal('prune-prefetch-cancel', { sessionId: entry.sessionId, round: prefetch.round,
+        reason, during: 'apply' });
+      return;
+    }
+    entry.prefetch = null;
+    entry.prefetchRetryAt = null;
+    releasePrefetchWindow(entry, prefetch);
+    if (prefetch.settlement === null) {
+      prefetch.controller.abort();
+      journal('prune-prefetch-cancel', { sessionId: entry.sessionId, round: prefetch.round,
+        reason });
+    } else {
+      journal('prune-prefetch-discarded', { sessionId: entry.sessionId, round: prefetch.round,
+        reason });
+    }
+  }
+
+  function startPrefetch(session: DshMountSession, entry: RacoonsSessionEntry,
+    input: { readonly snapshot: SessionSnapshot; readonly reading: number;
+      readonly fireAt: number; readonly prefetchAt: number }): void {
+    const llm = options.llm;
+    if (llm === undefined) return;
+    const baseRound = entry.pruneRounds;
+    const round = baseRound + 1;
+    const generation = entry.compactionGeneration;
+    const prefetch: PrunePrefetch = { baseRound, round, generation,
+      reading: input.reading, fireAt: input.fireAt, prefetchAt: input.prefetchAt,
+      windowTokens: config.contextWindowTokens ?? entry.windowTokens,
+      windowProvider: entry.windowProvider, windowModel: entry.windowModel,
+      threshold: entry.pruneTrigger.threshold,
+      tierLineTokens: entry.pruneTrigger.tierLineTokens,
+      controller: new AbortController(), buffered: [], tableAskLeft: false,
+      nodes: input.snapshot.nodes.map(node => ({ id: node.id, sha256: node.sha256,
+        kind: node.kind, turnOrdinal: node.turnOrdinal, stepOrdinal: node.stepOrdinal })),
+      scopeNodes: (input.snapshot.scopeNodes ?? []).map(node => ({
+        id: node.id, sha256: node.sha256, kind: node.kind,
+        turnOrdinal: node.turnOrdinal, stepOrdinal: node.stepOrdinal })),
+      windowOpen: true, applying: false, cancelled: false, completion: null,
+      settlement: null };
+    entry.prefetch = prefetch;
+    entry.prefetchRetryAt = null;
+    entry.pruneWindows += 1;
+    journal('prune-prefetch-start', { sessionId: entry.sessionId, round,
+      reading: input.reading, prefetchAt: input.prefetchAt, fireAt: input.fireAt,
+      generation });
+    const bufferedJournal: MountJournal = (kind, fields): void => {
+      prefetch.buffered.push({ kind, fields });
+    };
+    let pending: Promise<RecordOnlyPruneOutcome>;
+    try {
+      pending = runRecordOnlyPrune({
+        sessionId: entry.sessionId,
+        snapshot: input.snapshot,
+        transcript: entry.port.transcript(),
+        scopeTranscript: entry.port.scopeTranscript(),
+        round,
+        barBytes: config.barBytes,
+        episodeNoNewPathSteps: config.episodeNoNewPathSteps,
+        askScope: config.pruneAskScope,
+        turns: config.pruneAskTurns,
+        withheldUnitIds: new Set(entry.withheldUnitIds),
+        classes: {
+          supersededByReread: config.dedupeSupersededByReread,
+          callEcho: config.dedupeCallEcho,
+        },
+        grammar: config.pruneAskGrammar,
+        firstTrigger: !entry.tableAskFired,
+        onTableAskLeft: () => {
+          if (prefetch.controller.signal.aborted || entry.prefetch !== prefetch) return;
+          prefetch.tableAskLeft = true;
+          if (entry.tableAskFired) return;
+          entry.tableAskFired = true;
+          const askTarget = targets.get(entry.sessionId);
+          if (askTarget !== undefined) {
+            writeTableAskFired(askTarget, true, journal, entry.sessionId);
+          }
+        },
+        rememberPrefix: false,
+        llm,
+        route: () => resolveRoute(entry.host ?? session),
+        seed: () => surfaceWire(session, entry.sessionId, null),
+        journal: bufferedJournal,
+        timeoutMs: config.judgeTimeoutMs,
+        signal: prefetch.controller.signal,
+      });
+    } catch (error) {
+      if (entry.prefetch === prefetch) entry.prefetch = null;
+      releasePrefetchWindow(entry, prefetch);
+      entry.prefetchRetryAt = prefetchRetryPoint(prefetch);
+      journal('prune-prefetch-discarded', { sessionId: entry.sessionId, round,
+        reason: 'start-threw', message: messageOf(error) });
+      flushDeferredCompaction(entry);
+      return;
+    }
+    const completion = pending.then(outcome => {
+      if (prefetch.controller.signal.aborted) return;
+      prefetch.settlement = outcome.refusedFor === null
+        ? { status: 'ready', outcome }
+        : { status: 'refused', reason: outcome.refusedFor };
+      if (outcome.refusedFor === null) {
+        journal('prune-prefetch-ready', { sessionId: entry.sessionId, round,
+          askRows: outcome.plan.askRows.length, asks: outcome.asks,
+          withheld: outcome.application?.withheld?.length ?? 0 });
+      }
+    }, error => {
+      if (prefetch.controller.signal.aborted) return;
+      prefetch.settlement = { status: 'failed', message: messageOf(error) };
+    }).then(() => undefined, () => undefined);
+    prefetch.completion = completion;
+    const completions = entry.prefetchCompletions
+      ?? (entry.prefetchCompletions = new Set<Promise<void>>());
+    completions.add(completion);
+    void completion.then(() => { completions.delete(completion); },
+      () => { completions.delete(completion); });
+  }
+
+  function maybeStartPrefetch(input: {
+    readonly session: DshMountSession;
+    readonly entry: RacoonsSessionEntry;
+    readonly snapshot: SessionSnapshot;
+    readonly reading: number | null;
+    readonly stepKey: string;
+    readonly windowReady: boolean;
+    readonly manualRequested: boolean;
+    readonly pendingT1: boolean;
+    readonly crossed: boolean;
+    readonly foldHoldsTierOne: boolean;
+    readonly hostHijack: boolean;
+    readonly passRunningHere: boolean;
+  }): void {
+    const { session, entry } = input;
+    if (!config.prunePrefetch) return;
+    if ((entry.prefetch ?? null) !== null) return;
+    if (input.reading === null || input.manualRequested || input.pendingT1
+      || input.crossed) return;
+    if (input.foldHoldsTierOne || input.hostHijack || input.passRunningHere) return;
+    if (!input.windowReady || !entry.pruneTrigger.autoEnabled) return;
+    if (tieredSplicedSteps.get(session.id) === input.stepKey) return;
+    if (options.llm === undefined) return;
+    let routeReady = false;
+    try {
+      const route = resolveRoute(entry.host ?? session);
+      routeReady = route !== null && route.provider.trim() !== '' && route.model.trim() !== '';
+    } catch { routeReady = false; }
+    if (!routeReady) return;
+    if (entry.prefetchRetryAt !== undefined && entry.prefetchRetryAt !== null
+      && input.reading < entry.prefetchRetryAt) return;
+    const state = entry.pruneTrigger.snapshot();
+    if (state.baselinePending || entry.pruneTrigger.t1StoodDown) return;
+    if (config.tieredCompaction !== null
+      && (entry.pruneTrigger.tierTwoQueued || entry.pruneTrigger.tierThreePending)) return;
+    const windowTokens = config.contextWindowTokens ?? entry.windowTokens;
+    const targets = t1PrefetchTargetsOf(state.lastFireUsage, entry.pruneTrigger.threshold,
+      windowTokens, entry.pruneTrigger.tierLineTokens, config.prunePrefetchRatio);
+    if (targets === null) return;
+    if (input.reading < targets.prefetchAt || input.reading >= targets.fireAt) return;
+    startPrefetch(session, entry, { snapshot: input.snapshot, reading: input.reading,
+      fireAt: targets.fireAt, prefetchAt: targets.prefetchAt });
+  }
+
+  async function consumePrefetch(session: DshMountSession, entry: RacoonsSessionEntry,
+    consumeOptions: { readonly firedNow: boolean;
+      readonly safePoint: 'step' | 'turn-end';
+      readonly reading?: number | null }): Promise<boolean> {
+    const prefetch = entry.prefetch ?? null;
+    if (prefetch === null) return false;
+    if (prefetch.settlement === null) {
+      if (consumeOptions.firedNow) cancelPrefetch(entry, 'tier-one-fired');
+      return false;
+    }
+    const currentReading = consumeOptions.reading === undefined
+      ? null : consumeOptions.reading;
+    const discard = (reason: string, details: Record<string, unknown> = {},
+      keepRetry: boolean = true): false => {
+      if (entry.prefetch === prefetch) {
+        entry.prefetch = null;
+        entry.prefetchRetryAt = keepRetry
+          ? prefetchRetryPoint(prefetch, currentReading) : null;
+        releasePrefetchWindow(entry, prefetch);
+      }
+      journal('prune-prefetch-discarded', { sessionId: entry.sessionId, round: prefetch.round,
+        reason, safePoint: consumeOptions.safePoint, ...details });
+      flushDeferredCompaction(entry);
+      return false;
+    };
+    const boundaryChanged = (): boolean => entry.windowTokens !== prefetch.windowTokens
+      || entry.windowProvider !== prefetch.windowProvider
+      || entry.windowModel !== prefetch.windowModel
+      || entry.pruneTrigger.threshold !== prefetch.threshold
+      || entry.pruneTrigger.tierLineTokens !== prefetch.tierLineTokens
+      || !entry.pruneTrigger.autoEnabled;
+    if (prefetch.settlement.status !== 'ready') {
+      const reason = prefetch.settlement.status === 'refused'
+        ? prefetch.settlement.reason : prefetch.settlement.message;
+      return discard(prefetch.settlement.status, { message: reason });
+    }
+    if (entry.compactionGeneration !== prefetch.generation) {
+      return discard('compaction-generation-changed', {}, false);
+    }
+    if (entry.pruneRounds !== prefetch.baseRound) {
+      return discard('round-changed', {}, false);
+    }
+    if (boundaryChanged()) {
+      return discard('window-or-policy-changed', {}, false);
+    }
+    const outcome = prefetch.settlement.outcome;
+    if (outcome.application === null) {
+      return discard('no-application');
+    }
+    if (passRunning.has(entry.sessionId)) return false;
+    passRunning.add(entry.sessionId);
+    try {
+      if (entry.prefetch !== prefetch) return false;
+      if (entry.compactionGeneration !== prefetch.generation) {
+        return discard('compaction-generation-changed', {}, false);
+      }
+      if (entry.pruneRounds !== prefetch.baseRound) {
+        return discard('round-changed', {}, false);
+      }
+      if (boundaryChanged()) {
+        return discard('window-or-policy-changed', {}, false);
+      }
+      const currentSnapshot = await entry.port.snapshot();
+      const scopeNodes = currentSnapshot.scopeNodes ?? [];
+      if (!nodePrefixIntact(prefetch.nodes, currentSnapshot.nodes)
+        || !nodePrefixIntact(prefetch.scopeNodes, scopeNodes)) {
+        return discard('surface-changed', { detail: 'prefix-moved' });
+      }
+      const currentUnits = new UnitTracker({ sessionId: entry.sessionId,
+        barBytes: config.barBytes }).units(currentSnapshot);
+      const present = new Set(currentUnits.map(unit => unit.id));
+      const referenced = new Set<string>();
+      for (const removal of outcome.application.removals) referenced.add(removal.unitId);
+      for (const withheld of outcome.application.withheld ?? []) referenced.add(withheld.unitId);
+      for (const kept of outcome.application.kept) referenced.add(kept);
+      for (const whole of outcome.application.wholeKeeps ?? []) referenced.add(whole.unitId);
+      const missing = [...referenced].filter(id => !present.has(id));
+      if (missing.length > 0) {
+        return discard('surface-changed', { detail: 'unit-missing', missing: missing.length });
+      }
+      const standdown = await ledgerStanddown(entry);
+      if (standdown !== null) {
+        return discard('ledger-standdown', { message: standdown });
+      }
+      if (entry.prefetch !== prefetch) return false;
+      if (entry.compactionGeneration !== prefetch.generation) {
+        return discard('compaction-generation-changed', {}, false);
+      }
+      if (entry.pruneRounds !== prefetch.baseRound) {
+        return discard('round-changed', {}, false);
+      }
+      if (boundaryChanged()) {
+        return discard('window-or-policy-changed', {}, false);
+      }
+      prefetch.applying = true;
+      const round = entry.pruneRounds + 1;
+      const billedScale = entry.billedPromptTokens !== null
+        || entry.latchBaselineScale === 'host';
+      const applyBuffered: { readonly kind: RacoonsJournalKind;
+        readonly fields: Record<string, unknown> }[] = [];
+      const applyJournal: MountJournal = (kind, fields): void => {
+        applyBuffered.push({ kind, fields });
+      };
+      const applied = await applyPrunePass({ sessionId: entry.sessionId, engine: entry.engine,
+        application: outcome.application, round, windowTokens: entry.windowTokens,
+        journal: applyJournal,
+        enforcement: config.enforcement,
+        revertHistory: entry.adapter.capabilities.revertHistory,
+        refusal: () => entry.port.refusal?.() ?? null });
+      prefetch.applying = false;
+      const hadRemovals = outcome.application.removals.length > 0;
+      const appliedOk = !hadRemovals || (applied !== null
+        && applied.status === 'applied');
+      const target = targets.get(entry.sessionId);
+      const cancelledDuringApply = prefetch.cancelled
+        || entry.compactionGeneration !== prefetch.generation || boundaryChanged();
+      if (cancelledDuringApply) {
+        if (entry.prefetch === prefetch) entry.prefetch = null;
+        entry.pruneRounds = round;
+        entry.prefetchRetryAt = null;
+        if (applied !== null && applied.status === 'applied') {
+          collectSettledReceipt(entry, applied.intentId);
+        }
+        entry.billedPromptTokens = null;
+        entry.lastAssistantOutputTokens = null;
+        if (target !== undefined) {
+          writePruneRound(target, entry.pruneRounds, journal, entry.sessionId,
+            triggerStateOf(entry), [...entry.withheldUnitIds],
+            [...entry.keptUnits.values()], []);
+        }
+        journal('prune-prefetch-discarded', { sessionId: entry.sessionId, round,
+          reason: 'cancelled-during-apply', safePoint: consumeOptions.safePoint,
+          status: applied === null ? null : applied.status });
+        releasePrefetchWindow(entry, prefetch);
+        return false;
+      }
+      if (!appliedOk) {
+        if (entry.prefetch === prefetch) entry.prefetch = null;
+        entry.pruneRounds = round;
+        entry.prefetchRetryAt = prefetchRetryPoint(prefetch, currentReading);
+        if (target !== undefined) {
+          writePruneRound(target, entry.pruneRounds, journal, entry.sessionId,
+            triggerStateOf(entry), [...entry.withheldUnitIds],
+            [...entry.keptUnits.values()], []);
+        }
+        const codes = applied !== null && applied.validation?.ok === false
+          ? applied.validation.issues.map(issue => String(issue.code)) : [];
+        journal('prune-prefetch-discarded', { sessionId: entry.sessionId, round,
+          reason: 'apply-failed', safePoint: consumeOptions.safePoint,
+          status: applied === null ? null : applied.status,
+          removals: outcome.application.removals.length,
+          ...(codes.length === 0 ? {} : { issues: codes }) });
+        releasePrefetchWindow(entry, prefetch);
+        return false;
+      }
+      if (entry.prefetch === prefetch) entry.prefetch = null;
+      entry.pruneRounds = round;
+      for (const event of prefetch.buffered) journal(event.kind, event.fields);
+      for (const event of applyBuffered) journal(event.kind, event.fields);
+      const releasedUnitIds: string[] = [];
+      if (applied !== null && applied.status === 'applied') {
+        collectSettledReceipt(entry, applied.intentId);
+        for (const removal of outcome.application.removals) {
+          entry.keptUnits.delete(removal.unitId);
+          releasedUnitIds.push(removal.unitId);
+        }
+      }
+      entry.billedPromptTokens = null;
+      entry.lastAssistantOutputTokens = null;
+      const baselineReading = currentReading !== null
+        ? Math.max(prefetch.reading, currentReading) : prefetch.reading;
+      const tieredLadderOn = config.tieredCompaction !== null
+        && config.tieredCompaction.enabled;
+      if (consumeOptions.firedNow) {
+        if (tieredLadderOn) entry.pruneTrigger.noteT1Completed();
+        else entry.pruneTrigger.notePassCompleted();
+      } else if (tieredLadderOn) {
+        entry.pruneTrigger.noteT1PrefetchApplied(baselineReading, billedScale);
+      } else {
+        entry.pruneTrigger.notePassCompleted();
+      }
+      for (const verdict of outcome.application.withheld ?? []) {
+        entry.withheldUnitIds.add(verdict.unitId);
+      }
+      for (const kept of keptUnitsOfPass(outcome)) {
+        entry.keptUnits.set(kept.unitId, kept);
+      }
+      if (target !== undefined) {
+        writePruneRound(target, entry.pruneRounds, journal, entry.sessionId,
+          triggerStateOf(entry), [...entry.withheldUnitIds],
+          [...entry.keptUnits.values()], releasedUnitIds);
+      }
+      armRebuildHandoffs(entry, outcome);
+      releasePrefetchWindow(entry, prefetch);
+      journal('prune-prefetch-applied', { sessionId: entry.sessionId, round,
+        safePoint: consumeOptions.safePoint, firedNow: consumeOptions.firedNow,
+        reading: prefetch.reading, fireAt: prefetch.fireAt,
+        withheld: outcome.application.withheld?.length ?? 0,
+        removals: outcome.application.removals.length,
+        appliedStatus: applied === null ? null : applied.status });
+      return true;
+    } finally {
+      prefetch.applying = false;
+      if (entry.prefetch === prefetch) entry.prefetch = null;
+      releasePrefetchWindow(entry, prefetch);
+      passRunning.delete(entry.sessionId);
+    }
+  }
+
   async function runPrune(session: DshMountSession,
     existing?: RacoonsSessionEntry, signal?: AbortSignal): Promise<RecordOnlyPruneOutcome | null> {
     return (await runPrunePass(session, existing, signal)).outcome;
@@ -2611,6 +3131,8 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         t1BarTokens: config.windowlessT1BarTokens,
         escalationTokens: config.windowlessEscalationTokens });
     }
+    cancelPrefetch(entry, 'synchronous-pass');
+    entry.prefetchRetryAt = null;
     pruneRequests.delete(session.id);
     const consumed = durableTargetOf(entry.sessionId);
     const captured = capturedTypedRequests.get(entry.sessionId);
@@ -2791,57 +3313,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           triggerStateOf(entry), [...entry.withheldUnitIds],
           [...entry.keptUnits.values()], releasedUnitIds);
       }
-      if (config.pruneAskScope === 'expanded' && passOutcome !== null
-        && passOutcome.application !== null
-        && options.rebuildHandoffs !== undefined) {
-        const scopeItems = new Map(entry.port.scopeTranscript()
-          .filter(item => item.kind === 'tool-call-arguments'
-            || item.kind === 'assistant-reasoning')
-          .map(item => [item.id, item]));
-        const shownOrdinal = new Map<string, number>();
-        for (const table of passOutcome.plan.tables) {
-          for (const row of table.rows) shownOrdinal.set(row.unit.id, row.anchor.callOrdinal);
-        }
-        const verdicts: RebuildPendingVerdict[] = [];
-        const removedUnits = new Map<string, RebuildRemovedUnit>();
-        for (const verdict of passOutcome.application.withheld ?? []) {
-          if (verdict.kind !== 'tool-call-arguments'
-            && verdict.kind !== 'assistant-reasoning') continue;
-          const unit = passOutcome.plan.units.find(given => given.id === verdict.unitId);
-          const item = unit === undefined ? undefined : scopeItems.get(unit.nodeId);
-          if (unit === undefined || item === undefined) continue;
-          const bytes = item.bytes.slice(unit.span.byteRange.startByte,
-            unit.span.byteRange.endByteExclusive);
-          const at = item.parentMessageId.lastIndexOf(':');
-          const seq = at >= 0 ? Number(item.parentMessageId.slice(at + 1)) : Number.NaN;
-          verdicts.push({ unitId: verdict.unitId, kind: verdict.kind,
-            action: verdict.action,
-            keepWhole: verdict.keepWhole,
-            nodeSeq: Number.isSafeInteger(seq) ? seq : null,
-            digest: sha256Sync(bytes) });
-          if (verdict.action === 'forgetall') {
-            removedUnits.set(verdict.unitId, item.kind === 'tool-call-arguments'
-              ? { kind: 'tool-call-arguments', unitId: verdict.unitId, nodeId: unit.nodeId,
-                bytes, callId: item.callId,
-                callOrdinal: shownOrdinal.get(verdict.unitId) ?? 1,
-                toolName: item.toolName ?? null }
-              : { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
-                bytes, blockOrdinals: [...item.blockOrdinals],
-                turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal });
-          }
-        }
-        if (verdicts.length > 0) {
-          const pending = options.rebuildHandoffs.get(entry.sessionId);
-          const batch: RebuildHandoff = {
-            verdicts: [...(pending?.verdicts ?? []), ...verdicts],
-            removedUnits: new Map([...(pending?.removedUnits ?? []), ...removedUnits]),
-          };
-          options.rebuildHandoffs.set(entry.sessionId, batch);
-          if (target !== undefined) {
-            writeRebuildHandoff(target, handoffFactOf(entry.sessionId, batch), journal);
-          }
-        }
-      }
+      armRebuildHandoffs(entry, passOutcome);
       if (pruneWindowOpen) entry.pruneWindows -= 1;
       flushDeferredCompaction(entry);
       card?.settle(cardText.kind, cardText.text);
@@ -2978,10 +3450,12 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     const stepKey = `${String(ordinals.turn)}:${String(ordinals.step)}`;
     let tieredOutcome: TieredBoundaryOutcome | null = null;
     let stepHostPoint: HostCompactionPoint | null = null;
+    let prefetchReading: number | null = null;
     const forgets = await applyForgets(entry);
     if (forgets.some(outcome => outcome.status === 'applied')) syncPass(entry, session);
     if (forgets.some(outcome => outcome.status === 'applied'
       && (outcome.removedBytes ?? 0) > 0)) {
+      cancelPrefetch(entry, 'surface-dropped');
       entry.billedPromptTokens = null;
 
       entry.lastAssistantOutputTokens = null;
@@ -2999,6 +3473,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         message: error instanceof Error ? error.message : String(error) });
     }
     if (atRest !== null && atRest.status === 'applied' && (atRest.removedBytes ?? 0) > 0) {
+      cancelPrefetch(entry, 'surface-dropped');
       entry.billedPromptTokens = null;
 
       entry.lastAssistantOutputTokens = null;
@@ -3068,6 +3543,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         : admittedProbe !== null
           ? Math.max(billed ?? 0, admittedProbe.reading)
           : billed ?? preEstimate.totalTokens;
+      prefetchReading = reading;
       const suppliedProbe = reading !== null && admittedProbe !== null
         && admittedProbe.reading > (billed ?? 0) ? admittedProbe : null;
       const readingScale: 'host' | 'local' = suppliedProbe === null
@@ -3121,6 +3597,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       const awaitingHost = observing && latchWaitForHostReading(entry);
       const reading = observing
         ? awaitingHost ? null : entry.billedPromptTokens ?? estimate.totalTokens : null;
+      prefetchReading = reading;
       const latch = reading === null ? null : entry.pruneTrigger.snapshot();
       crossed = reading !== null
         && entry.pruneTrigger.observe(reading, { billed: entry.billedPromptTokens !== null });
@@ -3182,6 +3659,41 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       : manualRequested ? 'manual-request' : null;
     const hostHijack = hostPointFire !== null && hijackGateOff === null
       && openLock === null;
+    const hijackPointDue = config.tieredCompaction !== null
+      && hijackGateOff === null && openLock === null
+      && (hostHijack
+        || (duePoint !== null && duePoint.reading >= duePoint.thresholdTokens
+          && !(duePoint.source === 'fallback' && latchWaitForHostReading(entry)))
+        || (stepHostPoint !== null && stepHostPoint.found
+          && stepHostPoint.reading >= stepHostPoint.thresholdTokens
+          && !(stepHostPoint.source === 'fallback' && latchWaitForHostReading(entry))));
+    let prefetchApplied = false;
+    const hadPrefetch = (entry.prefetch ?? null) !== null;
+    if (config.prunePrefetch && !passRunningHere) {
+      if (manualRequested) {
+        cancelPrefetch(entry, 'manual-request');
+      } else {
+        prefetchApplied = await consumePrefetch(session, entry, {
+          firedNow: pendingT1 || crossed,
+          safePoint: 'step',
+          reading: prefetchReading,
+        });
+      }
+      if (prefetchApplied) {
+        prunePassRan = true;
+        prunePassFinished = true;
+        const landed = takeAppendRequest(entry);
+        if (landed !== null) appendRequest = landed;
+        const afterPrefetch = await entry.port.snapshot();
+        estimate = measureRequest(entry, afterPrefetch, prefix);
+      } else if (!hadPrefetch && (entry.prefetch ?? null) === null) {
+        maybeStartPrefetch({
+          session, entry, snapshot: snapshotNow, reading: prefetchReading, stepKey,
+          windowReady, manualRequested, pendingT1, crossed,
+          foldHoldsTierOne, hostHijack: hijackPointDue, passRunningHere,
+        });
+      }
+    }
     if (!passRunningHere && cremateTier === 't2' && commandPrune
       && cremateMessageId !== undefined) {
       try {
@@ -3196,7 +3708,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       const afterFold = await entry.port.snapshot();
       estimate = measureRequest(entry, afterFold, prefix);
     } else if (!passRunningHere && !foldHoldsTierOne
-      && !hostHijack
+      && !hostHijack && !prefetchApplied
       && (pruneRequests.has(session.id) || crossed || pendingT1 || commandPrune)) {
       prunePassRan = true;
       try {
@@ -3250,6 +3762,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
             ...(signal === undefined ? {} : { signal }),
           });
           if (outcome.spliced) {
+            cancelPrefetch(entry, 'compaction-spliced');
             spendFoldedHandoff(entry.sessionId, targets.get(entry.sessionId));
             tieredSplicedSteps.set(session.id, stepKey);
             estimate = outcome.estimate;
@@ -3398,6 +3911,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           probeHostCount: (fallbackReading: number) => hostCompaction(session,
             { reading: fallbackReading, windowTokens: fallbackWindow }, signal),
         };
+        cancelPrefetch(entry, 'host-point');
         passRunning.add(session.id);
         try {
           const outcome = await runHijackPoint({
@@ -3429,6 +3943,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
             }),
           });
           if (outcome.spliced) {
+            cancelPrefetch(entry, 'compaction-spliced');
             tieredSplicedSteps.set(session.id, stepKey);
             estimate = outcome.estimate;
           }
@@ -3473,10 +3988,22 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     if ((atRest !== null && atRest.status === 'applied' && (atRest.removedBytes ?? 0) > 0)
       || forgets.some(outcome => outcome.status === 'applied'
         && (outcome.removedBytes ?? 0) > 0)) {
+      cancelPrefetch(entry, 'surface-dropped');
       entry.billedPromptTokens = null;
 
       entry.lastAssistantOutputTokens = null;
       markBaselinePendingAfterDrop(entry);
+    }
+    if (config.prunePrefetch && (entry.prefetch ?? null) !== null) {
+      const prefetchApplied = await consumePrefetch(session, entry, {
+        firedNow: false, safePoint: 'turn-end',
+        reading: entry.billedPromptTokens,
+      });
+      if (prefetchApplied) {
+        syncPass(entry, session, { completedThroughTurnOrdinal: Number(turn) });
+        const landed = takeAppendRequest(entry);
+        if (landed !== null) appendRequest = landed;
+      }
     }
     measureRequest(entry, await entry.port.snapshot(),
       mainWire.last(entry.sessionId)?.wire ?? null);
@@ -3504,6 +4031,11 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     retryOwedTypedClears(sessionId);
     const entry = sessions.get(sessionId);
     if (entry !== undefined) {
+      cancelPrefetch(entry, 'session-evicted');
+      const completions = entry.prefetchCompletions;
+      if (completions !== undefined && completions.size > 0) {
+        await Promise.allSettled([...completions]);
+      }
       sessions.delete(sessionId);
       evictSessionState(sessionId);
       if (entry.ownedLedger) await entry.ledger.close().catch(() => {});
@@ -3657,6 +4189,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     config = { ...config, contextWindowTokens: to };
     for (const entry of sessions.values()) {
       if (to === null && entry.windowTokens === null) continue;
+      cancelPrefetch(entry, 'window-changed');
       entry.windowTokens = to;
       entry.pruneTrigger.setWindowTokens(to);
       entry.pruneTrigger.noteColdBoundary();
@@ -3682,6 +4215,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     applySessionPolicyNow: (sessionId: string) => {
       const entry = sessions.get(sessionId);
       if (entry === undefined) return;
+      cancelPrefetch(entry, 'policy-changed');
       if (takeStoredWindow(entry) && entry.host !== null) {
         entry.hostReservedCompletionTokens = hostReservedCompletionTokensOf(entry.host, entry);
         entry.hostReservedKnown = hostReservedCompletionTokensKnownOf(entry.host, entry);

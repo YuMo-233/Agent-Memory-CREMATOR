@@ -8,6 +8,8 @@ export const CREMATOR_JOURNAL_KINDS = [
   'at-rest', 'at-rest-error', 'publish',
   'storage-plan', 'storage-retry', 'storage-recovered', 'storage-unavailable',
   'prune-requested', 'prune-off', 'prune-unseeded', 'prune-plan', 'prune-seed',
+  'prune-prefetch-start', 'prune-prefetch-ready', 'prune-prefetch-applied',
+  'prune-prefetch-discarded', 'prune-prefetch-cancel',
   'prune-seed-refused', 'prune-send-refused', 'prune-skip', 'prune-table',
   'prune-retained',
   'prune-ask',

@@ -47,6 +47,35 @@ export function postPassStopThresholdOf(windowTokens: number | null): number | n
   return windowTokens === null ? null : Math.floor(windowTokens * 0.55) + 1;
 }
 
+export interface T1PrefetchTargets {
+  /** The reading at which the T1 trigger would fire. */
+  readonly fireAt: number;
+  /** The reading at which a pass may be prefetched ahead of that fire point. */
+  readonly prefetchAt: number;
+}
+
+/**
+ * The prefetch window for the next T1 fire: the same fire target the latch
+ * uses, plus an earlier point at `ratio` of the way from the last baseline
+ * (or zero) to that fire. Null when no target can be computed.
+ */
+export function t1PrefetchTargetsOf(baselineTokens: number | null,
+  thresholdTokens: number | null, windowTokens: number | null,
+  tierLineTokens: number | null, ratio: number): T1PrefetchTargets | null {
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 1) {
+    return null;
+  }
+  const fire = t1FireTargetOf(baselineTokens, thresholdTokens, windowTokens, tierLineTokens);
+  if (fire === null) return null;
+  const base = baselineTokens !== null && Number.isSafeInteger(baselineTokens)
+    && baselineTokens >= 0 ? baselineTokens : 0;
+  const span = fire.at - base;
+  if (span <= 0) return null;
+  const prefetchAt = base + Math.max(1, Math.ceil(span * ratio));
+  if (prefetchAt >= fire.at) return null;
+  return { fireAt: fire.at, prefetchAt };
+}
+
 export type Tier = 't1' | 't2' | 't3';
 
 export interface TieredCompactionConfig {
@@ -599,6 +628,23 @@ export class PruneWindowTrigger {
     this.t1FiresPending = 0;
     this.baselinePending = true;
     this.baselineReason = 'post-t1';
+  }
+
+  /**
+   * A prefetched T1 answer settled before the trigger fired: count the pass
+   * and re-baseline exactly as a fired T1 pass would.
+   */
+  noteT1PrefetchApplied(reading?: number, billed = true): void {
+    if (this.effectiveBar === null) return;
+    if (reading !== undefined && validReading(reading)) {
+      this.noteBaselineAt(reading, billed);
+      this.belowSinceFire = false;
+      this.rebuildBaseline = false;
+      this.baselineFromCompaction = false;
+      this.baselineOverPassLine = false;
+    }
+    this.t1Count += 1;
+    this.noteT1Completed();
   }
 
   noteTierSpliceCompleted(postSpliceTokens: number): boolean {

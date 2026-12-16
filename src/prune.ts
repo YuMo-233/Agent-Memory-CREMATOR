@@ -46,6 +46,9 @@ export interface RecordOnlyPruneOptions {
   readonly grammar?: PrunePlanGrammar;
   readonly firstTrigger?: boolean;
   readonly onTableAskLeft?: () => void;
+  /** Default true. A prefetch passes false so it never overwrites or forgets the
+   * main thread's fork-prefix cache; it may still read it through forkPrefixFor. */
+  readonly rememberPrefix?: boolean;
 }
 
 export function callFactsOf(transcript: readonly DshTranscriptItem[],
@@ -248,9 +251,11 @@ function forkOf(seeded: CapturedMainRequest, options: RecordOnlyPruneOptions,
   try {
     const fork = seedFork(seeded.wire);
     const raw = seeded.rawMessages ?? null;
-    rememberForkPrefix(options.sessionId, { system: seeded.wire.system,
-      tools: seeded.wire.tools, projected: seeded.wire.messages, raw,
-      toolHistory: seeded.toolHistory, reasoningEffort: seeded.reasoningEffort });
+    if (options.rememberPrefix !== false) {
+      rememberForkPrefix(options.sessionId, { system: seeded.wire.system,
+        tools: seeded.wire.tools, projected: seeded.wire.messages, raw,
+        toolHistory: seeded.toolHistory, reasoningEffort: seeded.reasoningEffort });
+    }
     journal('prune-seed', { sessionId: options.sessionId, round: options.round,
       seedHash: seeded.seedHash, systemFromMessage: seeded.systemFromMessage,
       droppedMessages: seeded.droppedMessages, droppedBlocks: seeded.droppedBlocks,
@@ -260,7 +265,7 @@ function forkOf(seeded: CapturedMainRequest, options: RecordOnlyPruneOptions,
   } catch (error) {
     journal('prune-seed-refused', { sessionId: options.sessionId, round: options.round,
       code: error instanceof ForkError ? error.code : null, message: messageOf(error) });
-    forgetForkPrefix(options.sessionId);
+    if (options.rememberPrefix !== false) forgetForkPrefix(options.sessionId);
     return null;
   }
 }
