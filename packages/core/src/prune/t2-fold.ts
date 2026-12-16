@@ -38,8 +38,13 @@ function renderFoldItem(item: FoldItem): string {
       return `[skill ${item.name}]\n${item.text.trim()}`;
     case 'folded':
       return item.text.trim();
-    case 'checkpoint':
-      return `[checkpoint ${item.label.trim().replace(/[\r\n]+/gu, ' ')}]\n${item.text.trim()}`;
+    case 'checkpoint': {
+      const label = item.label.trim()
+        .replace(/[^A-Za-z0-9_.:-]+/gu, '-')
+        .replace(/^-+|-+$/gu, '')
+        .slice(0, 64);
+      return `[checkpoint ${label.length > 0 ? label : 'unknown'}]\n${item.text.trim()}`;
+    }
     case 'kept':
       return `[kept ${item.label.trim()}]\n${item.text.trim()}`;
     case 'action':

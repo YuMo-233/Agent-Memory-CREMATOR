@@ -97,7 +97,7 @@ different options log `mount-shared` and the first mount's options win.
 
 | Option | Values | Default | Notes |
 | --- | --- | --- | --- |
-| `crematorTieredCompaction` | `boolean` or `{ enabled?, pruneThresholdTokens?, t2PostPassRatio?, tierLineRatio?, keepReasoningTurns? }` | Off (`false`) | `true` sets `100000` / `0.40` / `0.40` / `20`; no ordering requirement. The menus work in whole percents 10-99; T1/T2/T3 are independent and no tier is host-point capped. |
+| `crematorTieredCompaction` | `boolean` or `{ enabled?, pruneThresholdTokens?, t2PostPassRatio?, tierLineRatio?, keepReasoningTurns?, carryCheckpoints? }` | Off (`false`) | `true` sets `100000` / `0.40` / `0.40` / `20`; no ordering requirement. The menus work in whole percents 10-99; T1/T2/T3 are independent and no tier is host-point capped. |
 | `crematorAskGrammar` | `"prune-two-option"` | Off (`"prune-two-option"` in tiered mode) | Enables the prune table ask (`jsonl-20-nokeepall` wire prompt) via `session.generate`. |
 | `crematorAskScope` | `"results"` \| `"expanded"` | `"results"` (`"expanded"` in tiered mode) | `"expanded"` also tables tool-call arguments and assistant reasoning. |
 | `crematorContextWindowTokens` | Positive integer or `null` | `null` | Authoritative window; when unset in tiered mode, resolved once per session from the host catalog. |

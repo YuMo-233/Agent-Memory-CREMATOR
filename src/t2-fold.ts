@@ -250,6 +250,18 @@ function isCrematorFoldSourceOf(
   return source?.['kind'] === 'compact-checkpoint'
     && source['plugin'] === 'cremator' && source['form'] === 'fold';
 }
+/**
+ * Whether a surface event replaces an existing range (a replacement card)
+ * rather than appending at the surface tail. Only replacements are context
+ * checkpoints: append-origin user/messages include runtime context injected
+ * by the host (todo reminders, working-directory notices, user replies), and
+ * keep the existing skip behavior.
+ */
+function isReplacementEvent(ev: Record<string, unknown>): boolean {
+  const op = ev['surfaceOp'];
+  return op !== undefined && op !== 'append';
+}
+
 export function foldItemsOf(
   session: TieredFoldSession,
   shadowedSeqs: readonly number[],
@@ -476,13 +488,14 @@ export function foldItemsOf(
       if (text.trim() === '') continue;
       if (sourceKind === 'user') {
         items.push({ kind: 'user', text });
-      } else if (sourceKind === 'cremator-folded' || isCrematorFoldSourceOf(ev, message)) {
+      } else if (sourceKind === 'cremator-folded'
+        || sourceKind === 'cremator-summary'
+        || isCrematorFoldSourceOf(ev, message)) {
         items.push({ kind: 'folded', text });
-      } else if (carryCheckpoints) {
-        // Any other `user/message` on the surface is a context checkpoint: a
-        // replacement card written by the host or another compactor (its
-        // source kind names the producer). Carry its text into the fold under
-        // that kind so shadowing the card does not silently drop what it says.
+      } else if (carryCheckpoints && isReplacementEvent(ev)) {
+        // A replacement card from the host or another compactor (its source
+        // kind names the producer). Carry its text into the fold under that
+        // kind so shadowing the card does not silently drop what it says.
         items.push({ kind: 'checkpoint', label: sourceKind ?? 'unknown', text });
       }
     }
