@@ -37,12 +37,11 @@
 4. 验收（命令成功 ≠ 安装成功）：
 
    - `dsh plugin` 退出码为 0；profile 的 `package.json` 里 `dependencies` 出现 `cremator-dsh`，`dsh.profile.bundles` 里有 `cremator-dsh`。
-   - profile 内 `node_modules/cremator-dsh/package.json` 的 `version` 是 `0.2.7-fork.1`。
-   - profile 内 bundled 的 core 版本也是 `0.2.7-fork.1`：
+   - profile 内 `node_modules/cremator-dsh/package.json` 的 `version` 是 `0.2.7-fork.1`（`node_modules/cremator-dsh` 是指向 pnpm store 的符号链接，直接读即可）。
+   - 随包捆绑的 core 版本也是 `0.2.7-fork.1`：
 
      ```sh
-     find <profile-dir>/node_modules/.pnpm -path '*cremator-dsh*/node_modules/@cremator/core/package.json' \
-       -exec python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" {} \;
+     python3 -c "import json; print(json.load(open('<profile-dir>/node_modules/cremator-dsh/node_modules/@cremator/core/package.json'))['version'])"
      ```
 
    - 产物包含三个 PR 的代码：
@@ -50,10 +49,10 @@
      ```sh
      grep -c prunePrefetch <profile-dir>/node_modules/cremator-dsh/dist/plugin.js
      grep -c checkpoint-card <profile-dir>/node_modules/cremator-dsh/dist/plugin.js
-     grep -c carryCheckpoints <profile-dir>/node_modules/.pnpm/cremator-dsh@*/node_modules/@cremator/core/dist/prune/window-trigger.js
+     grep -c carryCheckpoints <profile-dir>/node_modules/cremator-dsh/node_modules/@cremator/core/dist/prune/window-trigger.js
      ```
 
-     三个计数都应大于 0。
+     三个计数都应大于 0（非零即为命中了 fork 代码，不必手动删旧版）。
    - 重启 DSH 后，插件页能看到 CREMATOR，设置页可打开，日志无加载报错。
 
 5. 回滚到官方版本：
