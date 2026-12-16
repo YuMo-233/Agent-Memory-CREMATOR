@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  planPrunePass, renderPruneAskRows, UnitTracker,
+  planPrunePass, renderPruneAskRows, tableAskTurns, UnitTracker,
 } from '@cremator/core';
 import type { CheckpointCardNode, SessionSnapshot, TranscriptNode } from '@cremator/core';
 import { planRebuild } from '../src/rebuild-plan.js';
@@ -84,6 +84,10 @@ test('the checkpoint card is tabled as a withheld row with its own turn and step
   });
   const labelledText = renderPruneAskRows(labelled.askRows, { grammar: '3option' });
   assert.match(labelledText, /^1\. \[checkpoint example-checkpoint\] \(turn 3 step 2\) — /u);
+
+  const turns = tableAskTurns(plan.askRows, { layout: 'per-kind' });
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0]?.kind, 'checkpoint-card');
 });
 
 test('planRebuild accepts a checkpoint-card verdict only for the matching card digest', () => {
@@ -268,6 +272,7 @@ test('the durable handoff keeps a checkpoint-card removed unit intact across a r
     assert.ok(read !== null);
     assert.deepEqual(read.removedUnits, fact.removedUnits);
     assert.equal(read.verdicts[0]?.kind, 'checkpoint-card');
+    assert.equal(read.verdicts[0]?.sourceKind, 'example-checkpoint');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

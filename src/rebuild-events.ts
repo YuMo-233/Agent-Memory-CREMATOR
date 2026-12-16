@@ -291,7 +291,9 @@ export function receiptSlotFor(unit: RebuildRemovedUnit): string {
 
 /** The visible text of one stored message's content blocks. */
 function textOfContent(content: readonly RebuildContentBlock[]): string {
-  return content.filter(block => block.type === 'text' && typeof block['text'] === 'string')
+  return content
+    .filter(block => typeof block === 'object' && block !== null
+      && block.type === 'text' && typeof block['text'] === 'string')
     .map(block => block['text'] as string).join('');
 }
 
