@@ -600,7 +600,7 @@ test('plugin apply rolls back a partial command registration and can retry the p
     await plugin.apply(ctx, { crematorStorageRoot: root });
     assert.equal(registered.size, 0, 'the first command is rolled back after the second is refused');
 
-    const agent = {};
+    const agent = { session: fakeSession('session-command-retry') };
     await listeners.get('agent/pre-step')?.[0]?.({ agent }, () => {});
     listeners.get('commands/change')?.[0]?.();
     assert.equal(attempts, 4, 'a later refresh retries both commands');

@@ -137,13 +137,8 @@ export function hasSameOriginProof(request: SameOriginHeaders): boolean {
   const host = request.headers.get('host');
   if (host === null) return false;
   if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
-  // The DSH desktop shell serves its page on the dsh-app://app scheme and forwards
-  // every request to the local Host with Origin and Fetch-Metadata stripped, after
-  // checking the page's origin itself. A write that arrives without an Origin is
-  // therefore a native or proxied request, not a cross-site page: browsers attach
-  // Origin to every write they send, so the cross-site fence still holds. DSH's own
-  // Host/Origin fence accepts the absent case for the same reason; an attached
-  // Origin must still name this listener.
+  // The DSH desktop shell checks Origin, then strips it before forwarding. DSH's own
+  // fence accepts an absent Origin; the Host allowlist is enforced at webserver/authorize.
   if (origin === null) return authorityUrl(host, 'http:') !== null;
   let originUrl: URL;
   try {

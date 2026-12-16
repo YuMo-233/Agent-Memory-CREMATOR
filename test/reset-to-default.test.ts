@@ -104,7 +104,7 @@ test('a reset clears the saved defaults, keeps a session record, and leaves the 
   assert.equal(notTrue.status, 400);
   const foreign = new Request(`http://${SITE}/cremator/policy`, {
     method: 'PUT',
-    headers: { host: SITE, 'content-type': 'application/json' },
+    headers: { host: SITE, 'content-type': 'application/json', origin: 'http://evil.example' },
     body: JSON.stringify({ resetDefaults: true }),
   });
   assert.equal((await handlePolicyRequest(host, foreign)).status, 403);
