@@ -53,6 +53,14 @@ export function resolveOpencodeTieredCompaction(value: unknown): TieredCompactio
     throw new Error(
       'cremator: tieredCompaction.keepReasoningTurns must be a positive safe integer');
   }
+  // The shared dsh config vocabulary includes `carryCheckpoints`; opencode
+  // messages carry no dsh surface source kinds, so the flag is accepted and
+  // checked here but has no fold effect in this adapter.
+  const carryCheckpoints =
+    value['carryCheckpoints'] ?? DEFAULT_TIERED_COMPACTION.carryCheckpoints;
+  if (typeof carryCheckpoints !== 'boolean') {
+    throw new Error('cremator: tieredCompaction.carryCheckpoints must be a boolean');
+  }
   return Object.freeze({
     ...DEFAULT_TIERED_COMPACTION,
     enabled: true,
@@ -60,6 +68,7 @@ export function resolveOpencodeTieredCompaction(value: unknown): TieredCompactio
     t2PostPassRatio,
     tierLineRatio,
     keepReasoningTurns,
+    carryCheckpoints,
   });
 }
 

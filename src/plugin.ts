@@ -681,6 +681,11 @@ function resolveTieredCompaction(
   if (!isCount(keepReasoningTurns) || keepReasoningTurns < 1) {
     throw new Error('cremator: tieredCompaction.keepReasoningTurns must be a positive safe integer');
   }
+  const carryCheckpoints =
+    raw['carryCheckpoints'] ?? DEFAULT_TIERED_COMPACTION.carryCheckpoints;
+  if (typeof carryCheckpoints !== 'boolean') {
+    throw new Error('cremator: tieredCompaction.carryCheckpoints must be a boolean');
+  }
   return Object.freeze({
     ...DEFAULT_TIERED_COMPACTION,
     enabled: true,
@@ -688,6 +693,7 @@ function resolveTieredCompaction(
     t2PostPassRatio,
     tierLineRatio,
     keepReasoningTurns,
+    carryCheckpoints,
   });
 }
 

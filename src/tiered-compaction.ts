@@ -9,6 +9,7 @@ import { addCrematedSums, withTriggerScale, writePruneRound } from './prune-roun
 import type { T1KeptUnit } from './prune-round-store.js';
 import type { ResolvedRacoonsStorage } from './storage.js';
 import { foldTextOf } from './t2-fold.js';
+import type { FoldCounts } from './t2-fold.js';
 import { buildT3ForkRequest, runT3Summary } from './t3-summary.js';
 import type { T3SummarySession } from './t3-summary.js';
 import { planTieredCut } from './tiered-cut.js';
@@ -144,8 +145,7 @@ export type T2FoldQuote =
   | {
       readonly ok: true;
       readonly text: string;
-      readonly counts: { readonly reasoning: number; readonly user: number;
-        readonly skill: number; readonly action: number };
+      readonly counts: FoldCounts;
       readonly startSeq: number;
       readonly endSeq: number;
       readonly shadowedNodes: number;
@@ -176,7 +176,8 @@ export function quoteT2Fold(input: {
   const cut = planTieredCut(session, tiered.keepReasoningTurns, copyOriginBySeq);
   if (!cut.ok) return { ok: false, reason: cut.reason };
 
-  const { text, counts } = foldTextOf(session, cut.shadowedSeqs, copyOriginBySeq, keptNodeIds);
+  const { text, counts } = foldTextOf(session, cut.shadowedSeqs, copyOriginBySeq, keptNodeIds,
+    tiered.carryCheckpoints);
   const quote = quoteTieredSpan({
     session,
     turn,
@@ -293,7 +294,7 @@ export async function applyT2Fold(input: ApplyT2FoldInput): Promise<TieredApplyR
   }
 
   const { text, counts } = foldTextOf(session, cut.shadowedSeqs, entry.copyOriginBySeq,
-    keptNodeIdsOf(entry.keptUnits));
+    keptNodeIdsOf(entry.keptUnits), tiered.carryCheckpoints);
 
   const splice = await spliceTieredSpan({
     session,
@@ -355,6 +356,7 @@ export async function applyT2Fold(input: ApplyT2FoldInput): Promise<TieredApplyR
     reasoningItems: counts.reasoning,
     userItems: counts.user,
     skillItems: counts.skill,
+    checkpointItems: counts.checkpoint,
     actionItems: counts.action,
     removedWithoutRecall: cut.shadowedSeqs.length,
     ...entry.pruneTrigger.tierState,

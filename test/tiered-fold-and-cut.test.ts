@@ -430,6 +430,7 @@ describe('foldItemsOf and foldTextOf', () => {
       user: 1,
       skill: 1,
       folded: 1,
+      checkpoint: 0,
       kept: 0,
       action: 9,
     });
