@@ -336,7 +336,8 @@ export function quoteT2Fold(input: {
   const cut = planTieredCut(session, tiered.keepReasoningTurns, copyOriginBySeq);
   if (!cut.ok) return { ok: false, reason: cut.reason };
 
-  const { text, counts } = foldTextOf(session, cut.shadowedSeqs, copyOriginBySeq, keptNodeIds);
+  const { text, counts } = foldTextOf(session, cut.shadowedSeqs, copyOriginBySeq, keptNodeIds,
+    tiered.carryCheckpoints);
   const quote = quoteTieredSpan({
     session,
     turn,
@@ -493,7 +494,7 @@ export async function applyT2Fold(input: ApplyT2FoldInput): Promise<TieredApplyR
   }
 
   const { text, counts } = foldTextOf(session, cut.shadowedSeqs, entry.copyOriginBySeq,
-    keptNodeIdsOf(entry.keptUnits));
+    keptNodeIdsOf(entry.keptUnits), tiered.carryCheckpoints);
 
   const splice = await spliceTieredSpan({
     session,

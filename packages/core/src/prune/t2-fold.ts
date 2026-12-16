@@ -8,6 +8,14 @@ export type FoldItem =
   | { readonly kind: 'skill'; readonly name: string; readonly text: string }
   | { readonly kind: 'folded'; readonly text: string }
   /**
+   * A surface checkpoint written by a producer other than the original user
+   * (a `user/message` whose source kind is not `user`). Its text is carried
+   * into the fold under its own source kind so the pointers or excerpts a
+   * prior compactor placed on the surface are not silently dropped when the
+   * fold shadows them.
+   */
+  | { readonly kind: 'checkpoint'; readonly label: string; readonly text: string }
+  /**
    * Content an earlier removal chose to keep (ADR-0101). It is text inside the
    * fold, never a `tool/result` row: the dsh restore requires call and result
    * rows to stay paired in order, and the fold is one `user` message. `label`
@@ -18,7 +26,7 @@ export type FoldItem =
   | { readonly kind: 'action'; readonly line: string };
 
 const FOLDED_PREAMBLE =
-  '[cremator-folded v1] Earlier context folded: reasoning, user messages, loaded skills, and a one-line log of tool actions.';
+  '[cremator-folded v1] Earlier context folded: reasoning, user messages, loaded skills, context checkpoints, and a one-line log of tool actions.';
 
 function renderFoldItem(item: FoldItem): string {
   switch (item.kind) {
@@ -30,6 +38,8 @@ function renderFoldItem(item: FoldItem): string {
       return `[skill ${item.name}]\n${item.text.trim()}`;
     case 'folded':
       return item.text.trim();
+    case 'checkpoint':
+      return `[checkpoint ${item.label.trim().replace(/[\r\n]+/gu, ' ')}]\n${item.text.trim()}`;
     case 'kept':
       return `[kept ${item.label.trim()}]\n${item.text.trim()}`;
     case 'action':
