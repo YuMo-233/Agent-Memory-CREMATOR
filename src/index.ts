@@ -78,7 +78,8 @@ export { RefusingLedger, createRefusingLedger } from './refusing-ledger.js';
 export type { RefusingLedgerOptions } from './refusing-ledger.js';
 export type {
   DshLlmChunk, DshLlmService, DshLlmStreamOptions, DshMountContext, DshMountEvent,
-  DshMountSession, RacoonsApplicationRequest, RacoonsJournalRecord, RacoonsJournalSink,
+  DshMountSession, PrefetchNodeStamp, PrefetchSettlement, PrunePrefetch,
+  RacoonsApplicationRequest, RacoonsJournalRecord, RacoonsJournalSink,
   RacoonsLedgerFactory, RacoonsMount, RacoonsPluginConfig, RacoonsPluginOptions,
   RacoonsSessionEntry, RacoonsStorageOptions, ResolvedRacoonsConfig, ResolvedRacoonsStorage,
 } from './plugin.js';
