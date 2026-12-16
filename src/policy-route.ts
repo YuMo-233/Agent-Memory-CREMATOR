@@ -120,11 +120,31 @@ export interface SameOriginHeaders {
   readonly headers: { get(name: string): string | null };
 }
 
+function authorityUrl(host: string, scheme: 'http:' | 'https:'): URL | null {
+  let url: URL;
+  try {
+    url = new URL(`${scheme}//${host}`);
+  } catch {
+    return null;
+  }
+  if (url.username !== '' || url.password !== ''
+    || url.pathname !== '/' || url.search !== '' || url.hash !== '') return null;
+  return url;
+}
+
 export function hasSameOriginProof(request: SameOriginHeaders): boolean {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');
-  if (origin === null || host === null) return false;
+  if (host === null) return false;
   if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
+  // The DSH desktop shell serves its page on the dsh-app://app scheme and forwards
+  // every request to the local Host with Origin and Fetch-Metadata stripped, after
+  // checking the page's origin itself. A write that arrives without an Origin is
+  // therefore a native or proxied request, not a cross-site page: browsers attach
+  // Origin to every write they send, so the cross-site fence still holds. DSH's own
+  // Host/Origin fence accepts the absent case for the same reason; an attached
+  // Origin must still name this listener.
+  if (origin === null) return authorityUrl(host, 'http:') !== null;
   let originUrl: URL;
   try {
     originUrl = new URL(origin);
@@ -134,15 +154,8 @@ export function hasSameOriginProof(request: SameOriginHeaders): boolean {
   const scheme = originUrl.protocol === 'https:' ? 'https:'
     : originUrl.protocol === 'http:' ? 'http:' : null;
   if (scheme === null) return false;
-  let hostUrl: URL;
-  try {
-    hostUrl = new URL(`${scheme}//${host}`);
-  } catch {
-    return false;
-  }
-  if (hostUrl.username !== '' || hostUrl.password !== ''
-    || hostUrl.pathname !== '/' || hostUrl.search !== '' || hostUrl.hash !== '') return false;
-  return originUrl.host === hostUrl.host;
+  const hostUrl = authorityUrl(host, scheme);
+  return hostUrl !== null && originUrl.host === hostUrl.host;
 }
 
 const POLICY_WRITE_CLOCK = { nowMs: () => Date.now() };

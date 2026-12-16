@@ -703,7 +703,7 @@ test('ISSUE-936: the route is handler-shaped and serves GET and PUT through the 
   }
 });
 
-test('ISSUE-936: a write without a same-origin proof is refused and changes nothing', async (t) => {
+test('ISSUE-936: a write with a foreign or opaque origin is refused and changes nothing', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root);
   const server = stubWebServer();
@@ -713,7 +713,6 @@ test('ISSUE-936: a write without a same-origin proof is refused and changes noth
     const body = JSON.stringify({ enabled: false });
     const json = { 'content-type': 'application/json' };
     const refused = [
-      { title: 'no Origin', headers: { host: SITE, ...json } },
       { title: 'another origin',
         headers: { host: SITE, origin: 'http://evil.example', ...json } },
       { title: 'an opaque origin', headers: { host: SITE, origin: 'null', ...json } },
@@ -732,6 +731,25 @@ test('ISSUE-936: a write without a same-origin proof is refused and changes noth
     const read = await throughRoute(server, 'GET', '/cremator/policy?session=s1', { host: SITE });
     assert.equal(read.status, 200, 'reads keep working without an Origin');
     assert.deepEqual((JSON.parse(read.body) as Record<string, unknown>)['policy'], {});
+  } finally {
+    if (dispose !== null) dispose();
+  }
+});
+
+test('a write with no Origin (the DSH desktop shell strips it) is accepted', async (t) => {
+  const root = makeRoot(t);
+  const host = makeHost(root);
+  const server = stubWebServer();
+  const dispose = registerPolicyRoute(server, host);
+  assert.ok(dispose !== null);
+  try {
+    const body = JSON.stringify({ enabled: false, t1TriggerRatio: 0.3 });
+    const write = await throughRoute(server, 'PUT', '/cremator/policy?session=s1',
+      { host: SITE, 'content-type': 'application/json' }, body);
+    assert.equal(write.status, 200, write.body);
+    assert.deepEqual((JSON.parse(write.body) as Record<string, unknown>)['policy'],
+      { enabled: false, t1TriggerRatio: 0.3 });
+    assert.ok(existsSync(sessionPolicyPath(root, 's1')), 'the write reached the store');
   } finally {
     if (dispose !== null) dispose();
   }
