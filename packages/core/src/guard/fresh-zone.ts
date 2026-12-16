@@ -1,15 +1,6 @@
 import type { RacoonsConfig } from "../config.js";
 import type { FreshZone, SessionSnapshot } from "../types/transcript.js";
 
-/**
- * The fresh-zone and cold-boundary arithmetic the guard and the planner share.
- *
- * This module is measurement only (ADR-0020). It answers where the live suffix
- * of the transcript begins and whether a cold boundary can be believed; it
- * never decides which content is kept or forgotten. The automatic protection
- * layer that used to live beside it is deleted: above the size floor the
- * agent's own answer is the only decider, and no class of content is refused.
- */
 
 export function verifiedCold(snapshot: SessionSnapshot, nowMs?: number): boolean {
   if (snapshot.cache.kind !== "cold") return false;
@@ -20,9 +11,6 @@ export function verifiedCold(snapshot: SessionSnapshot, nowMs?: number): boolean
 }
 export function computeFreshZone(snapshot: SessionSnapshot, config: RacoonsConfig): FreshZone {
   const n = snapshot.nodes.length;
-  // ADR-0012: an unknown cache state carries no fresh-zone floor. The host never
-  // supplied a watermark, so there is none to protect; a removal applies
-  // wherever the bank can restore it. The warm path below is the only fence.
   let start = snapshot.cache.kind === "unknown" ? 0 : n;
   if (snapshot.cache.kind === "warm") {
     const watermark = snapshot.cache.watermarkNodeIndex;

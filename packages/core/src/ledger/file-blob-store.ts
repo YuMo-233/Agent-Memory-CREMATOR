@@ -11,11 +11,9 @@ import { syncDirectoryChain } from "./fs-durability.js";
 import { assertHash, hasCode, storageError, verifyBytes } from "./integrity.js";
 import { LedgerError } from "./types.js";
 
-/** Named points a test may stop at. Each name means "and then fail here". */
 export type BlobPutStep = "locked" | "cleanup";
 
 export interface FileBlobStoreOptions {
-  /** Test seam: throwing here simulates a failure at that boundary. */
   readonly onStep?: (step: BlobPutStep) => void;
 }
 
@@ -54,12 +52,6 @@ export class FileBlobStore implements BlobStore {
         writeFileSync(fd, copy);
         fsyncSync(fd);
       } finally { closeSync(fd); }
-      // Serialize cooperating publishers across processes. The claim is a
-      // fully-formed directory (owner record inside) renamed into place, so
-      // the lock path never exists without its owner: a crash cannot leave
-      // an ownerless lock that fresh mtime would judge live (ISSUE-321).
-      // A lock whose owner is gone, or that outlived the bounded age, is
-      // stolen; a live owner still makes this publisher refuse.
       for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
         const claim = mkdtempSync(join(temporaryRoot, "claim-"));
         try {
@@ -70,11 +62,7 @@ export class FileBlobStore implements BlobStore {
           break;
         } catch (error) {
           try { rmSync(claim, { recursive: true, force: true }); }
-          catch { /* the sweep recovers what this could not remove */ }
-          // Windows refuses the claim with EPERM while a lock is there. A lock
-          // path gone by this look means its holder released inside the
-          // window, so the refusal was contention that has passed, never a
-          // disk fault: retry the claim (LOCK_ATTEMPTS bounds the wait).
+          catch {  }
           const held = lockPathHeld(error, lockPath);
           if (!held && !hasCode(error, "EPERM")) throw error;
           if (existsSync(target)) {
@@ -103,16 +91,11 @@ export class FileBlobStore implements BlobStore {
       failure = storageError(error, `Cannot publish blob ${hash}`);
       throw failure;
     } finally {
-      // Each artifact is cleaned in its own try: a releaseLock failure must
-      // not skip staging removal, and a cleanup failure must not mask the
-      // original publish error (ISSUE-318). It surfaces only when the put
-      // itself succeeded.
       const cleanupFailure = this.#cleanup(lock, lockToken, unpublished, staging);
       if (failure === undefined && cleanupFailure !== undefined) throw cleanupFailure;
     }
   }
 
-  /** Clean every artifact independently; return the first cleanup failure. */
   #cleanup(
     lock: string | undefined, lockToken: string | undefined,
     unpublished: string | undefined, staging: string | undefined,
@@ -152,30 +135,15 @@ export class FileBlobStore implements BlobStore {
 
   async #acceptExisting(hash: Sha256, length: number): Promise<void> {
     await verifyBytes(await this.get(hash), hash, length);
-    // Another publisher fsynced the body before renaming it, but may not yet
-    // have flushed its shard. Do that here before accepting its publication.
     syncDirectoryChain(dirname(this.#path(hash)));
   }
 }
 
-/** Wait steps for a live foreign publisher: about two seconds in total. */
 const LOCK_ATTEMPTS = 200;
 const LOCK_RETRY_MS = 10;
-/**
- * A lock older than this is stale even when its pid still exists: pids are
- * reused, so the age bound keeps a recycled pid from wedging a hash.
- */
 const LOCK_STALE_MS = 60_000;
-/** The owner record inside a lock directory, published with the lock by the claim rename. */
 const LOCK_OWNER_FILE = "owner.json";
 
-/**
- * Remove staging and claim directories a crashed publisher left behind
- * (ISSUE-318, ISSUE-321). The age bound is the lock's own staleness bound: a
- * publisher older than that has already lost its lock to recovery, so its
- * staging cannot belong to a live put. Best effort — a sweep failure must
- * never fail the put.
- */
 function sweepCrashedStaging(temporaryRoot: string): void {
   let entries: Dirent[];
   try { entries = readdirSync(temporaryRoot, { withFileTypes: true }); }
@@ -187,7 +155,7 @@ function sweepCrashedStaging(temporaryRoot: string): void {
     try {
       if (Date.now() - statSync(path).mtimeMs <= LOCK_STALE_MS) continue;
       rmSync(path, { recursive: true, force: true });
-    } catch { /* a later put sweeps what this one could not remove */ }
+    } catch {  }
   }
 }
 
@@ -197,11 +165,6 @@ interface LockOwner {
   readonly token: string;
 }
 
-/**
- * Records this process as the lock owner inside the claim directory, before
- * the claim is renamed into place. The rename publishes lock and owner
- * together, so no crash window leaves an ownerless lock (ISSUE-321).
- */
 function recordLockOwner(lockPath: string): string {
   const token = `${String(process.pid)}-${String(Date.now())}-${Math.random().toString(16).slice(2)}`;
   writeFileSync(join(lockPath, LOCK_OWNER_FILE),
@@ -220,26 +183,14 @@ function readLockOwner(lockPath: string): LockOwner | null {
   } catch { return null; }
 }
 
-/** Rename refusals that mean "the lock path is taken", per platform. */
 function lockPathHeld(error: unknown, lockPath: string): boolean {
   if (hasCode(error, "EEXIST") || hasCode(error, "ENOTEMPTY")) return true;
-  // Windows refuses to replace any directory with EPERM; only treat that as
-  // contention when the lock path actually exists.
   return hasCode(error, "EPERM") && existsSync(lockPath);
 }
 
-/**
- * Stop a dead publisher from wedging a hash forever. The claim rename
- * publishes the owner record atomically with the lock, so an ownerless lock
- * is a crashed legacy claim or corruption — never a live publisher — and is
- * recovered at once (ISSUE-321). A readable owner is respected while its pid
- * lives and its age is within the bound; the bound keeps a recycled pid from
- * wedging a hash.
- */
 function breakStaleLock(lockPath: string): void {
   const owner = readLockOwner(lockPath);
   if (owner !== null && isProcessAlive(owner.pid) && Date.now() - owner.atMs <= LOCK_STALE_MS) return;
-  // Rename first, then verify: a waiter that lost the atomic rename retries.
   const tombstone = `${lockPath}.stale-${String(process.pid)}-${String(Date.now())}-${Math.random().toString(16).slice(2)}`;
   try { renameSync(lockPath, tombstone); }
   catch (error) {
@@ -252,20 +203,10 @@ function breakStaleLock(lockPath: string): void {
     rmSync(tombstone, { recursive: true, force: true });
     return;
   }
-  // Another publisher replaced the stale lock while this one judged it: put
-  // the live lock back and let the ordinary wait decide. A successor's claim
-  // directory is never empty, so this rename cannot clobber it (it refuses
-  // ENOTEMPTY/EPERM and the tombstone is dropped).
   try { renameSync(tombstone, lockPath); }
   catch { rmSync(tombstone, { recursive: true, force: true }); }
 }
 
-/**
- * Remove only the lock this process created, never a successor's. Deletion
- * needs a positive token match: an unreadable owner record cannot confirm
- * ownership (a successor's partial write looks the same), so the lock stays
- * for stale-lock recovery (ISSUE-320).
- */
 function releaseLock(lockPath: string, token: string): void {
   const owner = readLockOwner(lockPath);
   if (owner === null || owner.token !== token) return;

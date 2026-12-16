@@ -107,9 +107,6 @@ export function checkOutput(c: CheckContext, candidate: Candidate): void {
     seen.add(replacement.source.nodeId);
     checkReplacement(c, replacement, candidate.expectedGenerated.get(replacement.source.nodeId), candidate, report);
   }
-  // A verdict or proof removal is applied by checkpoint-revert: its bytes leave
-  // the transcript and the appended receipt takes their place, so it has no
-  // in-place replacement to demand (design-protocol §3, §5 Slice 3; ADR-0018 §2).
   const reverted = new Set(c.value.plans.flatMap(plan => plan.operations.flatMap(op =>
     op.kind === "verdict" || op.kind === "proof" ? [op.removalId] : [])));
   for (const plan of c.value.plans) for (const removal of plan.removals) {
@@ -133,7 +130,6 @@ export function checkOutput(c: CheckContext, candidate: Candidate): void {
       for (const source of removal.sources) {
         const replacement = candidate.replacements.find(r => r.source.nodeId === source.source.nodeId);
         if (reverted.has(removal.id)) {
-          // A reverted unit's evidence is the receipt, never a rewritten body.
           if (replacement !== undefined) {
             report("conflicting-operations", "A reverted removal cannot also rewrite its source in place",
               source.source.nodeId);
@@ -156,8 +152,6 @@ export function checkOutput(c: CheckContext, candidate: Candidate): void {
   if (!equal(canonicalApplicationBytes(expectedSeals), canonicalApplicationBytes(candidate.sealedEpisodeIds))) {
     report("invalid-generated-record", "Sealed episode IDs differ from validated seal operations");
   }
-  // A revert moves the transcript, so the fixed-count topology audit cannot
-  // speak for it: the plan's own claims are re-derived instead (§3, §5).
   if (reverted.size > 0 || candidate.revert !== null) {
     checkRevertApplication(c, candidate);
     return;

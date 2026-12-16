@@ -2,7 +2,6 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Preparation } from "./prepare.js";
 import { insertImmutable } from "./rows.js";
 
-/** Runs only inside the caller's synchronous SQLite transaction. */
 export function commitPreparation(db: DatabaseSync, data: Preparation, atMs: number): void {
   for (const [hash, bytes] of data.blobs) {
     insertImmutable(db, "blobs", { sha256: hash }, {

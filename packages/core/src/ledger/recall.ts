@@ -13,21 +13,12 @@ import { asRow, asRows, integer, text } from "./rows.js";
 export async function readRecall(
   db: DatabaseSync, store: BlobStore, id: RecallId, options?: RecallOptions,
 ): Promise<RecallRecord> {
-  // A stated id may be the canonical `recall:sha256:<hex>`, the receipt form
-  // `sha256:<hex>`, or the bare hex; all three name one archive, so the reader
-  // normalizes before any lookup instead of making the caller do it. Every
-  // other spelling — a wrong length, uppercase hex, stray whitespace, another
-  // prefix — is refused here with the ledger's own `not-found`, so the tool
-  // keeps one error vocabulary.
   id = normalizeRecallId(id);
   const row = db.prepare("SELECT * FROM recalls WHERE recall_id = ?").get(id);
-  // One narrow gate: only an absent row is a miss. A row that exists but whose
-  // manifest or body is gone is corruption, and the fallback never touches it.
   if (row === undefined) return recallFromSource(id, options);
   const hash = text(asRow(row, "recalls"), "manifest_sha256");
   assertHash(hash);
   if (id !== recallIdFor(hash)) mismatch("Recall id does not match manifest hash");
-  // Finish all synchronous metadata reads before touching asynchronous blob storage.
   const metadataRow = db.prepare("SELECT * FROM blobs WHERE sha256 = ?").get(hash);
   if (metadataRow === undefined) mismatch("Missing manifest metadata");
   const metadata = asRow(metadataRow, "blobs");
@@ -71,26 +62,10 @@ export async function readRecall(
   return { id, manifestSha256: hash, manifest, parts };
 }
 
-/**
- * The second lane a recall takes when the ledger holds no row for the id
- * (PRD §6.7, the two-device safety rule; ISSUE-045 chunk C7). The source index
- * names, per recall, the manifest that produced the id and the file each part
- * came from, so this lane answers with the same `RecallRecord` the ledger lane
- * would have returned.
- *
- * Every byte is re-proven here, not by the reader: the body must hash to the
- * manifest's own `source.sha256` and length, and every removed range must hash
- * to its manifest slice. A changed file therefore refuses (`hash-mismatch`) and
- * is never a substitute; an id the index does not know, or no index at all,
- * stays `not-found` exactly as before. `blobSha256` is not re-derived: the
- * manifest already requires it to equal `source.sha256` (`buildRecallManifest`).
- */
 async function recallFromSource(id: RecallId, options: RecallOptions | undefined): Promise<RecallRecord> {
   const reader = options?.reader === undefined ? null : asIndexedSourceReader(options.reader);
   const indexed = reader?.locate(id) ?? null;
   if (reader === null || indexed === null) throw new LedgerError("not-found", `Missing recall ${id}`);
-  // Rebuild from the index's own facts: this normalises and validates the
-  // manifest, and the id proves it is the manifest the caller asked for.
   const manifest: RecallManifest = buildRecallManifest(indexed.manifest);
   const hash = await manifestSha256(manifest);
   if (recallIdFor(hash) !== id) {

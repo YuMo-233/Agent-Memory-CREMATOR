@@ -32,17 +32,11 @@ function openEpisode(
   first: ToolResultNode,
   ordinal: number,
 ): WorkingEpisode {
-  // Identity is the session, the target and this target's episode ordinal —
-  // never the first member's node id. Forgetting the first member must not
-  // re-key the episode (ISSUE-335): a re-keyed sealed episode would re-seal
-  // under a new id and duplicate its negative fact past the duplicate-check.
-  // An ordered JSON tuple avoids delimiter collisions and ignores display labels.
   const identity = JSON.stringify([sessionId, target.key, ordinal]);
   return {
     id: `episode:sha256:${sha256Sync(new TextEncoder().encode(identity))}`,
     target: { ...target },
     openedAtStep: first.stepOrdinal,
-    // Empty evidence uses the opening step as its idle baseline.
     lastNewPathStep: first.stepOrdinal,
     lastNewPathTurn: first.turnOrdinal,
     memberNodeIds: [],
@@ -76,8 +70,6 @@ function addResult(episode: WorkingEpisode, result: ToolResultNode): void {
     } else if (path.outcome === "hit" && previous.outcome !== "hit") {
       episode.paths.set(path.pathKey, { ...previous, outcome: "hit" });
     } else if (path.outcome === "miss" && previous.outcome === "unknown") {
-      // ISSUE-1326: an explicit miss is stronger than unknown, and the seal
-      // copies only miss paths. A miss never overwrites a hit (branch above).
       episode.paths.set(path.pathKey, { ...previous, outcome: "miss" });
     }
   }
@@ -137,14 +129,9 @@ export class EpisodeTracker {
   detect(input: EpisodeDetectionInput): readonly Episode[] {
     const episodes: WorkingEpisode[] = [];
     const active = new Map<string, WorkingEpisode>();
-    // The latest episode per target, open or closed. A late result for a closed
-    // target reopens it (ISSUE-329) instead of fragmenting into a new episode.
     const latest = new Map<string, WorkingEpisode>();
-    // How many episodes each target has opened this pass: the ordinal is the
-    // episode's stable identity (ISSUE-335), independent of its member nodes.
     const openedCounts = new Map<string, number>();
     const turnEndSteps = new Map<number, number>();
-    // Results are normalized transcript order. Do not infer path aliases or targets.
     for (const result of input.results) {
       const lastStep = turnEndSteps.get(result.turnOrdinal) ?? result.stepOrdinal;
       turnEndSteps.set(result.turnOrdinal, Math.max(lastStep, result.stepOrdinal));
@@ -160,7 +147,6 @@ export class EpisodeTracker {
             input.results, episode.closedAtStep, episode.lastNewPathTurn,
           );
         } else if (completedThroughTurn >= episode.lastNewPathTurn) {
-          // "Completed through" includes the named turn.
           episode.closeReason = "turn-end";
           episode.closedAtTurn = episode.lastNewPathTurn;
           episode.closedAtStep =
@@ -178,7 +164,6 @@ export class EpisodeTracker {
         input.completedThroughTurnOrdinal, result.turnOrdinal - 1,
       );
       if (previous !== null && previous.turnOrdinal < result.turnOrdinal) {
-        // Replay known turn ends before a later turn's potentially much larger step.
         closeDue(previous.stepOrdinal, completedBeforeResult);
       }
       closeDue(result.stepOrdinal, completedBeforeResult);
@@ -189,17 +174,9 @@ export class EpisodeTracker {
       if (episode === undefined) {
         const prior = latest.get(target.key);
         if (prior !== undefined) {
-          // A late result for a closed target reopens its episode (ISSUE-329):
-          // the burst continues under the same id and the evidence reconciles.
-          // A late hit raises the episode's paths to hit, so the seal rule no
-          // longer asserts a miss-only negative fact for it.
           prior.closeReason = null;
           prior.closedAtStep = null;
           prior.closedAtTurn = null;
-          // The late result is fresh evidence: the burst continues, so the idle
-          // baseline moves to it. Otherwise a repeated known path would leave the
-          // baseline in the old burst and the episode would re-close at a turn
-          // earlier than a member it now holds (ISSUE-565).
           prior.lastNewPathStep = result.stepOrdinal;
           prior.lastNewPathTurn = result.turnOrdinal;
           episode = prior;

@@ -1,19 +1,9 @@
-/**
- * Pure renderer for Tier-2 (T2) folded context.
- */
 
 export type FoldItem =
   | { readonly kind: 'reasoning'; readonly text: string }
   | { readonly kind: 'user'; readonly text: string }
   | { readonly kind: 'skill'; readonly name: string; readonly text: string }
   | { readonly kind: 'folded'; readonly text: string }
-  /**
-   * Content an earlier removal chose to keep (ADR-0101). It is text inside the
-   * fold, never a `tool/result` row: the dsh restore requires call and result
-   * rows to stay paired in order, and the fold is one `user` message. `label`
-   * is the content's own label — a result's action line, or a call's arguments
-   * label — so the kept block names what it carries.
-   */
   | { readonly kind: 'kept'; readonly label: string; readonly text: string }
   | { readonly kind: 'action'; readonly line: string };
 

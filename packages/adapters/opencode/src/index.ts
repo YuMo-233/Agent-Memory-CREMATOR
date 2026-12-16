@@ -1,6 +1,3 @@
-// The public entry for `cremator-opencode`. The shapes and the adapter's library surface
-// live here; a host mounts the package through the `./server` subpath (see `src/server.ts`
-// and the README), never through this file.
 export const PACKAGE_NAME = 'cremator-opencode';
 
 export {
@@ -97,8 +94,6 @@ export {
 export type {
   OpencodeStorageErrorCode, OpencodeStorageOptions, StorageSelection, StorageTarget,
 } from './storage.js';
-// ISSUE-1428 / ADR-0144: each session's journal file, the mount's journal, and
-// a bounded reader that opens only the named session's file.
 export {
   JOURNAL_FILE, MOUNT_JOURNAL_FILE, RECENT_JOURNAL_RECORDS, createSessionJournalSink,
   mountJournalPath, readRecentMountJournal, readRecentSessionJournal, sessionJournalPath,

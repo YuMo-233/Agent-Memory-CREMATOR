@@ -1,13 +1,3 @@
-/**
- * The three provable L1 families (ISSUE-022 Layer 1; ADR-0009).
- *
- * Each family walks the units bound to their bytes and records the removals it
- * proves, in this order over what the previous family left: `closed-episode`,
- * `stale-exact-reread`, `byte-identical-duplicates`. Every decision is byte
- * evidence and is carried on the removal's proof. The pass itself — the locating
- * of bytes and the shape of the plan — is `./level1.ts`; this module holds only
- * the families and the `LocatedUnit` binding they share.
- */
 
 import type { Episode } from "../episodes/types.js";
 import type { Sha256, UnitId } from "../types/identity.js";
@@ -21,7 +11,6 @@ import type {
   StaleExactRereadProof,
 } from "./types.js";
 
-/** A unit bound to its bytes, or `null` when the unit and its node disagree. */
 export interface LocatedUnit {
   readonly unit: ProcessingUnit;
   readonly node: ToolResultNode;
@@ -29,14 +18,12 @@ export interface LocatedUnit {
   readonly contentSha256: Sha256;
 }
 
-/** An episode whose closure fields are present, so a proof never claims nulls. */
 interface ClosedMissEpisode {
   readonly episode: Episode;
   readonly closeReason: NonNullable<Episode["closeReason"]>;
   readonly closedAtStep: number;
 }
 
-/** `null` unless this episode proved the target absent: closed, no hit, one miss. */
 function closedMissEpisode(episode: Episode): ClosedMissEpisode | null {
   if (
     episode.status !== "closed" ||
@@ -51,13 +38,6 @@ function closedMissEpisode(episode: Episode): ClosedMissEpisode | null {
   return { episode, closeReason: episode.closeReason, closedAtStep: episode.closedAtStep };
 }
 
-/**
- * Family 1. A closed episode that hit nothing proved the target absent, so its
- * miss bodies are dead; unknown bodies stay, because an unknown observation is
- * not evidence either way. Eligibility mirrors `SealRule`: closed, no hit node,
- * no hit path, at least one miss. The first qualifying episode naming a node
- * wins, so episode input order is the tie-break.
- */
 export function planClosedEpisodes(
   located: readonly LocatedUnit[],
   episodes: readonly Episode[],
@@ -91,12 +71,6 @@ export function planClosedEpisodes(
   }
 }
 
-/**
- * Family 2. Inside one non-empty read target, walk the survivors from the newest
- * backwards and keep the newest copy of each distinct content. Every earlier
- * copy of that content is superseded; its proof names the newest one, which is
- * the copy that survives. Comparison is exact bytes, never a hash alone.
- */
 export function planStaleRereads(
   located: readonly LocatedUnit[],
   removed: Map<UnitId, Level1Removal>,
@@ -114,9 +88,6 @@ export function planStaleRereads(
 
   for (const [targetKey, group] of groups) {
     if (group.length < 2) continue;
-    // Hash bucket (ISSUE-383): walking backwards, the first copy seen for a
-    // content is its newest; the key carries sha256 and length and `equalBytes`
-    // inside the bucket keeps a collision exact.
     const newestByContent = new Map<string, LocatedUnit[]>();
     for (let index = group.length - 1; index >= 0; index -= 1) {
       const candidate = group[index];
@@ -142,27 +113,10 @@ export function planStaleRereads(
   }
 }
 
-/**
- * Family 3. Group the survivors by content hash and length, confirm equality by
- * bytes, and keep the earliest member of each class. The earliest is chosen so
- * the kept copy is the one already earliest in the transcript; the rest carry a
- * proof naming it and the whole class.
- *
- * The copies in a class are BYTE-IDENTICAL, so "earliest" and "newest" pick the
- * same bytes and differ only in transcript position; keeping the earliest also
- * keeps the plan append-stable. What the keeper choice does decide is that the
- * survivor is a `kept` unit and therefore an ask row, which is why the last-copy
- * rule (issue-tracker/open/ISSUE-174) lives in the merge step: a `forgetall`
- * verdict on that row is refused when it would take the class's last live copy.
- */
 export function planDuplicates(
   located: readonly LocatedUnit[],
   removed: Map<UnitId, Level1Removal>,
 ): void {
-  // Hash bucket (ISSUE-383): the key carries sha256 and length, so a bucket
-  // holds one class unless two distinct contents collide on both; `equalBytes`
-  // inside the bucket keeps that case exact. `classes` keeps first-appearance
-  // order, and each class's first member stays its head.
   const classes: LocatedUnit[][] = [];
   const byContent = new Map<string, LocatedUnit[][]>();
   for (const entry of located) {

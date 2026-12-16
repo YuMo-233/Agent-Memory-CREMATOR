@@ -11,7 +11,6 @@ export interface CheckContext {
   readonly episodes: readonly Episode[];
   readonly freshStart: number;
   readonly issues: ValidationIssue[];
-  /** Decision rows the pass applies nothing for (ADR-0131); never a refusal. */
   readonly unapplied: UnappliedDecision[];
 }
 export type Report = (code: ValidationCode, detail: string, nodeId?: string | null) => void;

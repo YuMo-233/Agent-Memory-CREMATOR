@@ -1,36 +1,3 @@
-/**
- * The stored rebuild's row builder: one plan in, the block's ordered appends
- * and the removed units' ledger archive rows out. Pure — it appends nothing,
- * mints no ledger intent and imports no host package (ISSUE-684). The commit
- * that writes the rows and their pre-check live in their own modules.
- *
- * The rows follow one fixed order: the price event, the receipt
- * replacement, then the plan's copies in log order. No row carries a type of
- * our own (ADR-0085 decision 1): the block writes only the dsh event types the
- * host already knows. A row that cites a row of the same block names it by
- * index in `ownSources` — the price event under the replacement, a `tool/call`
- * copy under its result copy — because a seq exists only after the host's
- * append returns; the writer fills the landed seqs in.
- *
- * The copies keep the old tool-call ids, get new message ids, carry the open
- * turn and step, and have an empty stream and no usage (ruling 2026-11-29). A
- * removed arguments block keeps its call id and name and carries the compact
- * JSON marker in the arguments' place; a removed reasoning block is dropped
- * whole, never sliced (ADR-0085 decision 3). The user copy carries no turn and
- * step: the type has none.
- *
- * The receipt is one line per forgotten unit, never more and never fewer, and
- * lines of different units are never merged (ADR-0085 decision 4). Each line is
- * the product's own `receiptLine` with no label, and the `<path>` slot is a
- * name per kind, taken from the ask table's row label: an arguments unit is
- * `<tool name> (call #<n>) arguments`, a call with no tool name is
- * `(call #<n>) arguments` — the word is never doubled — and a reasoning unit is
- * `reasoning turn <n> step <n>`.
- *
- * Every removed unit gets one ledger archive row (`ArchiveRecord`): the unit's
- * exact bytes banked under a manifest and recall id minted with the exported
- * canonical bytes and hash, so the id agrees with `ledger.prepare`'s own check.
- */
 
 import { canonicalManifestBytes, receiptLine, sha256Sync } from '@cremator/core';
 import type {
@@ -40,13 +7,11 @@ import type {
 import type { RebuildPlan } from './rebuild-plan.js';
 import { checkpointKindLabel } from './checkpoint-card.js';
 
-/** One content block of a message the copies read; the host's own block shapes. */
 export interface RebuildContentBlock {
   readonly type: string;
   readonly [field: string]: unknown;
 }
 
-/** The message object inside one event's data, as the host stores it. */
 export interface RebuildMessage {
   readonly id: string;
   readonly role: string;
@@ -55,11 +20,6 @@ export interface RebuildMessage {
   readonly [field: string]: unknown;
 }
 
-/**
- * One origin event the copies read, by its log seq. A `tool/call` origin is
- * never read: the copied call row repeats its own block's name and arguments,
- * so the copied assistant message is the one source of the pair.
- */
 export type RebuildOrigin =
   | { readonly seq: number; readonly type: 'assistant/message'; readonly message: RebuildMessage }
   | { readonly seq: number; readonly type: 'tool/result'; readonly message: RebuildMessage;
@@ -68,24 +28,14 @@ export type RebuildOrigin =
   | { readonly seq: number; readonly type: 'developer/message'; readonly message: RebuildMessage;
       readonly headerSeq?: number };
 
-/**
- * One removed unit's judged facts, keyed by unit id. The bytes are the unit's
- * exact bytes, the ones the pass's digest was taken over. The slot facts are
- * the ask table's own: the call occurrence and the tool name for arguments,
- * the turn and step ordinals for reasoning.
- */
 export type RebuildRemovedUnit =
   | {
     readonly kind: 'tool-call-arguments';
     readonly unitId: string;
-    /** The scope node the tracker minted the unit from. */
     readonly nodeId: string;
     readonly bytes: Uint8Array;
-    /** The call whose block carries the payload; the block keeps id and name. */
     readonly callId: string;
-    /** The call number the ask table showed the agent. */
     readonly callOrdinal: number;
-    /** The tool name the ask table showed; null is the bare-word row. */
     readonly toolName: string | null;
   }
   | {
@@ -93,9 +43,7 @@ export type RebuildRemovedUnit =
     readonly unitId: string;
     readonly nodeId: string;
     readonly bytes: Uint8Array;
-    /** The message content indices the unit holds; dropped whole, never sliced. */
     readonly blockOrdinals: readonly number[];
-    /** The turn and step the ask table showed. */
     readonly turnOrdinal: number;
     readonly stepOrdinal: number;
   }
@@ -111,21 +59,14 @@ export type RebuildRemovedUnit =
     readonly seq: number;
   };
 
-/** The dsh event types the block writes; never a type of our own. */
 export type RebuildRowType =
   | 'compaction/prune' | 'user/message' | 'assistant/message' | 'tool/call'
   | 'tool/result' | 'system/message' | 'developer/message';
 
-/**
- * The rows of the block that stand before the plan's copies: the price event
- * and the receipt replacement. A copy's row index is its copy index plus this.
- */
 export const COPY_ROW_OFFSET = 2;
 
-/** One append of the block, in order. The writer turns each row into one append. */
 export type RebuildRow =
 
-  /** The price event: the bar and the breakdown move only with it. */
   | {
     readonly kind: 'price';
     readonly type: 'compaction/prune';
@@ -134,13 +75,11 @@ export type RebuildRow =
       readonly shadowedSeqs: readonly number[];
       readonly shadowedTokenCount: number;
     };
-    /** Log-only: not on the surface. */
     readonly surfaceOp: null;
     readonly sourceEventSeqs: readonly [];
     readonly ownSources: readonly [];
   }
 
-  /** The receipt replacement over the whole span; cites the shadowed nodes and the price row. */
   | {
     readonly kind: 'replacement';
     readonly type: 'user/message';
@@ -155,7 +94,6 @@ export type RebuildRow =
     readonly ownSources: readonly number[];
   }
 
-  /** An assistant copy: kept blocks only, empty stream, no usage, no interrupted. */
   | {
     readonly kind: 'assistant-copy';
     readonly type: 'assistant/message';
@@ -171,7 +109,6 @@ export type RebuildRow =
     readonly ownSources: readonly [];
   }
 
-  /** The log-only call row a result copy needs before it; equal to its block. */
   | {
     readonly kind: 'call-copy';
     readonly type: 'tool/call';
@@ -188,7 +125,6 @@ export type RebuildRow =
     readonly ownSources: readonly [];
   }
 
-  /** A tool result copy, empty content included; cites its `tool/call` copy. */
   | {
     readonly kind: 'result-copy';
     readonly type: 'tool/result';
@@ -205,7 +141,6 @@ export type RebuildRow =
     readonly ownSources: readonly number[];
   }
 
-  /** A user copy, verbatim but for the new id: the type's data is the message itself. */
   | {
     readonly kind: 'message-copy';
     readonly type: 'user/message';
@@ -215,7 +150,6 @@ export type RebuildRow =
     readonly ownSources: readonly [];
   }
 
-  /** A system or developer copy, verbatim but for the new id. */
   | {
     readonly kind: 'message-copy';
     readonly type: 'system/message' | 'developer/message';
@@ -223,7 +157,6 @@ export type RebuildRow =
       readonly turn: number;
       readonly step: number;
       readonly message: RebuildMessage;
-      /** The developer copy keeps its own `headerSeq`. */
       readonly headerSeq?: number;
       readonly crematorCopy: true;
     };
@@ -232,40 +165,23 @@ export type RebuildRow =
     readonly ownSources: readonly [];
   };
 
-/** One rebuild's whole write: the appends in order, and the ledger's archive rows. */
 export interface RebuildBlock {
-  /** The rows in append order: the price row, the replacement, then the copies. */
   readonly rows: readonly RebuildRow[];
-  /** One archive row per removed unit, in the plan's removal order. */
   readonly archives: readonly ArchiveRecord[];
-  /** The receipt the replacement carries: one line per unit, joined by newlines. */
   readonly receiptText: string;
 }
 
-/** The builder's whole input: the plan, the commit's own facts and the judged units. */
 export interface RebuildBlockInput {
-  /** The plan the block writes; a refused plan never reaches here. */
   readonly plan: RebuildPlan;
-  /** The session the manifests name. */
   readonly sessionId: string;
-  /** The turn and step open at the commit: the listener's own payload. */
   readonly turn: number;
   readonly step: number;
-  /** The meter's price over the shadowed nodes. */
   readonly shadowedTokenCount: number;
-  /** The origin events the copies read, by log seq. */
   readonly origins: ReadonlyMap<number, RebuildOrigin>;
-  /** The removed units' judged facts, by unit id. */
   readonly removedUnits: ReadonlyMap<string, RebuildRemovedUnit>;
-  /** The new message ids; the host's own mint is `randomUUID` (src/port.ts). */
   readonly newMessageId: () => string;
 }
 
-/**
- * The compact marker a removed arguments block carries in the arguments' place:
- * valid JSON by construction, the call's id and name kept, the recall id inside
- * so the model can ask the bytes back (ADR-0085 decision 3).
- */
 export function argumentsMarkerFor(recallId: string): string {
   if (recallId.length === 0) {
     throw new Error('cremator: an arguments marker needs a recall id');
@@ -273,11 +189,6 @@ export function argumentsMarkerFor(recallId: string): string {
   return JSON.stringify({ cremator: 'removed', v: 1, recall: recallId });
 }
 
-/**
- * The receipt's `<path>` slot: a name per kind, from the ask table's row label.
- * The word `arguments` is never doubled: a call with no tool name reads
- * `(call #<n>) arguments`.
- */
 export function receiptSlotFor(unit: RebuildRemovedUnit): string {
   if (unit.kind === 'tool-call-arguments') {
     const name = unit.toolName === null ? '' : `${unit.toolName} `;
@@ -303,9 +214,6 @@ function textOfContent(content: readonly RebuildContentBlock[]): string {
  * refused whole (`rebuild-refused`); the commit maps that throw to the refusal.
  */
 export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
-  // The plan's own contract first: every removal's unit is present, of the
-  // plan's kind, and its bytes still digest to the judged digest. A miss is a
-  // caller bug, not transcript data.
   const units = new Map<string, RebuildRemovedUnit>();
   const archives: ArchiveRecord[] = [];
   const recallIdByUnit = new Map<string, string>();
@@ -335,8 +243,6 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
     const archive = archiveRowFor(unit, input);
     archives.push(archive);
     recallIdByUnit.set(removal.unitId, archive.recall.id);
-    // The floor line, one per unit, no label (ADR-0085 decision 4): the
-    // product's own `receiptLine` with the kind's slot in the path place.
     receiptLines.push(receiptLine({
       path: receiptSlotFor(unit), ranges: [], label: null, recallId: archive.recall.id,
     }));
@@ -366,15 +272,11 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
         startSeq: input.plan.shadowedRange.start,
         endSeq: input.plan.shadowedRange.end,
       },
-      // Every shadowed seq, and the price row appended right before this row;
-      // the writer fills the price row's landed seq in.
       sourceEventSeqs: [...input.plan.shadowedSeqs],
       ownSources: [0],
     },
   ];
 
-  // The copied block per advertised call id, and the row index per copied call
-  // row, so a result copy cites the `tool/call` appended right before it.
   const blockByCallId = new Map<string, RebuildContentBlock>();
   const rowByCallId = new Map<string, number>();
   for (const copy of input.plan.copies) {
@@ -393,7 +295,7 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
       const message: RebuildMessage = {
         ...origin.message,
         id: input.newMessageId(),
-        content: keptContent(origin.message, removed, recallIdByUnit),
+        ...keptContent(origin.message, removed, recallIdByUnit),
       };
       rows.push({
         kind: 'assistant-copy', type: 'assistant/message',
@@ -415,8 +317,6 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
       }
       rows.push({
         kind: 'call-copy', type: 'tool/call',
-        // Equal to its block: the row repeats the name and arguments the copied
-        // message advertises, marker included.
         data: { turn: input.turn, step: input.step, callId: copy.callId,
           ...callFactsOf(block), crematorCopy: true },
         surfaceOp: null, sourceEventSeqs: [], ownSources: [],
@@ -452,9 +352,6 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
     }
     const message: RebuildMessage = { ...origin.message, id: input.newMessageId() };
     if (origin.type === 'user/message') {
-      // A user copy carries no turn and step: the type has none, and its data
-      // is the message itself — the host's `UserMessage`, flat, not a
-      // `{ message }` wrapper.
       rows.push({
         kind: 'message-copy', type: 'user/message',
         data: { ...message, source: { ...message.source, crematorCopy: true } },
@@ -477,12 +374,6 @@ export function buildRebuild(input: RebuildBlockInput): RebuildBlock {
   return { rows, archives, receiptText };
 }
 
-/**
- * One removed unit's archive row: the exact bytes banked whole, under the
- * manifest and recall id the ledger's own construction mints. The row's
- * `operationKind`, `ruleId` and `removalId` follow the projection's shapes
- * (ADR-0082 decision 4), ported to this lane's rule id.
- */
 function archiveRowFor(unit: RebuildRemovedUnit, input: RebuildBlockInput): ArchiveRecord {
   const sha = sha256Sync(unit.bytes);
   const removedRange: HashedRange = {
@@ -497,8 +388,6 @@ function archiveRowFor(unit: RebuildRemovedUnit, input: RebuildBlockInput): Arch
   const manifest: RecallManifest = {
     version: 1, sessionId: input.sessionId, parts: [manifestPart],
   };
-  // The same identity `manifestSha256` and `recallIdFor` mint: canonical
-  // bytes, one hash.
   const manifestSha256 = sha256Sync(canonicalManifestBytes(manifest));
   const parts: RecallPart[] = [{
     source: manifestPart.source, bytes: unit.bytes, removedRanges: [removedRange],
@@ -518,13 +407,8 @@ function archiveRowFor(unit: RebuildRemovedUnit, input: RebuildBlockInput): Arch
   };
 }
 
-/**
- * The assistant copy's kept blocks: a removed reasoning block is dropped whole,
- * a removed arguments block keeps its id and name and carries the marker, and
- * every other block stands as it is (ADR-0085 decision 3).
- */
 function keptContent(message: RebuildMessage, removed: readonly RebuildRemovedUnit[],
-  recallIdByUnit: ReadonlyMap<string, string>): readonly RebuildContentBlock[] {
+  recallIdByUnit: ReadonlyMap<string, string>): Pick<RebuildMessage, 'content' | 'source'> {
   const drop = new Set<number>();
   const markers = new Map<string, string>();
   for (const unit of removed) {
@@ -558,10 +442,18 @@ function keptContent(message: RebuildMessage, removed: readonly RebuildRemovedUn
     }
     kept.push(block);
   }
-  return kept;
+  const { source } = message;
+  const replay = source['replayState'];
+  if (drop.size > 0 && typeof replay === 'object' && replay !== null
+    && 'blocks' in replay && Array.isArray(replay.blocks)
+    && replay.blocks.length === message.content.length
+    && replay.blocks.every((block, index) => block?.type === message.content[index]?.type)) {
+    const blocks = replay.blocks.filter((_, index) => !drop.has(index));
+    return { content: kept, source: { ...source, replayState: { ...replay, blocks } } };
+  }
+  return { content: kept, source };
 }
 
-/** The copied call row's facts, read from the block the message advertises. */
 function callFactsOf(block: RebuildContentBlock): { readonly name: string; readonly arguments: string } {
   const name = block['name'];
   const args = block['arguments'];

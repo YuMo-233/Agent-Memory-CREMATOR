@@ -10,13 +10,6 @@ import type { CheckContext, Report } from "./context.js";
 import { canonicalApplicationBytes, digest, equal } from "./bytes.js";
 import { privateCopy } from "./checks-shape.js";
 
-/**
- * One removal's recall identity, computed synchronously.
- *
- * The id is the one the removal's archive is minted under, and `digest` is
- * `sha256Sync` — the same digest `manifestSha256` computes asynchronously — so
- * the identity is identical either way and the caller needs no await.
- */
 export function recallManifestFor(
   sessionId: SessionId, parts: readonly RecallManifestPart[],
 ): { readonly manifest: RecallManifest; readonly manifestSha256: Sha256; readonly id: RecallId } {
@@ -25,7 +18,6 @@ export function recallManifestFor(
   return { manifest, manifestSha256, id: recallIdFor(manifestSha256) };
 }
 
-/** The manifest parts one removal's archived bodies and ranges hash to. */
 export function recallManifestParts(parts: RecallRecord["parts"]): readonly RecallManifestPart[] {
   return parts.map(part => ({
     source: { ...part.source }, blobSha256: digest(part.bytes),
@@ -37,7 +29,6 @@ export async function makeRecall(c: CheckContext, removal: Removal): Promise<Rec
   return makeRecallOver(c, removal, null);
 }
 
-/** The archive itself: `override` banks an explicit body instead of the node's own bytes. */
 async function makeRecallOver(
   c: CheckContext, removal: Removal, override: Uint8Array | null,
 ): Promise<RecallRecord> {
@@ -98,10 +89,6 @@ export async function checkEvidenceRecalls(c: CheckContext, ledger: Ledger, repo
       continue;
     }
     try {
-      // No `RecallOptions` here on purpose: this check proves that the *ledger*
-      // still holds the evidence's provenance. The source lane (chunk C7) re-reads
-      // a mutable file, so letting it answer would turn an edited file into a
-      // provenance refusal instead of the banked record it is.
       const recall = privateCopy(await ledger.recall(evidence.sourceRecallId));
       checkRecall(recall, c.value.snapshot.sessionId, report);
       const part = recall.parts.find(p => p.source.nodeId === node.id);
@@ -110,10 +97,6 @@ export async function checkEvidenceRecalls(c: CheckContext, ledger: Ledger, repo
         report("recall-manifest-mismatch", "Evidence provenance is absent from its recall", node.id);
       }
     } catch (error) {
-      // A ledger I/O fault is transient storage trouble, not a manifest defect:
-      // let the guard classify it distinctly (ISSUE-313). Only a storage fault
-      // qualifies; a missing row or a hash mismatch is a manifest defect and is
-      // refused by name (ISSUE-561).
       if (error instanceof LedgerError && error.code === "storage") throw error;
       report("recall-manifest-mismatch", "Evidence recall is unavailable or invalid", node.id);
     }

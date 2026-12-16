@@ -4,26 +4,12 @@ export interface DshParityRow {
   readonly racoonsEquivalent: string;
   readonly status: 'covered' | 'deferred' | 'n/a';
   readonly reason?: string;
-  /**
-   * The file that proves a `covered` row, repo-relative. Absent on rows that
-   * predate this field; the `CHUNK_PARITY_IDS` rows carry one. The path is a
-   * claim, not a checked fact: no test resolves it today, so a path that no
-   * longer exists is not refused anywhere.
-   */
   readonly proof?: string;
 }
 
-/**
- * The rows ISSUE-045 chunk C12 adds, one per gap the core-completion work
- * closed at the surface: manual forget (G1), proof removals (G2), per-path
- * coverage (G3), recall source fallback (G5) and usage reconciliation (G8).
- * G4/G6/G7 ride inside these (write invalidation is proven by the proof tests
- * the rows name; export/hydrate is core-only and carries no dsh behaviour).
- */
 export const CHUNK_PARITY_IDS = ['manual-forget', 'proof-removals',
   'per-path-coverage', 'recall-source-fallback', 'usage-reconciliation'] as const;
 
-/** Contract coverage, not a claim that the unavailable worktree was executed or inspected. */
 export const DSH_PARITY_CHECKLIST: readonly DshParityRow[] = Object.freeze([
   { id: 'size-threshold-capping', microcompactBehaviour: 'Limit oversized result payloads.',
     racoonsEquivalent: 'Entry-time size limiting is scrapped (ADR-0014); no rule caps a result by '
@@ -56,37 +42,27 @@ export const DSH_PARITY_CHECKLIST: readonly DshParityRow[] = Object.freeze([
     reason: 'The requested reference source and test paths are absent; behaviour beyond the PRD '
       + 'cannot be verified with Read and Write alone.' },
 
-  // --- ISSUE-045 chunk C12: the core-completion gaps, row by row -----------
-  // PRD §6.2 "Mistakes are recoverable: manual forget, or recall by id."
   { id: 'manual-forget', microcompactBehaviour: 'Let the agent undo one of its own reads on request.',
     racoonsEquivalent: 'The additive `forget` tool resolves a path and line ranges to one held unit '
       + 'and the mount applies it at its next boundary as one revert plus one tombstone; a refused '
       + 'request applies nothing.', status: 'covered',
     proof: 'test/forget-tool.test.ts' },
-  // PRD §6.6 stale read / superseded read.
   { id: 'proof-removals', microcompactBehaviour: 'Drop a read the transcript itself proves wrong or '
       + 'redundant.', racoonsEquivalent: 'Core registers the stale-read and superseded-read rules; '
       + 'both plan one `proof` op through the same revert lane a model decision uses (ADR-0018), and the '
       + 'mount applies them in its at-rest pass.', status: 'covered',
     proof: 'test/prune.test.ts' },
-  // PRD §6.6 "Coverage is metered in bytes per source path across all
-  // result-producing calls". The meter is core's; the mount feeds it where the
-  // snapshot is built, so this row is honest as covered.
   { id: 'per-path-coverage', microcompactBehaviour: 'Report what each source path costs the context.',
     racoonsEquivalent: 'Core ships `CoverageMeter` (tool-name agnostic, hit/miss/unknown split, '
       + 'proven by `packages/core/test/coverage.test.ts`), and the mount records every tool-result '
       + 'node it holds, handing the rows out on `SessionSnapshot.pathCoverage`.', status: 'covered',
     proof: 'test/plugin.test.ts' },
-  // PRD §6.7 "recall falls back to re-reading the unchanged source when the
-  // ledger misses — the two-device safety rule."
   { id: 'recall-source-fallback', microcompactBehaviour: 'Restore archived bytes after a backup miss.',
     racoonsEquivalent: 'Core answers a miss from the unchanged source under the manifest\'s own hash '
       + '(proven by `packages/core/test/recall-fallback.test.ts` and '
       + '`packages/core/test/recall-integrity.test.ts`); a changed file is a refusal, never a '
       + 'substitute.', status: 'covered',
     proof: 'test/plugin.test.ts' },
-  // PRD §6.9 "authoritative counts reconcile from API usage (including cached
-  // tokens) after each call."
   { id: 'usage-reconciliation', microcompactBehaviour: 'Reconcile the local estimate against the '
       + 'provider\'s own counts.', racoonsEquivalent: 'The mount reads the `assistant/message` usage '
       + 'row, maps the host\'s disjoint buckets onto the core\'s whole-prompt count with the cache '

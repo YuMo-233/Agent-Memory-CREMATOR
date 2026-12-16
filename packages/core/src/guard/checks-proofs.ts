@@ -10,61 +10,11 @@ import { writePathSpellings } from "../units/writes.js";
 import { equal } from "./bytes.js";
 import type { CheckContext, Report } from "./context.js";
 import { reporter } from "./context.js";
-/**
- * The proof lane's guard check (ADR-0018; PRD §6.6).
- *
- * A `proof` operation claims a byte fact — the file was written after the read,
- * or a later exact re-read superseded it — and this check re-derives that claim
- * from the snapshot, exactly as `checks-verdicts.ts` re-derives a verdict
- * removal. The plan is never trusted for its arithmetic:
- *
- * - the op names a unit the snapshot holds, computed here with the tracker's own
- *   bar (a unit the snapshot has is the only thing a proof can burn);
- * - its removal is exactly that unit's own span, one source and one range;
- * - `stale-read` re-derives a write to one of the read's HIT path spellings
- *   *after* it in transcript order. No shipped rule plans this kind any more
- *   (ADR-0123, 2026-12-08: a later write never replaces a read by proof); the
- *   re-derivation stays so a stored plan from an older host is validated by the
- *   same reading rather than trusted, and so the invalidation lane keeps one
- *   definition of "this read's file changed";
- * - `superseded-read` proves a later read of the same non-empty target key
- *   holding the exact same bytes over the removed range (the comparison
- *   `prune/level1-families.ts` uses, restructured, never its plumbing);
- * - `superseded-by-reread` proves a later read of the same non-empty target key
- *   that succeeded, covered the WHOLE file, and had no mutation evidence
- *   between the two reads (ADR-0037 decision 2, class 2; ISSUE-330). The
- *   whole-file part is the host's own declaration on the observation
- *   (`coverage === "full"`; a partial, failed or unannotated read is not a
- *   witness), and the between part is the planner's own `writtenBetween`
- *   predicate re-run against the snapshot — one shared reading, so a forged or
- *   stale claim fails here;
- * - `call-echo` proves the removed node is a WHOLE result whose declared
- *   `callArguments` payload the result's own bytes restate exactly and add
- *   nothing to (the same pure predicate the planner uses, re-run here against
- *   the snapshot), and that a live assistant message names the call, so the
- *   request copy survives (ADR-0037 decision 2, class 1; ISSUE-151). A result
- *   that carries unique previous state (`oldTodos`) is refused, never edited;
- * - **the witness survives this batch** (ISSUE-174). Every fact above is
- *   re-derived from the snapshot, but one plan is validated at a time and the
- *   batch is applied as one checkpoint-revert — so a witness a SIBLING plan
- *   removes is destroyed by the same application that relies on it. "One live
- *   copy always survives" (ADR-0038 guard 1) is a property of the batch, so the
- *   witness rule is read against the batch's removals, not the snapshot alone.
- *   A proof whose only witness is burned is `proof-unproven`, never repaired;
- * - the receipt names the unit's path and its own line ranges and no descriptor.
- *
- * A forged proof is rejected as `proof-unproven`, never repaired. Absence of a
- * proof removes nothing (ADR-0006): the failure mode is always "keep the bytes".
- */
 export function checkProofs(c: CheckContext, plans: readonly RulePlan[]): void {
   const units = paidUnits(c);
-  // Every node the batch removes, read off the plans' own removals. A removal's
-  // source names the node its bytes belong to, so this is the set the batch
-  // deletes whatever rule planned it.
   const removedNodeIds = removedNodesOf(plans);
   for (const plan of plans) {
     plan.operations.forEach((op, index) => {
-      // A non-proof op is `checkOperations`' and `checkVerdicts`' business.
       if (op.kind !== "proof") return;
       const report = reporter(c, plan.ruleId, index);
       const unit = units.get(op.unitId);
@@ -86,17 +36,12 @@ export function checkProofs(c: CheckContext, plans: readonly RulePlan[]): void {
         report("proof-unproven", PROOF_REFUSALS[op.proofKind], node.id);
       }
       const note = plan.notes.find(candidate => candidate.id === op.noteId);
-      if (note === undefined || note.kind !== "proof-receipt") return; // `checkOperations` speaks.
+      if (note === undefined || note.kind !== "proof-receipt") return;
       checkReceipt(note, unit, report);
     });
   }
 }
 
-/**
- * Every node the batch's removals address, whatever the rule. A plan's removal
- * declares the source node its bytes come from, so this is the exact set of
- * nodes this application deletes — the set a witness must survive.
- */
 function removedNodesOf(plans: readonly RulePlan[]): ReadonlySet<string> {
   const nodes = new Set<string>();
   for (const plan of plans) {
@@ -107,7 +52,6 @@ function removedNodesOf(plans: readonly RulePlan[]): ReadonlySet<string> {
   return nodes;
 }
 
-/** The units a plan may burn: the tracker's own set, at the configured bar. */
 function paidUnits(c: CheckContext): ReadonlyMap<string, ProcessingUnit> {
   const tracker = new UnitTracker({
     sessionId: c.value.snapshot.sessionId,
@@ -116,7 +60,6 @@ function paidUnits(c: CheckContext): ReadonlyMap<string, ProcessingUnit> {
   return new Map(tracker.units(c.value.snapshot).map(unit => [unit.id, unit]));
 }
 
-/** One source naming the unit's node and exactly the unit's own byte range. */
 function isOwnSpan(removal: Removal, unit: ProcessingUnit): boolean {
   if (removal.sources.length !== 1) return false;
   const only = removal.sources[0];
@@ -130,12 +73,6 @@ function isOwnSpan(removal: Removal, unit: ProcessingUnit): boolean {
     && range.endByteExclusive === unit.span.byteRange.endByteExclusive;
 }
 
-/**
- * The byte fact itself, re-derived from the snapshot's own nodes. Every kind
- * needs the removed node to be a read: a write's bytes are not a claim about a
- * search space, so nothing about them can be stale or superseded content, and a
- * write is never an older snapshot of a file it changed.
- */
 function provesBytes(
   c: CheckContext, node: ToolResultNode, unit: ProcessingUnit,
   kind: ProofKind, removedNodeIds: ReadonlySet<string>,
@@ -153,10 +90,6 @@ function provesBytes(
   }
 }
 
-/**
- * Why a proof failed, in the fact's own words. A refusal names the missing
- * witness, so a supervisor can see which clause of the rule the snapshot failed.
- */
 const PROOF_REFUSALS: Readonly<Record<ProofKind, string>> = {
   "stale-read": "No later write to this read's path proves its bytes stale",
   "superseded-read": "No later read of this target holds the same bytes, so nothing is superseded",
@@ -164,12 +97,6 @@ const PROOF_REFUSALS: Readonly<Record<ProofKind, string>> = {
   "call-echo": "No live request and exact argument echo prove this result adds nothing to its call",
 };
 
-/**
- * A later read of the same non-empty target key holding exactly the removed
- * bytes over the removed range, whose node this batch does not remove. An
- * unknown target key groups nothing: two unnamed reads that happen to print the
- * same text are not one source.
- */
 function rereadLater(
   c: CheckContext, node: ToolResultNode, unit: ProcessingUnit, index: number,
   removedNodeIds: ReadonlySet<string>,
@@ -182,7 +109,6 @@ function rereadLater(
   for (let at = index + 1; at < nodes.length; at++) {
     const later: TranscriptNode | undefined = nodes[at];
     if (later === undefined || later.kind !== "tool-result" || later.evidence.kind !== "read") continue;
-    // A copy this batch deletes is not a survivor (ISSUE-174).
     if (removedNodeIds.has(later.id)) continue;
     const other = later.evidence.target;
     if (other === null || other.key !== target.key) continue;
@@ -192,45 +118,20 @@ function rereadLater(
   return false;
 }
 
-/**
- * A later read of the same non-empty target key that succeeded, covered the
- * whole file, and has no write to that path between the two reads (ADR-0037
- * decision 2, class 2).
- *
- * Both halves are re-derived here and neither is taken from the plan:
- *
- * - "covered the whole file" is the host's declaration on the observation —
- *   `outcome: "hit"` says the call returned the path's content, `coverage:
- *   "full"` says it returned all of it. A partial read, a failed read and a read
- *   with no declaration are each not a witness, and this check never guesses one.
- * - "no write between" is the transcript's own order: a write node naming the
- *   path, anywhere strictly after the removed read and before the candidate
- *   witness, means the two reads are of different states, so the later one is
- *   not a newer copy of the same object.
- *
- * A candidate this BATCH removes is not a witness either (ISSUE-174): the batch
- * applies as one checkpoint-revert, so the witness would be destroyed by the
- * same application that cites it. ADR-0038 guard 1 is a property of the batch,
- * which is why this check reads the whole plan set and not one plan.
- */
 function fullReadLater(
   c: CheckContext, node: ToolResultNode, index: number,
   removedNodeIds: ReadonlySet<string>,
 ): boolean {
   const target = node.evidence.target;
   if (target === null || target.key.length === 0) return false;
-  // ADR-0123 decision 3: the subject's spellings, not one key (ISSUE-1290).
   const readSpellings = hitSpellings(node);
   const nodes = c.value.snapshot.nodes;
-  // One answered set per witness walk, not per candidate: the snapshot does not
-  // change mid-check, and the set is never cached across checks (ISSUE-382).
   const answered = answeredCallIds(nodes);
   for (let at = nodes.length - 1; at > index; at--) {
     const later: TranscriptNode | undefined = nodes[at];
     if (later === undefined || later.kind !== "tool-result" || later.evidence.kind !== "read") continue;
     if (!isWholeFileRead(later, target.key)) continue;
     if (removedNodeIds.has(later.id)) continue;
-    // A stale witness proves nothing (ADR-0123 decision 3).
     if (writtenAfterRead(later, at, nodes)) continue;
     if (writtenBetween(nodes, index, at, readSpellings, answered)) continue;
     return true;
@@ -238,22 +139,6 @@ function fullReadLater(
   return false;
 }
 
-/**
- * A tool result that restates its own call's argument payload and adds nothing
- * (ADR-0037 decision 2, class 1; ISSUE-151).
- *
- * Three facts are re-derived here, never read from the plan:
- *
- * - the unit is the WHOLE result. The apply lane removes whole units, and this
- *   class has no sub-span shape: a slice would be a different removal, so it is
- *   refused rather than narrowed;
- * - the node declares a `callArguments` payload, and `readCallEcho` proves the
- *   result's bytes are that payload with no state of its own. The predicate is
- *   semantic JSON equality; a unique previous-state field is a refusal, never
- *   an edit;
- * - a live assistant message before the result names the call, and this batch
- *   does not remove it. That message is the copy the proof says survives.
- */
 function echoesRequestArgument(
   c: CheckContext, node: ToolResultNode, unit: ProcessingUnit, index: number,
   removedNodeIds: ReadonlySet<string>,
@@ -268,12 +153,6 @@ function echoesRequestArgument(
   return readCallEcho(argumentsBytes, node.bytes).kind === "ok";
 }
 
-/**
- * The nearest assistant message before the result that names the call and is
- * not removed by this batch. A message is the only witness kind this class
- * accepts: the arguments are assistant text, and a result whose request is gone
- * has no live copy of what it repeats.
- */
 function requestMessageLive(
   nodes: readonly TranscriptNode[], before: number, callId: string,
   removedNodeIds: ReadonlySet<string>,
@@ -288,11 +167,6 @@ function requestMessageLive(
   return false;
 }
 
-/**
- * A read whose own observation of this path declares both success and full
- * coverage. The declaration lives on the observation, not on the target: it is
- * the host's statement about what the call returned.
- */
 function isWholeFileRead(node: ToolResultNode, pathKey: string): boolean {
   const target = node.evidence.target;
   if (target === null || target.key !== pathKey) return false;
@@ -301,11 +175,6 @@ function isWholeFileRead(node: ToolResultNode, pathKey: string): boolean {
     && observation.outcome === "hit" && observation.coverage === "full";
 }
 
-/**
- * The receipt a proof burn leaves: the unit's path (or its node id when the host
- * named no path) and the burned line ranges, with no descriptor (ADR-0018; a
- * proven removal has nothing to describe). A whole-node burn names no range.
- */
 function checkReceipt(
   note: Extract<RulePlan["notes"][number], { kind: "proof-receipt" }>,
   unit: ProcessingUnit, report: Report,

@@ -28,10 +28,6 @@ export function appendEvent(db: DatabaseSync, event: LedgerEvent): LedgerEntry {
         text(intent, "application_sha256") !== event.applicationSha256) conflict("Prepared hash differs");
     if (event.kind === "applied") {
       const receipt = event.receipt;
-      // The full shape `receiptMatches` reconciles against (engine/journal.ts).
-      // A receipt whose result revision is empty or unchanged can never be
-      // reconciled, so `committedState` would block every later pass on it with
-      // no conflict row and no abandon path; it must never land (ISSUE-490).
       if (receipt.sessionId !== event.sessionId ||
           typeof receipt.baseRevision !== "string" || receipt.baseRevision.length === 0 ||
           receipt.baseRevision !== text(intent, "base_revision") ||
@@ -48,7 +44,6 @@ export function appendEvent(db: DatabaseSync, event: LedgerEvent): LedgerEntry {
     .run(event.eventKey, event.sessionId, intentId, event.kind, event.atMs, payload);
   const sequence = Number(result.lastInsertRowid);
   if (!Number.isSafeInteger(sequence)) throw new LedgerError("storage", "Event sequence exceeds safe integer");
-  // Parse a private snapshot, so mutation of caller-owned objects cannot leak back.
   return decodeEntry({ sequence, payload_json: payload, event_key: event.eventKey,
     session_id: event.sessionId, kind: event.kind, at_ms: event.atMs, intent_id: intentId });
 }

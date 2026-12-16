@@ -23,8 +23,6 @@ type CandidateEvent = Extract<LedgerEvent, { readonly kind: 'validation' }> & {
   readonly engineCandidate: Candidate;
 };
 
-// Persist metadata before prepare(), so a crash between prepare and host apply
-// can still associate the pending intent with its original event. No bodies stored.
 export async function recordCandidate(
   ledger: Ledger, application: ValidatedApplication,
 ): Promise<void> {
@@ -86,13 +84,6 @@ export function receiptMatches(prepared: PreparedEvent, receipt: ApplyReceipt): 
   return receiptMismatchField(prepared, receipt) === null;
 }
 
-/**
- * The first field of a host receipt that differs from the prepared intent, or
- * null when the shape matches (ISSUE-913). `receiptMatches` is this function's
- * boolean form, so a conflict row names exactly the field the check rejected:
- * identity, the byte hash, the revisions (present, distinct, equal to the
- * intent's own base) and the timestamp.
- */
 export function receiptMismatchField(
   prepared: PreparedEvent, receipt: ApplyReceipt,
 ): ReceiptField | null {

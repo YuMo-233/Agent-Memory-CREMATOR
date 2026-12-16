@@ -3,31 +3,21 @@ import type {
 } from '@cremator/core';
 import { complementByteRanges, revertBytes, sha256Sync } from '@cremator/core';
 
-/**
- * The host's model-visible surface, as a revert needs it. dsh exposes exactly
- * this pair: `session.surface.nodes` (current surface seqs) and the message
- * each seq derives (`session.deriveEventMessage`). A fake supplies plain objects.
- */
 export type DshSurfaceType =
   | 'system/message' | 'developer/message' | 'user/message' | 'assistant/message' | 'tool/result';
-/** A replacement node type: dsh never accepts `assistant/message` here (§4). */
 export type DshAppendableType = Exclude<DshSurfaceType, 'assistant/message'>;
 
-/** The model-facing text of one current node; only text survives a rebuild. */
 export interface DshContentBlock {
   readonly type: string;
   readonly text?: string;
-  /** `tool-call` blocks only: the call id the matching result answers. */
   readonly id?: string;
 }
 
-/** One current surface node. `data` is the host payload, kept verbatim except content. */
 export interface DshSurfaceNode {
   readonly id: string;
   readonly seq: number;
   readonly type: DshSurfaceType;
   readonly blocks: readonly DshContentBlock[];
-  /** `tool/result` only: the call this result answers (`message.toolCallId`). */
   readonly callId?: string;
   readonly data: Readonly<Record<string, unknown>>;
 }
@@ -37,44 +27,22 @@ export interface DshSurfaceIntent {
   readonly sourceEventSeqs: readonly number[];
 }
 
-/**
- * The price row the host's surface fold reads (ISSUE-1425): a
- * `compaction/prune` event immediately before a surface replacement, naming
- * the span and nodes it shadows and the host's own estimate of that content.
- * Without it the fold prices the replacement at zero delta, so the context bar
- * keeps the pre-revert total until the next assistant message.
- */
 export interface DshPriceRow {
   readonly shadowedRange: { readonly start: number; readonly end: number };
   readonly shadowedSeqs: readonly number[];
   readonly shadowedTokenCount: number;
 }
 
-/**
- * The host primitive a revert uses: one `append` that shadows a contiguous
- * current-surface span. dsh has no transaction API, so a batched revert is one
- * append — and a batched span the host refuses applies as an ordered sequence
- * of single-node appends instead (ADR-0036), all in one pre-step.
- *
- * The price pair (ISSUE-1425) is optional only so a seam that cannot price is
- * representable; `applyValidatedRevert` refuses by name rather than move the
- * surface without it.
- */
 export interface DshRevertSession {
-  /** Current surface nodes in model-visible order. */
   surface(): readonly DshSurfaceNode[];
-  /** The next event sequence number (`seq === log.length` on dsh). */
   nextSeq(): number;
   append(
     type: DshAppendableType, data: Readonly<Record<string, unknown>>, intent: DshSurfaceIntent,
   ): { readonly seq: number };
-  /** The host meter's estimate over exactly these current-surface seqs. */
   shadowedTokenCount?(seqs: readonly number[]): number;
-  /** Append one price row; the caller appends its replacement next, with no await between. */
   appendPriceRow?(data: DshPriceRow): { readonly seq: number };
 }
 
-/** Every refusal is decided before the first append, batched or per node. */
 export type DshRevertRefusalCode =
   | 'assistant-replacement'
   | 'multi-node-tool-result'
@@ -83,7 +51,6 @@ export type DshRevertRefusalCode =
   | 'tool-pair-imbalance'
   | 'unsupported-content'
   | 'plan-shape'
-  /** The host has no shadow-price meter, so a zero price would be a guess. */
   | 'price-unavailable';
 
 export interface DshRevertAppend {
@@ -101,16 +68,9 @@ export interface DshAppendRefusal {
 
 export interface DshAppendPlan {
   readonly status: 'planned';
-  /** The one append; `surfaceOp` and `sourceEventSeqs` are its whole host contract. */
   readonly append: DshRevertAppend;
 }
 
-/**
- * The per-node fallback (ADR-0036): the same approved revert as one
- * single-node replacement per forgotten node, in transcript order. Every
- * append is decided before the first one issues; they are applied as one
- * ordered sequence in a single pre-step.
- */
 export interface DshAppendSequence {
   readonly status: 'sequenced';
   readonly appends: readonly DshRevertAppend[];
@@ -119,48 +79,19 @@ export interface DshAppendSequence {
 export type DshAppendDecision = DshAppendPlan | DshAppendRefusal;
 export type DshSequenceDecision = DshAppendSequence | DshAppendRefusal;
 
-/**
- * The kept remainder of one shadowed node (ISSUE-017). A `keeplines` verdict
- * names the lines it keeps, so the archive built for it holds the node's whole
- * body and the complement as `removedRanges`. `sourceBytes` and
- * `removedRanges` are the guard-approved pair; the kept bytes are re-derived
- * here with the core's own complement, never read back from model output.
- */
 export interface DshPartialKeep {
   readonly nodeId: NodeId;
   readonly sourceBytes: Uint8Array;
-  /** The gaps the removal leaves: the bytes the rebuild must carry verbatim. */
   readonly keptRanges: readonly ByteRange[];
   readonly removedRanges: readonly ByteRange[];
 }
 
-/** The derived partial keeps, or why the archives cannot supply them. */
 export type DshPartialKeepSet =
   | { readonly status: 'derived'; readonly keeps: ReadonlyMap<NodeId, DshPartialKeep> }
   | { readonly status: 'invalid'; readonly detail: string };
 
-/**
- * No archive carries a partial keep: the whole-unit path, unchanged. The map is
- * never written, and callers only read it.
- */
 export const NO_PARTIAL_KEEPS: DshPartialKeepSet = { status: 'derived', keeps: new Map() };
 
-/**
- * Reads the partial keeps a verdict application archives (ISSUE-017).
- *
- * A `forgetall` archive removes the node whole, so its complement is empty and
- * it contributes nothing here — that node keeps none of its bytes. A
- * `keeplines` archive removes only the complement of the kept lines, so the
- * node keeps the rest and its rebuilt form carries those bytes verbatim.
- *
- * Only `verdict` archives are read: a cap or seal archive is not a revert
- * removal. Every entry is verified before it is trusted — the body against its
- * source hash, each removed range against its own hash, the ranges ordered,
- * in-bounds and non-overlapping — because these bytes are about to be copied
- * into the model-visible surface, and the model never supplies them. The
- * adapter never repairs an archive: a malformed one is `invalid` and the
- * revert refuses.
- */
 export function partialKeepsFromArchives(archives: readonly ArchiveRecord[]): DshPartialKeepSet {
   const keeps = new Map<NodeId, DshPartialKeep>();
   for (const archive of archives) {
@@ -194,7 +125,6 @@ export function partialKeepsFromArchives(archives: readonly ArchiveRecord[]): Ds
         return { status: 'invalid',
           detail: `The archived ranges of ${nodeId} are unordered, overlapping or out of bounds` };
       }
-      // No gap means the node was removed whole (or was empty): nothing to keep.
       if (kept.length === 0) continue;
       keeps.set(nodeId, {
         nodeId, sourceBytes: new Uint8Array(part.bytes), keptRanges: kept, removedRanges,
@@ -206,13 +136,10 @@ export function partialKeepsFromArchives(archives: readonly ArchiveRecord[]): Ds
 
 export type DshRevertOutcome =
   | { readonly status: 'applied'; readonly seq: number; readonly append: DshRevertAppend;
-      /** Every append this application issued, in order; one on the batched path. */
       readonly appends: readonly DshRevertAppend[];
-      /** The host's own surface after the append: the adapter never assumes the splice. */
       readonly surface: readonly DshSurfaceNode[] }
   | DshAppendRefusal
   | { readonly status: 'unknown'; readonly detail: string; readonly append: DshRevertAppend;
-      /** How many appends the host accepted before the failure; 0..N-1 (ADR-0036 §5). */
       readonly landed: number };
 
 const refused = (code: DshRevertRefusalCode, detail: string): DshAppendRefusal =>
@@ -220,42 +147,12 @@ const refused = (code: DshRevertRefusalCode, detail: string): DshAppendRefusal =
 
 const encoder = new TextEncoder();
 
-/**
- * The guard's plan digest, recomputed at the host boundary (ADR-0004: the host
- * applies exactly what the ledger prepared). Delegates the encoding to core's
- * `revertBytes` and only strips the sealed digest, so there is one domain and
- * one canonical form for `racoons:revert:v1`: a plan substituted between
- * prepare and apply refuses instead of moving the transcript.
- */
 export function revertPlanSha256(revert: ValidatedRevert): string {
   const { planSha256: _sealed, ...approved } = revert;
   void _sealed;
   return sha256Sync(revertBytes(approved));
 }
 
-/**
- * The single append one approved revert becomes (design-protocol §4).
- *
- * `revert.cutIndex` is a surface index: the port's transcript is the surface,
- * so the cut names the node after the prefix tail. The span runs from the cut
- * through the last forgotten node; survivors after it keep their surface nodes
- * untouched. Survivors inside the span are re-emitted in order, in place, each
- * followed by the receipts anchored to it, because one append carries one node.
- * The replacement keeps the first shadowed node's type and every non-content
- * field of its payload; only `content` is rebuilt.
- *
- * A `keeplines` verdict is a partial forget (ISSUE-017): the node leaves the
- * surface, but the lines its answer kept come back verbatim inside the
- * replacement, before that node's receipt. `partialKeeps` carries those bytes
- * from the ledger archive (`partialKeepsFromArchives`); an absent set means the
- * whole-unit path, where every shadowed node contributes only its receipt.
- *
- * dsh's own preconditions are checked here, before the caller appends anything:
- * no `assistant/message` replacement, a `tool/result` replacement is
- * single-node and content-only, the span names current surface nodes with
- * `startSeq <= endSeq < nextSeq`, `sourceEventSeqs` lists every shadowed node,
- * and no span starts at surface node 0.
- */
 export function planRevertAppend(
   revert: ValidatedRevert, receipts: readonly RenderedRecord[],
   surface: readonly DshSurfaceNode[], nextSeq: number,
@@ -305,7 +202,6 @@ export function planRevertAppend(
     sourceEventSeqs: shadowed.map(node => node.seq) } };
 }
 
-/** The span facts both shapes share, or the refusal they both meet first. */
 interface ResolvedSpan {
   readonly startIdx: number;
   readonly endIdx: number;
@@ -315,12 +211,6 @@ interface ResolvedSpan {
   readonly keptByNode: ReadonlyMap<NodeId, DshPartialKeep>;
 }
 
-/**
- * Everything a revert must prove before any shape is built: the archives parse,
- * every receipt the application ships is present, the cut names a current
- * forgotten node, the anchors are the prefix tail, the survivors match the
- * surface order, and there is exactly one receipt per forgotten node.
- */
 function resolveSpan(
   revert: ValidatedRevert, receipts: readonly RenderedRecord[],
   surface: readonly DshSurfaceNode[], partialKeeps: DshPartialKeepSet,
@@ -368,16 +258,11 @@ function resolveSpan(
   if (revert.appends.length !== forgotten.length) {
     return refused('plan-shape', 'A revert holds exactly one tombstone per forgotten surface node');
   }
-  // A partial keep names a forgotten node inside the span. A keep for a
-  // survivor would re-emit bytes the plan says stay in place, and a keep for a
-  // node outside the append's span has no replacement to land in.
   for (const [nodeId, keep] of keptByNode) {
     const node = forgotten.find(candidate => candidate.id === nodeId);
     if (node === undefined) {
       return refused('plan-shape', `Partial keep ${nodeId} names no forgotten node inside the span`);
     }
-    // The kept bytes come from the archive; they must also be the bytes the
-    // host is shadowing right now, or the rebuild would show other content.
     const current = textOnly(node);
     if ('code' in current) return current;
     if (!sameBytes(current.bytes, keep.sourceBytes)) {
@@ -391,19 +276,6 @@ function resolveSpan(
   return { startIdx, endIdx, shadowed, forgotten, records, keptByNode };
 }
 
-/**
- * The per-node fallback plan (ADR-0036): one single-node, content-only
- * `tool/result` replacement per forgotten node, in transcript order, each
- * keeping that node's own id and `callId` and carrying that node's own receipt
- * (plus its kept lines for a `keeplines` partial keep). Survivors are never
- * re-emitted.
- *
- * Every append is decided here, before the caller issues the first one, so a
- * shape problem refuses the whole application with nothing moved. The plan
- * names the per-node mode; this function never derives it from the batched
- * shape (ADR-0036 §6) — `revert.perNode` is the guard's own list and must name
- * exactly the forgotten nodes and receipts `revert.appends` names.
- */
 export function planRevertPerNode(
   revert: ValidatedRevert, receipts: readonly RenderedRecord[],
   surface: readonly DshSurfaceNode[], nextSeq: number,
@@ -465,11 +337,6 @@ export function planRevertPerNode(
   return { status: 'sequenced', appends };
 }
 
-/**
- * One forgotten node's replacement blocks: its kept lines (a `keeplines`
- * partial keep), then its own receipt. The kept bytes come from the archive,
- * never from the model, and are never repaired.
- */
 function perNodeBlocks(
   node: DshSurfaceNode, noteId: string, records: ReadonlyMap<string, RenderedRecord>,
   keptByNode: ReadonlyMap<NodeId, DshPartialKeep>,
@@ -496,22 +363,6 @@ function perNodeBlocks(
   return { blocks };
 }
 
-/**
- * The rebuilt content in surface order. Each receipt lands at the anchor the
- * plan gave it — the prefix tail first, otherwise directly after the survivor
- * it names — so the whole-unit path renders exactly what it did before this
- * change. A partially kept forgotten node contributes its kept lines
- * immediately before its own receipt (ISSUE-017), so the receipt still follows
- * the content it marks as removed and a reader sees "kept remainder, then what
- * was dropped".
- *
- * Appends are paired with forgotten nodes positionally: the core planner walks
- * the suffix in transcript order and pushes one append per forgotten node, and
- * `planRevertAppend` has already proven the counts equal.
- *
- * Kept bytes are copied from the archived source — never from the model — and
- * never repaired: a byte range that is not UTF-8 text cannot be re-emitted.
- */
 function placeReceipts(
   appends: ValidatedRevert['appends'], records: ReadonlyMap<string, RenderedRecord>,
   surface: readonly DshSurfaceNode[], survivors: ReadonlySet<string>,
@@ -584,7 +435,6 @@ function placeReceipts(
   return { blocks };
 }
 
-/** A rebuilt `user/message` is the message itself; every other type wraps one. */
 function replacementData(
   node: DshSurfaceNode, blocks: readonly DshContentBlock[],
 ): Readonly<Record<string, unknown>> | null {
@@ -605,13 +455,6 @@ function pairView(node: DshSurfaceNode): DshPairView {
     blocks: node.blocks };
 }
 
-/**
- * The adapter's own balance check (dsh never re-checks history relations on
- * append): a call keeps its result before the next message starts, and no
- * result outlives its call. A content-only `tool/result` rewrite keeps the
- * `callId`, which is exactly why that shape is the only legal multi-forget
- * revert on a tool result.
- */
 function pairingFailure(nodes: readonly DshPairView[]): string | null {
   let pending: Set<string> | null = null;
   const unsettled = (): string | null => pending !== null && pending.size > 0
@@ -651,13 +494,6 @@ function sameOrder(a: readonly string[], b: readonly string[]): boolean {
 
 const strictDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/**
- * The plain UTF-8 body of a node's text blocks, in order. A partial keep's
- * archived bytes were read from exactly this form when the node was harvested,
- * so the comparison in `planRevertAppend` is byte-for-byte. A non-text block
- * cannot be part of a partial keep: its bytes were never on the model surface
- * as text, and re-emitting it as text would invent content.
- */
 function textOnly(
   node: DshSurfaceNode,
 ): { readonly bytes: Uint8Array } | DshAppendRefusal {
@@ -670,8 +506,6 @@ function textOnly(
     parts.push(block.text);
   }
   const text = parts.join('');
-  // The archived bytes are a UTF-8 encoding of this exact text; the strict
-  // decoder round-trip refuses a body the encoder cannot represent identically.
   const encoded = encoder.encode(text);
   try {
     if (strictDecoder.decode(encoded) !== text) {
@@ -689,18 +523,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-/** The error text a refusal or an unknown detail carries. */
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Every price row the application will append, computed before the first
- * append (ISSUE-1425). The host's fold trusts `shadowedTokenCount` as the old
- * content's price and prices the replacement itself, so both numbers must come
- * from the host's own estimator. An absent, throwing or non-finite meter
- * refuses by name: a false zero would tell the host the replaced span was free.
- */
 function priceAppends(session: DshRevertSession, appends: readonly DshRevertAppend[]):
   { readonly ok: true; readonly rows: readonly DshPriceRow[];
     readonly write: (data: DshPriceRow) => { readonly seq: number } }
@@ -731,28 +557,6 @@ function priceAppends(session: DshRevertSession, appends: readonly DshRevertAppe
   return { ok: true, rows, write: data => write.call(session, data) };
 }
 
-/**
- * One prepared application (ADR-0004, amended for this lane by ADR-0036).
- * Ordering is the caller's contract: the ledger has already prepared the
- * application (archives and receipt records) before this runs, so a receipt
- * exists before any host mutation.
- *
- * The batched single-span shape is planned and tried first. If — and only if —
- * it refuses with `multi-node-tool-result`, the same approved revert is planned
- * again as one single-node replacement per forgotten node (ADR-0036 §1) and
- * every one of those appends is decided before the first is issued. Any other
- * refusal still refuses.
- *
- * A thrown append leaves the host log unshortened: the outcome is `unknown`,
- * never `not-applied`, and no path retries implicitly. On the fallback path a
- * failure part-way is `unknown` too and names how many appends landed, so the
- * caller's unknown-outcome lockout blocks further removals until reconciled
- * (ADR-0036 §5).
- *
- * `partialKeeps` is the application's archived keeplines data (ISSUE-017). The
- * caller derives it from the same archives the ledger prepared, so the kept
- * bytes the rebuild emits are the bytes recall can restore.
- */
 export function applyValidatedRevert(
   session: DshRevertSession, revert: ValidatedRevert, receipts: readonly RenderedRecord[],
   partialKeeps: DshPartialKeepSet = NO_PARTIAL_KEEPS,
@@ -769,8 +573,6 @@ export function applyValidatedRevert(
     let seq: number;
     let priceSeq: number | undefined;
     try {
-      // Adjacent on the host, with no await between: the fold expires a claim
-      // on any event that is not its replacement.
       priceSeq = priced.write(row).seq;
       seq = session.append(append.type, append.data,
         { surfaceOp: append.surfaceOp, sourceEventSeqs: append.sourceEventSeqs }).seq;
@@ -780,17 +582,11 @@ export function applyValidatedRevert(
           ? `The price row failed: ${messageOf(error)}`
           : `The price row landed at seq ${String(priceSeq)}; the replacement failed: ${messageOf(error)}` };
     }
-    // Read the surface back from the host: the append is committed, and whatever
-    // the host spliced is the outcome (the adapter never guesses the splice).
     return { status: 'applied', seq, appends: [append], append, surface: session.surface() };
   }
-  // ADR-0036 §1: only this refusal triggers the per-node fallback. The refusal
-  // was decided before any append, so nothing has moved yet.
   if (planned.code !== 'multi-node-tool-result') return planned;
   const sequenced = planRevertPerNode(revert, receipts, surface, nextSeq, partialKeeps);
   if ('code' in sequenced) return sequenced;
-  // All rows are priced before the first append: a meter that fails on the
-  // second node must not leave the first pair landed under a refusal.
   const priced = priceAppends(session, sequenced.appends);
   if (!priced.ok) return priced.refusal;
 
