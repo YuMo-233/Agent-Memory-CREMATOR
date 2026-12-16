@@ -1,5 +1,9 @@
 
-export type RebuildVerdictKind = 'tool-call-arguments' | 'assistant-reasoning';
+/** The scope kinds a stored rebuild removes (ADR-0079; ADR-0085, plus checkpoint cards). */
+export type RebuildVerdictKind =
+  | 'tool-call-arguments'
+  | 'assistant-reasoning'
+  | 'checkpoint-card';
 
 export type RebuildVerdictAction = 'keepall' | 'keeplines' | 'forgetlines' | 'forgetall';
 
@@ -10,6 +14,12 @@ export interface RebuildPendingVerdict {
   readonly nodeSeq: number | null;
   readonly digest: string;
   readonly keepWhole?: boolean;
+  /**
+   * A checkpoint-card verdict's declared producer kind. The planner matches it
+   * together with the text digest, so a verdict can never name a different
+   * card that happens to carry the same text.
+   */
+  readonly sourceKind?: string;
 }
 
 export type RebuildWithheldReason =
@@ -72,6 +82,7 @@ export type RebuildNode =
     readonly seq: number;
     readonly visible: boolean;
     readonly contentBlocks: number;
+    readonly checkpoint?: { readonly sourceKind: string; readonly digest: string };
   };
 
 export interface RebuildPlanInput {
@@ -217,7 +228,12 @@ export function planRebuild(input: RebuildPlanInput): RebuildPlanOutcome {
       withhold(verdict, 'no-longer-visible');
       continue;
     }
-    if (node.type !== 'assistant/message' || !node.unitDigests.includes(verdict.digest)) {
+    // The node stands where the pass left it, but its unit bytes do not: an
+    // edit between the pass and this request, or a unit an earlier block
+    // already removed. The verdict stays withheld either way. A checkpoint
+    // verdict matches only a replacement card of the same text digest, never
+    // an ordinary user message.
+    if (!matchesVerdictNode(node, verdict)) {
       withhold(verdict, 'unit-changed');
       continue;
     }
@@ -280,6 +296,21 @@ export function planRebuild(input: RebuildPlanInput): RebuildPlanOutcome {
   };
 }
 
+/** Whether one visible node is the unit a verdict judged: same kind family and digest. */
+function matchesVerdictNode(node: RebuildSurfaceNode, verdict: RebuildPendingVerdict): boolean {
+  if (node.type === 'assistant/message') {
+    return (verdict.kind === 'assistant-reasoning' || verdict.kind === 'tool-call-arguments')
+      && node.unitDigests.includes(verdict.digest);
+  }
+  if (node.type === 'user/message' && verdict.kind === 'checkpoint-card') {
+    return node.checkpoint !== undefined && verdict.sourceKind !== undefined
+      && node.checkpoint.sourceKind === verdict.sourceKind
+      && node.checkpoint.digest === verdict.digest;
+  }
+  return false;
+}
+
+/** The host's pairing delta for one visible node: +1 per advertised call, −1 per result. */
 function pairingDelta(node: RebuildNode): number {
   if (node.type === 'assistant/message') return node.toolCallIds.length;
   if (node.type === 'tool/result') return -1;
@@ -291,11 +322,13 @@ function planCopies(visible: readonly RebuildSurfaceNode[], boundaryIndex: numbe
   input: RebuildPlanInput): readonly PlannedCopy[] | null {
   const removedBySeq = new Map<number, string[]>();
   const reasoningRemovalSeqs = new Set<number>();
+  const checkpointRemovalSeqs = new Set<number>();
   for (const removal of removals) {
     const ids = removedBySeq.get(removal.nodeSeq);
     if (ids === undefined) removedBySeq.set(removal.nodeSeq, [removal.unitId]);
     else ids.push(removal.unitId);
     if (removal.kind === 'assistant-reasoning') reasoningRemovalSeqs.add(removal.nodeSeq);
+    if (removal.kind === 'checkpoint-card') checkpointRemovalSeqs.add(removal.nodeSeq);
   }
 
   const copies: PlannedCopy[] = [];
@@ -320,6 +353,9 @@ function planCopies(visible: readonly RebuildSurfaceNode[], boundaryIndex: numbe
       continue;
     }
 
+    // A removed checkpoint card is dropped whole: its text is banked in the
+    // ledger archive and named by its receipt line, never copied again.
+    if (node.type === 'user/message' && checkpointRemovalSeqs.has(node.seq)) continue;
     const role = node.type === 'user/message' ? 'user'
       : node.type === 'system/message' ? 'system' : 'developer';
     if (role !== 'user' && node.contentBlocks === 0) continue;

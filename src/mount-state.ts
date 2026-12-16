@@ -48,6 +48,10 @@ export interface RebuildUnitRecord {
   readonly blockOrdinals?: readonly number[];
   readonly turnOrdinal?: number;
   readonly stepOrdinal?: number;
+  /** Checkpoint card only: the card's declared source kind. */
+  readonly sourceKind?: string;
+  /** Checkpoint card only: the card's origin log seq. */
+  readonly seq?: number;
 }
 
 export interface RebuildPlannedRowRecord {
@@ -92,6 +96,8 @@ export interface RebuildHandoffVerdictRecord {
   readonly kind: string;
   readonly action: string;
   readonly keepWhole: boolean;
+  /** Checkpoint card only: the card's declared source kind, verified with the digest. */
+  readonly sourceKind?: string;
   readonly nodeSeq: number | null;
   readonly digest: string;
 }
@@ -114,6 +120,14 @@ export type RebuildHandoffUnitRecord =
     readonly blockOrdinals: readonly number[];
     readonly turnOrdinal: number;
     readonly stepOrdinal: number;
+  }
+  | {
+    readonly kind: 'checkpoint-card';
+    readonly unitId: string;
+    readonly nodeId: string;
+    readonly bytesBase64: string;
+    readonly sourceKind: string;
+    readonly seq: number;
   };
 
 export interface RebuildHandoffFact {
@@ -572,10 +586,13 @@ function readUnitOf(value: unknown): RebuildUnitRecord | null {
   const turnOrdinal = optionalCountOf(unit.turnOrdinal);
   const stepOrdinal = optionalCountOf(unit.stepOrdinal);
   const blockOrdinals = unit.blockOrdinals === undefined ? [] : countListOf(unit.blockOrdinals);
+  const sourceKind = unit.sourceKind;
+  const seq = optionalCountOf(unit.seq);
   if ((callId !== undefined && !isString(callId))
     || (toolName !== undefined && toolName !== null && !isString(toolName))
+    || (sourceKind !== undefined && !isString(sourceKind))
     || callOrdinal === null || turnOrdinal === null || stepOrdinal === null
-    || blockOrdinals === null) return null;
+    || seq === null || blockOrdinals === null) return null;
   return {
     kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId, bytesBase64: unit.bytesBase64,
     ...(callId === undefined ? {} : { callId }),
@@ -584,6 +601,8 @@ function readUnitOf(value: unknown): RebuildUnitRecord | null {
     ...(unit.blockOrdinals === undefined ? {} : { blockOrdinals }),
     ...(turnOrdinal === undefined ? {} : { turnOrdinal }),
     ...(stepOrdinal === undefined ? {} : { stepOrdinal }),
+    ...(sourceKind === undefined ? {} : { sourceKind }),
+    ...(seq === undefined ? {} : { seq }),
   };
 }
 
@@ -754,6 +773,11 @@ function readHandoffUnitOf(value: unknown): RebuildHandoffUnitRecord | null {
       bytesBase64: unit.bytesBase64, blockOrdinals,
       turnOrdinal: unit.turnOrdinal, stepOrdinal: unit.stepOrdinal };
   }
+  if (unit.kind === 'checkpoint-card') {
+    if (!isString(unit.sourceKind) || !isCount(unit.seq)) return null;
+    return { kind: 'checkpoint-card', unitId: unit.unitId, nodeId: unit.nodeId,
+      bytesBase64: unit.bytesBase64, sourceKind: unit.sourceKind, seq: unit.seq };
+  }
   return null;
 }
 
@@ -784,8 +808,12 @@ function readHandoffOf(doc: MountDoc): HandoffRead {
       || (verdict.nodeSeq !== null && !isCount(verdict.nodeSeq)) || !isString(verdict.digest)) {
       return { fact: null, rejected: 'the rebuildHandoff record holds a structurally invalid row' };
     }
+    if (verdict.sourceKind !== undefined && !isString(verdict.sourceKind)) {
+      return { fact: null, rejected: 'the rebuildHandoff record holds a structurally invalid row' };
+    }
     verdicts.push({ unitId: verdict.unitId, kind: verdict.kind, action: verdict.action,
       keepWhole: verdict.keepWhole === true,
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq as number | null, digest: verdict.digest });
   }
   const removedUnits: RebuildHandoffUnitRecord[] = [];

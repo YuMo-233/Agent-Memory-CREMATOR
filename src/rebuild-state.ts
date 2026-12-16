@@ -192,16 +192,18 @@ function originSeqOf(copy: PlannedCopy): number {
 }
 
 function unitRecordOf(unit: RebuildRemovedUnit): RebuildUnitRecord {
-  return {
-    kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId,
-    bytesBase64: Buffer.from(unit.bytes).toString('base64'),
-    ...(unit.kind === 'tool-call-arguments'
-      ? { callId: unit.callId, callOrdinal: unit.callOrdinal, toolName: unit.toolName }
-      : {
-        blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
-        stepOrdinal: unit.stepOrdinal,
-      }),
-  };
+  const bytesBase64 = Buffer.from(unit.bytes).toString('base64');
+  if (unit.kind === 'tool-call-arguments') {
+    return { kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId, bytesBase64,
+      callId: unit.callId, callOrdinal: unit.callOrdinal, toolName: unit.toolName };
+  }
+  if (unit.kind === 'assistant-reasoning') {
+    return { kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId, bytesBase64,
+      blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
+      stepOrdinal: unit.stepOrdinal };
+  }
+  return { kind: unit.kind, unitId: unit.unitId, nodeId: unit.nodeId, bytesBase64,
+    sourceKind: unit.sourceKind, seq: unit.seq };
 }
 
 function rowDigest(row: RebuildRow): string {
@@ -364,6 +366,13 @@ function removedUnitOf(removal: RebuildRemovalRecord): RebuildRemovedUnit | null
       kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
       blockOrdinals: unit.blockOrdinals ?? [], turnOrdinal: unit.turnOrdinal,
       stepOrdinal: unit.stepOrdinal,
+    };
+  }
+  if (unit.kind === 'checkpoint-card') {
+    if (unit.sourceKind === undefined || unit.seq === undefined) return null;
+    return {
+      kind: 'checkpoint-card', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
+      sourceKind: unit.sourceKind, seq: unit.seq,
     };
   }
   return null;

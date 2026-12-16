@@ -270,9 +270,15 @@ function withheldForGood(routed: readonly RebuildPendingVerdict[],
 function editOf(units: ReadonlyMap<string, RebuildRemovedUnit>,
   removal: PlannedRemoval): RebuildLedgerEdit {
   const unit = unitOf(units, removal);
-  return unit.kind === 'tool-call-arguments'
-    ? { unitId: removal.unitId, callId: unit.callId, blockOrdinals: [] }
-    : { unitId: removal.unitId, callId: null, blockOrdinals: [...unit.blockOrdinals] };
+  if (unit.kind === 'tool-call-arguments') {
+    return { unitId: removal.unitId, callId: unit.callId, blockOrdinals: [] };
+  }
+  if (unit.kind === 'assistant-reasoning') {
+    return { unitId: removal.unitId, callId: null, blockOrdinals: [...unit.blockOrdinals] };
+  }
+  // A checkpoint card is dropped whole as its own message copy: no call and
+  // no content block is edited.
+  return { unitId: removal.unitId, callId: null, blockOrdinals: [] };
 }
 
 function unitOf(units: ReadonlyMap<string, RebuildRemovedUnit>,
@@ -303,17 +309,24 @@ function removedUnitsOf(input: RebuildRepairInput): ReadonlyMap<string, RebuildR
 
 function unitOfRecord(record: RebuildUnitRecord): RebuildRemovedUnit {
   const bytes = new Uint8Array(Buffer.from(record.bytesBase64, 'base64'));
-  return record.kind === 'tool-call-arguments'
-    ? {
+  if (record.kind === 'tool-call-arguments') {
+    return {
       kind: 'tool-call-arguments', unitId: record.unitId, nodeId: record.nodeId, bytes,
       callId: record.callId ?? '', callOrdinal: record.callOrdinal ?? 0,
       toolName: record.toolName ?? null,
-    }
-    : {
+    };
+  }
+  if (record.kind === 'assistant-reasoning') {
+    return {
       kind: 'assistant-reasoning', unitId: record.unitId, nodeId: record.nodeId, bytes,
       blockOrdinals: record.blockOrdinals ?? [], turnOrdinal: record.turnOrdinal ?? 0,
       stepOrdinal: record.stepOrdinal ?? 0,
     };
+  }
+  return {
+    kind: 'checkpoint-card', unitId: record.unitId, nodeId: record.nodeId, bytes,
+    sourceKind: record.sourceKind ?? '', seq: record.seq ?? 0,
+  };
 }
 
 export interface RebuildRepairSession extends RebuildHostSession {

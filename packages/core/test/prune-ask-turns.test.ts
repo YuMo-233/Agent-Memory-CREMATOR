@@ -124,8 +124,8 @@ test('a kind the layout does not name is refused by name, never dropped', () => 
 
 test('the default turn order covers every unit kind the tracker mints', () => {
   assert.deepEqual([...PRUNE_ASK_TURN_KINDS],
-    ['tool-result', 'assistant-reasoning', 'tool-call-arguments']);
-  assert.equal(new Set(PRUNE_ASK_TURN_KINDS).size, 3);
+    ['tool-result', 'assistant-reasoning', 'tool-call-arguments', 'checkpoint-card']);
+  assert.equal(new Set(PRUNE_ASK_TURN_KINDS).size, 4);
 });
 
 runSuite("packages/core/test/prune-ask-turns.test.ts");

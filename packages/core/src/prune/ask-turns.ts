@@ -14,6 +14,7 @@ export const PRUNE_ASK_TURN_KINDS: readonly UnitKind[] = [
   "tool-result",
   "assistant-reasoning",
   "tool-call-arguments",
+  "checkpoint-card",
 ];
 
 export type PruneAskTurnKind = UnitKind | "all";
