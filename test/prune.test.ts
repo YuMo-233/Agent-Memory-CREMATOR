@@ -1086,7 +1086,7 @@ test('the expanded scope is off by default: the same snapshot tables one withhel
       'without a model seam the pass asks nothing');
     assert.equal(expanded.application, null, 'so no verdict is claimed');
     assert.deepEqual(expanded.withheldCount,
-      { 'tool-result': 0, 'tool-call-arguments': 0, 'assistant-reasoning': 0 },
+      { 'tool-result': 0, 'tool-call-arguments': 0, 'assistant-reasoning': 0, 'checkpoint-card': 0 },
       'no withheld verdict exists without an answer');
 
     const plans = records.records.filter(record => record['kind'] === 'prune-plan');
@@ -1234,7 +1234,7 @@ test('Branch B: three per-kind asks, then the pass\'s one correction after the f
       assert.equal(outcome.asks, 4, 'the pass reports four answered sends');
       assert.equal(outcome.application?.refused.length, 0, 'the correction recovered the row');
       assert.deepEqual(outcome.withheldCount,
-        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 1 },
+        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 1, 'checkpoint-card': 0 },
         'both scope units were judged and withheld');
 
       const byKind = (kind: string): number[] => planned.plan.askRows

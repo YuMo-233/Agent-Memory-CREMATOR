@@ -27,7 +27,7 @@ export {
 } from './envelope.js';
 export type {
   DshEnvelope, DshTranscriptItem, DshMessageItem, DshToolResultItem, DshRecordItem,
-  DshScopeItem, DshToolCallArgumentsItem, DshAssistantReasoningItem,
+  DshScopeItem, DshToolCallArgumentsItem, DshAssistantReasoningItem, DshCheckpointCardItem,
 } from './envelope.js';
 export { DshApplicationPort, createDshPort } from './port.js';
 export type { DshPortOptions, DshSessionState } from './port.js';

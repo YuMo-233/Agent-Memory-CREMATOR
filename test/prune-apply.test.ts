@@ -1520,7 +1520,7 @@ test('a withheld-only pass applies nothing, receipts nothing and keeps the id du
         { keeplines: 0, forgetall: 0, forgetlines: 0 },
         'the pass record counts no removal');
       assert.deepEqual(outcome.withheldCount,
-        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 0 },
+        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 0, 'checkpoint-card': 0 },
         'and counts the withheld verdict by kind');
 
       const withheldLines = env.records.records.filter(record =>
@@ -1593,7 +1593,7 @@ test('a keep on a scope unit is withheld, settles it, and is never re-asked', as
       'the keep is a withheld verdict, never a refusal');
       assert.equal(outcome.application?.removals.length, 0, 'and removes nothing');
       assert.deepEqual(outcome.withheldCount,
-        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 0 },
+        { 'tool-result': 0, 'tool-call-arguments': 1, 'assistant-reasoning': 0, 'checkpoint-card': 0 },
         'the record counts the keep under its kind');
       const stored = JSON.parse(readFileSync(join(root, 'sessions', env.entry.sessionId,
         PRUNE_ROUND_FILE), 'utf8')) as { withheldUnitIds?: readonly string[] };

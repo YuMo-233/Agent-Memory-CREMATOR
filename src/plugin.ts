@@ -31,6 +31,7 @@ import type {
   DshTranscriptItem,
 } from './envelope.js';
 import { isDshToolResultItem, toCoreEnvelope } from './envelope.js';
+import { checkpointCardSourceOf } from './checkpoint-card.js';
 import { dshRetentionOf } from './retention.js';
 import type { DshRetentionVerdict } from './retention.js';
 import { createDshPort } from './port.js';
@@ -241,16 +242,21 @@ function handoffFactOf(sessionId: string, handoff: RebuildHandoff): RebuildHando
     verdicts: handoff.verdicts.map(verdict => ({
       unitId: verdict.unitId, kind: verdict.kind, action: verdict.action,
       keepWhole: verdict.keepWhole === true,
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq, digest: verdict.digest })),
     removedUnits: [...handoff.removedUnits.values()].map(unit => ({
       ...(unit.kind === 'tool-call-arguments'
         ? { kind: 'tool-call-arguments' as const, unitId: unit.unitId, nodeId: unit.nodeId,
           bytesBase64: Buffer.from(unit.bytes).toString('base64'), callId: unit.callId,
           callOrdinal: unit.callOrdinal, toolName: unit.toolName }
-        : { kind: 'assistant-reasoning' as const, unitId: unit.unitId, nodeId: unit.nodeId,
-          bytesBase64: Buffer.from(unit.bytes).toString('base64'),
-          blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
-          stepOrdinal: unit.stepOrdinal }),
+        : unit.kind === 'assistant-reasoning'
+          ? { kind: 'assistant-reasoning' as const, unitId: unit.unitId, nodeId: unit.nodeId,
+            bytesBase64: Buffer.from(unit.bytes).toString('base64'),
+            blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
+            stepOrdinal: unit.stepOrdinal }
+          : { kind: 'checkpoint-card' as const, unitId: unit.unitId, nodeId: unit.nodeId,
+            bytesBase64: Buffer.from(unit.bytes).toString('base64'),
+            sourceKind: unit.sourceKind, seq: unit.seq }),
     })),
   };
 }
@@ -262,15 +268,19 @@ function handoffOfFact(fact: RebuildHandoffFact): RebuildHandoff {
     removedUnits.set(unit.unitId, unit.kind === 'tool-call-arguments'
       ? { kind: 'tool-call-arguments', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
         callId: unit.callId, callOrdinal: unit.callOrdinal, toolName: unit.toolName }
-      : { kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
-        blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
-        stepOrdinal: unit.stepOrdinal });
+      : unit.kind === 'assistant-reasoning'
+        ? { kind: 'assistant-reasoning', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
+          blockOrdinals: unit.blockOrdinals, turnOrdinal: unit.turnOrdinal,
+          stepOrdinal: unit.stepOrdinal }
+        : { kind: 'checkpoint-card', unitId: unit.unitId, nodeId: unit.nodeId, bytes,
+          sourceKind: unit.sourceKind, seq: unit.seq });
   }
   return {
     verdicts: fact.verdicts.map(verdict => ({
       unitId: verdict.unitId, kind: verdict.kind as RebuildPendingVerdict['kind'],
       action: verdict.action as RebuildPendingVerdict['action'],
       ...(verdict.keepWhole ? { keepWhole: true } : {}),
+      ...(verdict.sourceKind === undefined ? {} : { sourceKind: verdict.sourceKind }),
       nodeSeq: verdict.nodeSeq, digest: verdict.digest })),
     removedUnits,
   };
@@ -1307,6 +1317,28 @@ export function surfaceTranscript(session: DshMountSession, options: {
       turnOrdinal: at.turn, stepOrdinal: at.step,
       ...toolCallIds.length > 0 ? { toolCallIds } : {},
       ...provenance === null ? {} : { provenance } });
+    // A replacement checkpoint card is tableable under the expanded scope as a
+    // scope node of its own (never the surface message itself): a `user/message`
+    // that replaced a range and declares a non-user source kind, or a rebuild
+    // copy of one (our own `source.crematorCopy` marker on an append row).
+    // Append-origin messages (host-injected context, user replies) and
+    // CREMATOR's own receipts/folds/summaries are not cards.
+    const cardSourceKind = role === 'user'
+      ? checkpointCardSourceOf(message, event.surfaceOp) : null;
+    if (cardSourceKind !== null) {
+      const id = `dsh:${sessionId}:checkpoint:${String(origin)}`;
+      if (!scopeSeen.has(id)) {
+        scopeSeen.add(id);
+        scopeItems.push({ id, role: 'user', kind: 'checkpoint-card',
+          parentMessageId: messageNodeId, sourceKind: cardSourceKind,
+          bytes: new TextEncoder().encode(textOf(content)),
+          turnOrdinal: at.turn, stepOrdinal: at.step });
+      }
+    }
+    // ADR-0079: the same message yields at most one reasoning item and one
+    // arguments item per call it declares. Both name this message as parent and
+    // stay out of `items`; `textOf` above keeps its result-only behavior, so the
+    // message's own bytes never carry reasoning.
     if (role === 'assistant') {
       const reasoning = resendableReasoningOf(message);
       if (reasoning !== null) {
@@ -2593,7 +2625,8 @@ const hijackLockJournaled = new Map<string, number>();
       || options.rebuildHandoffs === undefined) return;
     const scopeItems = new Map(entry.port.scopeTranscript()
       .filter(item => item.kind === 'tool-call-arguments'
-        || item.kind === 'assistant-reasoning')
+        || item.kind === 'assistant-reasoning'
+        || item.kind === 'checkpoint-card')
       .map(item => [item.id, item]));
     const shownOrdinal = new Map<string, number>();
     for (const table of passOutcome.plan.tables) {
@@ -2603,7 +2636,8 @@ const hijackLockJournaled = new Map<string, number>();
     const removedUnits = new Map<string, RebuildRemovedUnit>();
     for (const verdict of passOutcome.application.withheld ?? []) {
       if (verdict.kind !== 'tool-call-arguments'
-        && verdict.kind !== 'assistant-reasoning') continue;
+        && verdict.kind !== 'assistant-reasoning'
+        && verdict.kind !== 'checkpoint-card') continue;
       const unit = passOutcome.plan.units.find(given => given.id === verdict.unitId);
       const item = unit === undefined ? undefined : scopeItems.get(unit.nodeId);
       if (unit === undefined || item === undefined) continue;
@@ -2614,6 +2648,8 @@ const hijackLockJournaled = new Map<string, number>();
       verdicts.push({ unitId: verdict.unitId, kind: verdict.kind,
         action: verdict.action,
         keepWhole: verdict.keepWhole,
+        ...(verdict.kind === 'checkpoint-card' && item.kind === 'checkpoint-card'
+          ? { sourceKind: item.sourceKind } : {}),
         nodeSeq: Number.isSafeInteger(seq) ? seq : null,
         digest: sha256Sync(bytes) });
       if (verdict.action === 'forgetall') {
@@ -2622,9 +2658,13 @@ const hijackLockJournaled = new Map<string, number>();
             bytes, callId: item.callId,
             callOrdinal: shownOrdinal.get(verdict.unitId) ?? 1,
             toolName: item.toolName ?? null }
-          : { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
-            bytes, blockOrdinals: [...item.blockOrdinals],
-            turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal });
+          : item.kind === 'assistant-reasoning'
+            ? { kind: 'assistant-reasoning', unitId: verdict.unitId, nodeId: unit.nodeId,
+              bytes, blockOrdinals: [...item.blockOrdinals],
+              turnOrdinal: item.turnOrdinal, stepOrdinal: item.stepOrdinal }
+            : { kind: 'checkpoint-card', unitId: verdict.unitId, nodeId: unit.nodeId,
+              bytes, sourceKind: item.sourceKind,
+              seq: Number.isSafeInteger(seq) ? seq : 0 });
       }
     }
     if (verdicts.length === 0) return;
@@ -5038,7 +5078,18 @@ function rebuildLogOf(session: DshMountSession): RebuildLogRead {
         : isRecord(data['message']) ? data['message'] : null;
       if (message === null) continue;
       const content = Array.isArray(message['content']) ? message['content'] : [];
-      nodes.push({ type: event.type, seq, visible, contentBlocks: content.length });
+      // A replacement checkpoint card carries its source kind and text digest,
+      // so a `checkpoint-card` verdict resolves to this exact surface node
+      // (never an ordinary user message, append-origin, or CREMATOR's own
+      // receipt/fold/summary). The same predicate harvest uses decides.
+      const cardSourceKind = visible && event.type === 'user/message'
+        ? checkpointCardSourceOf(message, event.surfaceOp) : null;
+      const checkpoint = cardSourceKind === null
+        ? null
+        : { sourceKind: cardSourceKind,
+            digest: sha256Sync(new TextEncoder().encode(textOf(content))) };
+      nodes.push({ type: event.type, seq, visible, contentBlocks: content.length,
+        ...(checkpoint === null ? {} : { checkpoint }) });
       if (event.type === 'user/message') {
         origins.set(seq, { seq, type: 'user/message', message: message as RebuildMessage });
         continue;

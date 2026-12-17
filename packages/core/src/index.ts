@@ -8,7 +8,7 @@ export type {
 export type {
   ToolEvidence, PathEvidence, TranscriptNodeBase, MessageNode, MessageProvenance,
   ToolResultNode, RacoonsRecordNode, ToolCallArgumentsNode, AssistantReasoningNode,
-  TranscriptNode, ColdBoundary, CacheState,
+  CheckpointCardNode, TranscriptNode, ColdBoundary, CacheState,
   FreshZone, RetentionEvidence, SessionSnapshot, CapabilityFlags, Clock,
   PathCoverageFact,
 } from './types/transcript.js';

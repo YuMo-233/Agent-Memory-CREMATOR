@@ -3,7 +3,8 @@ import type { Episode } from "../episodes/types.js";
 import type { PrunePlanGrammar } from "../config.js";
 import type { NodeId, UnitId } from "../types/identity.js";
 import type {
-  AssistantReasoningNode, ToolCallArgumentsNode, ToolResultNode, TranscriptNode,
+  AssistantReasoningNode, CheckpointCardNode, ToolCallArgumentsNode, ToolResultNode,
+  TranscriptNode,
 } from "../types/transcript.js";
 import type { ProcessingUnit } from "../units/types.js";
 import { holdsFileBytes, writtenAfterRead } from "../units/invalidation.js";
@@ -108,9 +109,14 @@ export function planPrunePass(input: PrunePassInput): PrunePassPlan {
 
   const items: PruneAskItem[] = [];
   const judgedWithheld = input.withheldUnitIds;
-  const scopeNodeById = new Map<NodeId, ToolCallArgumentsNode | AssistantReasoningNode>();
+  // The scope node each scope unit quotes (ADR-0079). Keyed by node id so a
+  // mixed transcript still resolves each unit to its own bytes; a unit whose
+  // node the caller did not supply is still asked, with a `missing-node` anchor.
+  const scopeNodeById = new Map<NodeId,
+    ToolCallArgumentsNode | AssistantReasoningNode | CheckpointCardNode>();
   for (const node of input.scopeNodes ?? []) {
-    if ((node.kind === "tool-call-arguments" || node.kind === "assistant-reasoning")
+    if ((node.kind === "tool-call-arguments" || node.kind === "assistant-reasoning"
+      || node.kind === "checkpoint-card")
       && !scopeNodeById.has(node.id)) {
       scopeNodeById.set(node.id, node);
     }

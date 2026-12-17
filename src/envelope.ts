@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type {
-  AssistantReasoningNode, ByteRange, MessageNode, MessageProvenance, RacoonsRecordNode,
-  ToolCallArgumentsNode, ToolEvidence, ToolResultNode, TranscriptNode,
+  AssistantReasoningNode, ByteRange, CheckpointCardNode, MessageNode, MessageProvenance,
+  RacoonsRecordNode, ToolCallArgumentsNode, ToolEvidence, ToolResultNode, TranscriptNode,
 } from '@cremator/core';
 import { deriveToolEvidence } from './evidence.js';
 import type { DshEvidenceInput } from './evidence.js';
@@ -50,14 +50,33 @@ export interface DshAssistantReasoningItem extends DshItemBase {
   readonly blockOrdinals: readonly number[];
 }
 
-export type DshScopeItem = DshToolCallArgumentsItem | DshAssistantReasoningItem;
+/**
+ * One replacement checkpoint card on the surface as its own scope item: a
+ * `user/message` whose `surfaceOp` replaced a range (not an append) and whose
+ * declared `source.kind` is not `user`. `bytes` are the card's visible text;
+ * the card's surface message node stays in the transcript, named by
+ * `parentMessageId`.
+ */
+export interface DshCheckpointCardItem extends DshItemBase {
+  readonly role: 'user';
+  readonly kind: 'checkpoint-card';
+  readonly parentMessageId: string;
+  readonly sourceKind: string;
+}
+
+/** The node kinds that live in `SessionSnapshot.scopeNodes`, never in `nodes`. */
+export type DshScopeItem =
+  | DshToolCallArgumentsItem
+  | DshAssistantReasoningItem
+  | DshCheckpointCardItem;
 
 export type DshTranscriptItem =
   | DshMessageItem
   | DshToolResultItem
   | DshRecordItem
   | DshToolCallArgumentsItem
-  | DshAssistantReasoningItem;
+  | DshAssistantReasoningItem
+  | DshCheckpointCardItem;
 
 export interface DshEnvelope<N extends TranscriptNode = TranscriptNode> {
   readonly node: N;
@@ -72,18 +91,28 @@ function isReasoningItem(item: DshTranscriptItem): item is DshAssistantReasoning
   return item.kind === 'assistant-reasoning';
 }
 
+function isCheckpointCardItem(item: DshTranscriptItem): item is DshCheckpointCardItem {
+  return item.kind === 'checkpoint-card';
+}
+
+/**
+ * A transcript item that is a tool RESULT. After ADR-0079 `role === 'tool'`
+ * alone names two item kinds, so every result lane narrows through this guard:
+ * an arguments item has no `toolName`, `input` or `hostData`, and reading one
+ * through a result shape would crash or invent facts.
+ */
 export function isDshToolResultItem(item: DshTranscriptItem): item is DshToolResultItem {
   return item.role === 'tool' && !isArgumentsItem(item);
 }
 
 function isMessageItem(item: DshTranscriptItem): item is DshMessageItem {
-  return !isArgumentsItem(item) && !isReasoningItem(item) && item.role !== 'tool'
-    && typeof item['recordId'] !== 'string';
+  return !isArgumentsItem(item) && !isReasoningItem(item) && !isCheckpointCardItem(item)
+    && item.role !== 'tool' && typeof item['recordId'] !== 'string';
 }
 
 function isRecordItem(item: DshTranscriptItem): item is DshRecordItem {
-  return !isArgumentsItem(item) && !isReasoningItem(item) && item.role !== 'tool'
-    && typeof item['recordId'] === 'string';
+  return !isArgumentsItem(item) && !isReasoningItem(item) && !isCheckpointCardItem(item)
+    && item.role !== 'tool' && typeof item['recordId'] === 'string';
 }
 
 export function toCoreEnvelope(item: DshToolResultItem, index: number): DshEnvelope<ToolResultNode>;
@@ -91,6 +120,8 @@ export function toCoreEnvelope(item: DshToolCallArgumentsItem, index: number):
   DshEnvelope<ToolCallArgumentsNode>;
 export function toCoreEnvelope(item: DshAssistantReasoningItem, index: number):
   DshEnvelope<AssistantReasoningNode>;
+export function toCoreEnvelope(item: DshCheckpointCardItem, index: number):
+  DshEnvelope<CheckpointCardNode>;
 export function toCoreEnvelope(item: DshTranscriptItem, index: number): DshEnvelope;
 export function toCoreEnvelope(item: DshTranscriptItem, index: number): DshEnvelope {
   const bytes = new Uint8Array(item.bytes);
@@ -104,6 +135,10 @@ export function toCoreEnvelope(item: DshTranscriptItem, index: number): DshEnvel
   if (isReasoningItem(item)) {
     return { passthrough, node: { ...base, kind: 'assistant-reasoning',
       parentMessageNodeId: item.parentMessageId, blockOrdinals: [...item.blockOrdinals] } };
+  }
+  if (isCheckpointCardItem(item)) {
+    return { passthrough, node: { ...base, kind: 'checkpoint-card',
+      sourceKind: item.sourceKind, parentMessageNodeId: item.parentMessageId } };
   }
   if (item.role === 'tool') {
     const source = { nodeId: item.id, sha256: base.sha256, byteLength: base.byteLength };
@@ -150,6 +185,16 @@ export function fromCoreEnvelope(envelope: DshEnvelope): DshTranscriptItem {
         ? { evidence: structuredClone(node.evidence) } : {}),
       ...(owned.embeddedRecords !== undefined || node.embeddedRecords.length > 0
         ? { embeddedRecords: structuredClone(node.embeddedRecords) } : {}) };
+  }
+  if (node.kind === 'checkpoint-card') {
+    // The source kind and the card's own message are identity, not payload: a
+    // changed kind would relabel the card's producer and a changed parent
+    // would name a message the bytes never lived in.
+    if (!isCheckpointCardItem(owned) || owned.sourceKind !== node.sourceKind
+      || owned.parentMessageId !== node.parentMessageNodeId) {
+      throw new Error('Checkpoint card identity changed');
+    }
+    return { ...owned, bytes: new Uint8Array(node.bytes) };
   }
   if (node.kind === 'message') {
     if (!isMessageItem(owned) || owned.role !== node.role

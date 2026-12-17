@@ -1,7 +1,7 @@
 
 import type { NodeId, UnitId } from "../types/identity.js";
 import type {
-  AssistantReasoningNode, ToolCallArgumentsNode, ToolResultNode,
+  AssistantReasoningNode, CheckpointCardNode, ToolCallArgumentsNode, ToolResultNode,
 } from "../types/transcript.js";
 import type { ProcessingUnit } from "../units/types.js";
 import { ENTRY_ASK_MIN_QUOTE_LINES, quoteCountOf } from "../rules/anchors.js";
@@ -17,7 +17,15 @@ export type {
   NextTableOptions, PruneAskRow, PruneAskTable,
 } from "./ask-message.js";
 
-export type PruneScopeNode = ToolCallArgumentsNode | AssistantReasoningNode;
+/**
+ * The node kinds that live in `SessionSnapshot.scopeNodes` (ADR-0079): one
+ * call's argument payload, one assistant turn's resendable reasoning, and one
+ * replacement checkpoint card on the surface.
+ */
+export type PruneScopeNode =
+  | ToolCallArgumentsNode
+  | AssistantReasoningNode
+  | CheckpointCardNode;
 
 export interface PruneAskItem {
   readonly unit: ProcessingUnit;
@@ -45,6 +53,16 @@ function kindOptionsOf(
       return {
         oneLineBody: true,
         callFacts: { toolName: "reasoning" },
+        ...(item.node === undefined ? {} : {
+          rowDetail: {
+            turnOrdinal: item.node.turnOrdinal,
+            stepOrdinal: item.node.stepOrdinal,
+          } satisfies PruneRowDetail,
+        }),
+      };
+    case "checkpoint-card":
+      return {
+        callFacts: { toolName: item.callFacts?.toolName ?? "checkpoint" },
         ...(item.node === undefined ? {} : {
           rowDetail: {
             turnOrdinal: item.node.turnOrdinal,
