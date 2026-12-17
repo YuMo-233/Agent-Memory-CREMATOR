@@ -17,6 +17,7 @@ export interface FoldCounts {
   readonly user: number;
   readonly skill: number;
   readonly folded: number;
+  readonly checkpoint: number;
   readonly kept: number;
   readonly action: number;
 }
@@ -238,11 +239,24 @@ function isCrematorFoldSourceOf(
   return source?.['kind'] === 'compact-checkpoint'
     && source['plugin'] === 'cremator' && source['form'] === 'fold';
 }
+/**
+ * Whether a surface event replaces an existing range (a replacement card)
+ * rather than appending at the surface tail. Only replacements are context
+ * checkpoints: append-origin user/messages include runtime context injected
+ * by the host (todo reminders, working-directory notices, user replies), and
+ * keep the existing skip behavior.
+ */
+function isReplacementEvent(ev: Record<string, unknown>): boolean {
+  const op = ev['surfaceOp'];
+  return op !== undefined && op !== 'append';
+}
+
 export function foldItemsOf(
   session: TieredFoldSession,
   shadowedSeqs: readonly number[],
   copyOriginBySeq?: ReadonlyMap<number, number>,
   keptNodeIds?: ReadonlySet<string>,
+  carryCheckpoints = true,
 ): FoldItem[] {
   const toolResultTextByCallId = new Map<string, string>();
   const receiptedCallIds = new Set<string>();
@@ -546,12 +560,19 @@ export function foldItemsOf(
     if (ev['type'] === 'user/message') {
       const message = messageOfEvent(session, ev);
       const sourceKind = sourceKindOfUser(ev, message);
+      const text = textOfContent(message?.['content']);
+      if (text.trim() === '') continue;
       if (sourceKind === 'user') {
-        const text = textOfContent(message?.['content']);
-        if (text.trim() !== '') items.push({ kind: 'user', text });
-      } else if (sourceKind === 'cremator-folded' || isCrematorFoldSourceOf(ev, message)) {
-        const text = textOfContent(message?.['content']);
-        if (text.trim() !== '') items.push({ kind: 'folded', text });
+        items.push({ kind: 'user', text });
+      } else if (sourceKind === 'cremator-folded'
+        || sourceKind === 'cremator-summary'
+        || isCrematorFoldSourceOf(ev, message)) {
+        items.push({ kind: 'folded', text });
+      } else if (carryCheckpoints && isReplacementEvent(ev)) {
+        // A replacement card from the host or another compactor (its source
+        // kind names the producer). Carry its text into the fold under that
+        // kind so shadowing the card does not silently drop what it says.
+        items.push({ kind: 'checkpoint', label: sourceKind ?? 'unknown', text });
       }
     }
   }
@@ -564,13 +585,16 @@ export function foldTextOf(
   shadowedSeqs: readonly number[],
   copyOriginBySeq?: ReadonlyMap<number, number>,
   keptNodeIds?: ReadonlySet<string>,
+  carryCheckpoints = true,
 ): { readonly text: string; readonly counts: FoldCounts } {
-  const items = foldItemsOf(session, shadowedSeqs, copyOriginBySeq, keptNodeIds);
+  const items = foldItemsOf(session, shadowedSeqs, copyOriginBySeq, keptNodeIds,
+    carryCheckpoints);
   let reasoning = 0;
   let assistant = 0;
   let user = 0;
   let skill = 0;
   let folded = 0;
+  let checkpoint = 0;
   let kept = 0;
   let action = 0;
   for (const item of items) {
@@ -580,12 +604,13 @@ export function foldTextOf(
       case 'user': user += 1; break;
       case 'skill': skill += 1; break;
       case 'folded': folded += 1; break;
+      case 'checkpoint': checkpoint += 1; break;
       case 'kept': kept += 1; break;
       case 'action': action += 1; break;
     }
   }
   return {
     text: renderFoldedContext(items),
-    counts: { reasoning, assistant, user, skill, folded, kept, action },
+    counts: { reasoning, assistant, user, skill, folded, checkpoint, kept, action },
   };
 }

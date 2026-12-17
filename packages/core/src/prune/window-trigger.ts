@@ -85,6 +85,13 @@ export interface TieredCompactionConfig {
   readonly t2PostPassRatio: number;
   readonly tierLineRatio: number;
   readonly keepReasoningTurns: number;
+  /**
+   * Carry the text of a non-user `user/message` surface checkpoint (a card
+   * another compactor or the host wrote as a replacement) into the T2 fold
+   * instead of dropping it when the fold shadows the card. Shipped `true`;
+   * absent also means `true`.
+   */
+  readonly carryCheckpoints?: boolean;
 }
 
 export interface TriggerPolicyOverrides {
@@ -101,6 +108,7 @@ export const DEFAULT_TIERED_COMPACTION: TieredCompactionConfig = Object.freeze({
   t2PostPassRatio: 0.4,
   tierLineRatio: 0.4,
   keepReasoningTurns: 20,
+  carryCheckpoints: true,
 });
 
 export type BaselineReason = 'pass' | 'post-t1' | 'post-t2' | 'cold' | null;
