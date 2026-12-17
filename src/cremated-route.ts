@@ -1,10 +1,11 @@
+import { existsSync } from 'node:fs';
 import type { SessionId } from '@cremator/core';
 import type { RacoonsMount } from './plugin.js';
 import type { AppliedByteCounts } from './cremated-bytes.js';
 import { formatNetByteSize, readAppliedByteCounts } from './cremated-bytes.js';
 import type { CrematedTierSums } from './prune-round-store.js';
 import { readCrematedTierRead } from './prune-round-store.js';
-import { resolveSessionStorage } from './storage.js';
+import { openLedger, resolveSessionStorage } from './storage.js';
 
 export const CREMATED_ROUTE_PATH = '/cremator/cremated';
 
@@ -28,6 +29,23 @@ interface CrematedWebServer {
 const ZERO_TIER_SUMS: CrematedTierSums = Object.freeze({
   shadowed: 0, replacement: 0, superseded: 0, removals: 0,
 });
+
+const COLD_READ_CLOCK = { nowMs: () => Date.now() };
+
+async function storedAppliedCounts(mount: RacoonsMount,
+  sessionId: string): Promise<AppliedByteCounts | null> {
+  const root = mount.storageRoot;
+  if (typeof root !== 'string' || root.length === 0) return null;
+  let target;
+  try { target = resolveSessionStorage(root, sessionId); } catch { return null; }
+  if (!existsSync(target.databasePath)) return null;
+  const ledger = await openLedger(target, COLD_READ_CLOCK);
+  try {
+    return await readAppliedByteCounts(ledger, sessionId as SessionId);
+  } finally {
+    await ledger.close().catch(() => {});
+  }
+}
 
 interface CrematedCounts {
   readonly removedBytes: number;
@@ -96,9 +114,10 @@ export async function handleCrematedRequest(mount: RacoonsMount, request: Reques
     const sessionId = new URL(request.url).searchParams.get('session');
     if (sessionId === null || sessionId === '') return jsonResponse(null);
     const entry = mount.sessions.get(sessionId);
-    if (entry === undefined) return jsonResponse(null);
-    const counts: AppliedByteCounts = await readAppliedByteCounts(
-      entry.ledger, sessionId as SessionId);
+    const counts: AppliedByteCounts | null = entry === undefined
+      ? await storedAppliedCounts(mount, sessionId)
+      : await readAppliedByteCounts(entry.ledger, sessionId as SessionId);
+    if (counts === null) return jsonResponse(null);
     const tiers = tierSumsOf(mount, sessionId);
     return jsonResponse({
       ...counts, t2: tiers.t2, t3: tiers.t3, carrierPartial: tiers.partial,

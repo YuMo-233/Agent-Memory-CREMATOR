@@ -198,3 +198,65 @@ test('T2 fold still counts one action item and renders the PTC line in folded te
   assert.equal(fold.counts.user, 1);
   assert.ok(fold.text.includes('called tool: run_code (read file: a.ts)'));
 });
+
+test('T2 fold keeps an assistant plain-text reply when reasoning is empty', () => {
+  const events = [
+    ev('assistant/message', {
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: '' },
+          { type: 'text', text: 'The answer is 42.' },
+        ],
+      },
+    }),
+  ];
+  const items = foldItemsOf(sessionOf(events), [0]);
+  assert.deepEqual(items, [{ kind: 'assistant', text: 'The answer is 42.' }]);
+  const fold = foldTextOf(sessionOf(events), [0]);
+  assert.equal(fold.counts.assistant, 1);
+  assert.ok(fold.text.includes('[assistant]\nThe answer is 42.'));
+});
+
+test('T2 fold keeps reasoning and an assistant plain-text reply together', () => {
+  const events = [
+    ev('assistant/message', {
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'Think first.' },
+          { type: 'text', text: 'I will read the file.' },
+        ],
+      },
+    }),
+  ];
+  assert.deepEqual(foldItemsOf(sessionOf(events), [0]), [
+    { kind: 'reasoning', text: 'Think first.' },
+    { kind: 'assistant', text: 'I will read the file.' },
+  ]);
+  assert.equal(foldTextOf(sessionOf(events), [0]).counts.assistant, 1);
+});
+
+test('T2 fold keeps reasoning, an assistant plain-text reply, and its tool-call action line', () => {
+  const events = [
+    ev('assistant/message', {
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'Think first.' },
+          { type: 'text', text: 'I will read the file.' },
+          { type: 'tool-call', id: 'c1', name: 'read', arguments: '{"file_path":"src/a.ts"}' },
+        ],
+      },
+    }),
+  ];
+  assert.deepEqual(foldItemsOf(sessionOf(events), [0]), [
+    { kind: 'reasoning', text: 'Think first.' },
+    { kind: 'assistant', text: 'I will read the file.' },
+    { kind: 'action', line: 'read file: src/a.ts' },
+  ]);
+  const fold = foldTextOf(sessionOf(events), [0]);
+  assert.equal(fold.counts.reasoning, 1);
+  assert.equal(fold.counts.assistant, 1);
+  assert.equal(fold.counts.action, 1);
+});

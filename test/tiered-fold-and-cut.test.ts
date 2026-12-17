@@ -427,6 +427,7 @@ describe('foldItemsOf and foldTextOf', () => {
     const { text, counts } = foldTextOf(session, shadowed);
     assert.deepEqual(counts, {
       reasoning: 2,
+      assistant: 0,
       user: 1,
       skill: 1,
       folded: 1,

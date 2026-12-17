@@ -4,6 +4,7 @@ import type {
   DshLlmChunk, DshLlmStreamOptions, DshMountEvent, DshMountSession,
 } from '../src/plugin.js';
 import { createRacoonsMount, resolvePluginConfig, resolveStorage } from '../src/plugin.js';
+import { ESTIMATE_MESSAGE } from './support/fake-session.js';
 
 const ROUTE = { provider: 'p', model: 'm' };
 const CARD_NAME = 'Cremating memory trash';
@@ -23,6 +24,8 @@ function fakeSession(id: string): FakeSession {
     get surface() { return { nodes: surfaceNodes, contentGeneration: log.length }; },
     get log() { return log; },
     eventAt: (seq: number) => log[seq],
+    deriveEventMessage: (event: unknown) =>
+      (event as { data?: { message?: unknown } } | undefined)?.data?.message,
     append(type: string, data: unknown, options: Record<string, unknown> = {}) {
       const seq = log.length;
       const surfaceOp = options['surfaceOp'];
@@ -169,7 +172,8 @@ test('ISSUE-404: a prune pass with zero ask rows says no ask was sent', async ()
     const pair = cardPair(session);
     const done = pair.done.data as { kind: string; text: string };
     assert.equal(done.kind, 'success', 'the pass did run');
-    assert.match(done.text, /no ask was sent/u, 'the text names the truth');
+    assert.equal(done.text, 'cremation pass: no ask was sent; nothing removed',
+      'the card names the truth and its removal result');
   } finally {
     await mount.close();
   }
@@ -188,7 +192,7 @@ test('the bulk prune pass rides the same card, and closes it on a dead stream', 
       config: resolvePluginConfig({ barBytes: 64, capBytes: 1 << 20,
         episodeNoNewPathSteps: null, contextWindowTokens: 1_000_000 }),
       storage: resolveStorage(undefined), journal: () => {},
-      llm: scenario.llm as never, judgeRoute: ROUTE,
+      llm: scenario.llm as never, judgeRoute: ROUTE, estimateMessage: ESTIMATE_MESSAGE,
     });
     try {
       landResult(session, BODY);
@@ -201,9 +205,55 @@ test('the bulk prune pass rides the same card, and closes it on a dead stream', 
       assert.ok(outcome !== null, `${scenario.name}: the pass ran`);
       assert.ok(scenario.llm.calls.length >= 1, `${scenario.name}: the ask left the seam`);
       const pair = cardPair(session);
-      assert.equal((pair.done.data as { kind: string }).kind, scenario.kind,
+      const done = pair.done.data as { kind: string; text: string };
+      assert.equal(done.kind, scenario.kind,
         `${scenario.name}: the card settles ${scenario.kind}`);
+      if (scenario.kind === 'success') {
+        assert.match(done.text, /^cremation ask settled; 1 result removed, \d+ bytes removed$/u,
+          `${scenario.name}: the card carries its removal result`);
+      } else {
+        assert.equal(done.text, 'the model left rows undecided; nothing removed',
+          `${scenario.name}: the card carries the failed status and no removals`);
+      }
       assertLogOnly(session, pair);
+    } finally {
+      await mount.close();
+    }
+  }
+});
+
+test('an ask that forgets nothing still closes with nothing removed', async () => {
+  const scenarios = [
+    { name: 'whole-row keeplines', id: 'session-card-prune-keep-lines',
+      config: {}, answer: '{"1":{"keeplines":[[1,640]],"summary":""}}' },
+    { name: 'keepall in the 3-option grammar', id: 'session-card-prune-keepall',
+      config: { pruneAskGrammar: '3option' as const }, answer: '{"1":{"keepall":true}}' },
+  ];
+  for (const scenario of scenarios) {
+    const session = fakeSession(scenario.id);
+    const llm = fakeLlm(answerChunks(scenario.answer));
+    const mount = createRacoonsMount({
+      config: resolvePluginConfig({ barBytes: 64, capBytes: 1 << 20,
+        episodeNoNewPathSteps: null, contextWindowTokens: 1_000_000, ...scenario.config }),
+      storage: resolveStorage(undefined), journal: () => {},
+      llm: llm as never, judgeRoute: ROUTE, estimateMessage: ESTIMATE_MESSAGE,
+    });
+    try {
+      landResult(session, BODY);
+      mount.observeWire({ sessionId: session.id, provider: ROUTE.provider,
+        model: ROUTE.model, ...MAIN_WIRE,
+        messages: [...MAIN_WIRE.messages,
+          { role: 'tool', content: [{ type: 'text', text: BODY }] }] });
+      for (const event of session.log) mount.observe(session, event);
+      const outcome = await mount.runPrune(session);
+      assert.ok(outcome !== null, `${scenario.name}: the pass ran`);
+      assert.equal(outcome.application?.removals.length ?? 0, 0,
+        `${scenario.name}: the model kept everything`);
+      assert.equal(llm.calls.length, 1, `${scenario.name}: the ask was made`);
+      const done = cardPair(session).done.data as { kind: string; text: string };
+      assert.equal(done.kind, 'success', `${scenario.name}: the ask settled`);
+      assert.equal(done.text, 'cremation ask settled; nothing removed',
+        `${scenario.name}: the card says nothing was removed`);
     } finally {
       await mount.close();
     }

@@ -353,6 +353,7 @@ export async function applyT2Fold(input: ApplyT2FoldInput): Promise<TieredApplyR
     cutBasis: cut.cutBasis,
     keptTurns: cut.keptTurns,
     reasoningItems: counts.reasoning,
+    assistantItems: counts.assistant,
     userItems: counts.user,
     skillItems: counts.skill,
     actionItems: counts.action,

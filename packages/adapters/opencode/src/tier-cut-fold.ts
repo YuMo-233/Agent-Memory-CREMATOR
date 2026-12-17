@@ -410,6 +410,7 @@ export function planOpencodeTierCut(
 
 export interface OpencodeFoldCounts {
   readonly reasoning: number;
+  readonly assistant: number;
   readonly user: number;
   readonly skill: number;
   readonly folded: number;
@@ -563,6 +564,13 @@ export function foldOpencodeMessages(
 
     if (message.role !== 'assistant') continue;
     for (const part of contentOf(message)) {
+      if (part.type === 'text') {
+        const text = part['text'];
+        if (typeof text === 'string' && text.trim() !== '') {
+          items.push({ kind: 'assistant', text });
+        }
+        continue;
+      }
       if (part.type === 'reasoning') {
         const text = part['text'];
         if (typeof text === 'string' && text.trim() !== '') {
@@ -614,6 +622,7 @@ export function foldOpencodeMessages(
   }
 
   let reasoning = 0;
+  let assistant = 0;
   let user = 0;
   let skill = 0;
   let folded = 0;
@@ -622,6 +631,7 @@ export function foldOpencodeMessages(
   for (const item of items) {
     switch (item.kind) {
       case 'reasoning': reasoning += 1; break;
+      case 'assistant': assistant += 1; break;
       case 'user': user += 1; break;
       case 'skill': skill += 1; break;
       case 'folded': folded += 1; break;
@@ -632,6 +642,6 @@ export function foldOpencodeMessages(
 
   return {
     text: renderFoldedContext(items),
-    counts: { reasoning, user, skill, folded, action, kept },
+    counts: { reasoning, assistant, user, skill, folded, action, kept },
   };
 }

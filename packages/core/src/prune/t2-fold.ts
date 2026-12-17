@@ -1,6 +1,7 @@
 
 export type FoldItem =
   | { readonly kind: 'reasoning'; readonly text: string }
+  | { readonly kind: 'assistant'; readonly text: string }
   | { readonly kind: 'user'; readonly text: string }
   | { readonly kind: 'skill'; readonly name: string; readonly text: string }
   | { readonly kind: 'folded'; readonly text: string }
@@ -8,12 +9,14 @@ export type FoldItem =
   | { readonly kind: 'action'; readonly line: string };
 
 const FOLDED_PREAMBLE =
-  '[cremator-folded v1] Earlier context folded: reasoning, user messages, loaded skills, and a one-line log of tool actions.';
+  '[cremator-folded v1] Earlier context folded: reasoning, assistant replies, user messages, loaded skills, and a one-line log of tool actions.';
 
 function renderFoldItem(item: FoldItem): string {
   switch (item.kind) {
     case 'reasoning':
       return `[reasoning]\n${item.text.trim()}`;
+    case 'assistant':
+      return `[assistant]\n${item.text.trim()}`;
     case 'user':
       return `[user]\n${item.text.trim()}`;
     case 'skill':

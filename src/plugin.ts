@@ -49,7 +49,8 @@ import type { PolicyTriggerView } from './policy-route.js';
 import { hostPointOf, t1TargetOf } from './host-point.js';
 import { runRecordOnlyPrune, PRUNE_COMMAND } from './prune.js';
 import type { RecordOnlyPruneOutcome } from './prune.js';
-import { CREMATE_COMMAND_NAME, createCremateCommand, cremateMarkerOf } from './cremate-command.js';
+import { CREMATE_COMMAND_NAME, createCremateCommand, cremateMarkerOf,
+  cremationRemovalText } from './cremate-command.js';
 import { CREMATE_T2_COMMAND_NAME } from './cremate-command.js';
 import { MANUAL_T2_LABEL, manualFoldSkipText } from './cremate-command.js';
 import { isOwnCompactionEvent } from './tiered-splice.js';
@@ -2637,6 +2638,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     let pruneWindowOpen = false;
     let passOutcome: RecordOnlyPruneOutcome | null = null;
     let releasedUnitIds: string[] = [];
+    let removalFeedback = cremationRemovalText(0, 0);
     let cardText: { kind: 'success' | 'error'; text: string } =
       { kind: 'error', text: 'the cremation pass did not settle' };
     passRunning.add(session.id);
@@ -2730,17 +2732,16 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         }
       }
       const planned = outcome.application?.removals.length ?? 0;
+      const landed = applied !== null && applied.status === 'applied' ? planned : 0;
+      const landedBytes = applied !== null && applied.status === 'applied'
+        ? applied.removedBytes ?? 0 : 0;
+      removalFeedback = cremationRemovalText(landed, landedBytes);
       if (outcome.refusedFor === null) {
         if (planned > 0 && applied === null) {
           note({ status: 'failed', code: 'failed',
             message: 'the apply leg produced no result' });
         } else {
-          note({
-            status: 'finished',
-            removed: applied !== null && applied.status === 'applied' ? planned : 0,
-            bytesRemoved: applied !== null && applied.status === 'applied'
-              ? applied.removedBytes ?? 0 : 0,
-          });
+          note({ status: 'finished', removed: landed, bytesRemoved: landedBytes });
         }
       }
       if (outcome.refusedFor === null && outcome.plan.askRows.length > 0) {
@@ -2749,8 +2750,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         cardText = unsettled > 0
           ? { kind: 'error', text: 'the model left rows undecided' }
           : { kind: 'success', text: 'cremation ask settled' };
-        const landed = applied !== null && applied.status === 'applied' && planned > 0;
-        if (unsettled > 0 && !landed) note({ status: 'failed', code: 'ask-refused',
+        if (unsettled > 0 && landed === 0) note({ status: 'failed', code: 'ask-refused',
           message: 'the model left rows undecided' });
       }
       if (applied !== null && applied.status !== 'applied' && applied.status !== 'unchanged') {
@@ -2844,7 +2844,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       }
       if (pruneWindowOpen) entry.pruneWindows -= 1;
       flushDeferredCompaction(entry);
-      card?.settle(cardText.kind, cardText.text);
+      card?.settle(cardText.kind, `${cardText.text}; ${removalFeedback}`);
     }
   }
 

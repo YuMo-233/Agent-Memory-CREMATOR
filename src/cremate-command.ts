@@ -120,16 +120,17 @@ export interface CremateCommandOptions {
 
 let turnOrdinal = 0;
 
+export function cremationRemovalText(removed: number, bytesRemoved: number): string {
+  if (removed === 0) return 'nothing removed';
+  return `${String(removed)} result${removed === 1 ? '' : 's'} removed, `
+    + `${String(bytesRemoved)} bytes removed`;
+}
+
 export function cremateCardFor(result: CrematePassResult): DshCommandResult {
   if (result.status === 'finished') {
-    if (result.removed === 0) {
-      return { kind: 'success', text: 'Cremation finished; nothing removed.' };
-    }
     return {
       kind: 'success',
-      text: `Cremation finished; ${String(result.removed)} result`
-        + `${result.removed === 1 ? '' : 's'} removed, `
-        + `${String(result.bytesRemoved)} bytes removed.`,
+      text: `Cremation finished; ${cremationRemovalText(result.removed, result.bytesRemoved)}.`,
     };
   }
   if (result.status === 'folded') {

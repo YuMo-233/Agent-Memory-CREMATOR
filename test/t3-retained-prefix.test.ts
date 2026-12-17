@@ -151,8 +151,8 @@ async function issue1174CCase(): Promise<void> {
       `the first hijack prices the host-metered 190,000 reading (journal: ${trace()})`);
     assert.equal(hijack[0]?.['decision'], 'write-t2',
       `the quote is good, so the fold is written (journal: ${trace()})`);
-    assert.equal(hijack[0]?.['postFoldTokens'], 135_678,
-      'the fold row prices the kept surface at 135,678 tokens');
+    assert.equal(hijack[0]?.['postFoldTokens'], 135_683,
+      'the fold row prices the kept surface at 135,683 tokens');
     assert.ok(Number(hijack[0]?.['postFoldTokens']) > 80_001,
       'the priced projection is over the 40% line (80,001): the retired dry test '
       + 'would have skipped the fold, and ADR-0129 writes it');

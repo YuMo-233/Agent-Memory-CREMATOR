@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { runSuite, test } from './support/cases.mjs';
 import type { LedgerEvent, SessionId } from '@cremator/core';
 import type { RacoonsJournalRecord, RacoonsMount } from '../src/plugin.js';
 import { resolveSessionStorage } from '../src/plugin.js';
 import { CREMATED_ROUTE_PATH, registerCrematedRoute } from '../src/cremated-route.js';
 import { PRUNE_ROUND_FILE, addCrematedSums } from '../src/prune-round-store.js';
+import { openLedger } from '../src/storage.js';
 
 const SESSION = 'session-1' as SessionId;
 
@@ -392,5 +394,55 @@ test('ADR-0107: a mixed session with one legacy rebuild stays partial and null',
   });
 });
 
-runSuite("test/cremated-route.test.ts");
+function storedCounterRows(target: ReturnType<typeof resolveSessionStorage>): void {
+  const sha = 'a'.repeat(64);
+  const db = new DatabaseSync(target.databasePath);
+  try {
+    db.prepare('INSERT INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+      'cold-intent', SESSION, 'event-cold', 'rev-0', 'entry', sha, '{}', 1);
+    const preparedEvent = { kind: 'prepared', sessionId: SESSION, eventKey: 'p-cold',
+      atMs: 1, intentId: 'cold-intent', applicationSha256: sha,
+      engine: { removedBytes: 512, generatedBytes: 64 } };
+    const appliedEvent = { kind: 'applied', sessionId: SESSION, eventKey: 'a-cold',
+      atMs: 2, receipt: { intentId: 'cold-intent', sessionId: SESSION, baseRevision: 'rev-0',
+        resultRevision: 'rev-1', applicationSha256: sha, appliedAtMs: 2 } };
+    db.prepare('INSERT INTO ledger_events VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      1, 'p-cold', SESSION, 'cold-intent', 'prepared', 1, JSON.stringify(preparedEvent));
+    db.prepare('INSERT INTO ledger_events VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      2, 'a-cold', SESSION, 'cold-intent', 'applied', 2, JSON.stringify(appliedEvent));
+  } finally { db.close(); }
+}
 
+test('ISSUE-1472: a cold session counter reads its stored ledger after eviction', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cremator-route-cold-'));
+  try {
+    const target = resolveSessionStorage(root, SESSION);
+    const seed = await openLedger(target, { nowMs: () => 1 });
+    await seed.close();
+    storedCounterRows(target);
+    const cold = { sessions: new Map(), storageRoot: root } as unknown as RacoonsMount;
+    const { route } = install(cold);
+    assert.equal(cold.sessions.size, 0, 'the session has no live mount entry');
+    const response = await route.resource(
+      new Request('http://x/cremator/cremated?session=session-1'));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      removedBytes: 512,
+      netBytes: 448,
+      partial: false,
+      display: '448 B',
+      t1: { removedBytes: 512, generatedBytes: 64, netBytes: 448 },
+      t2: { ...ZERO_TIERS, netBytes: 0 },
+      t3: { ...ZERO_TIERS, netBytes: 0 },
+    });
+    const unknown = await route.resource(
+      new Request('http://x/cremator/cremated?session=session-other'));
+    assert.deepEqual(await unknown.json(), {
+      removedBytes: null, netBytes: null, partial: false, display: '-',
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+runSuite("test/cremated-route.test.ts");

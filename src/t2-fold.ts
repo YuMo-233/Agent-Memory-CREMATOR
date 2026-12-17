@@ -13,6 +13,7 @@ export interface TieredFoldSession extends TieredCutSession {
 
 export interface FoldCounts {
   readonly reasoning: number;
+  readonly assistant: number;
   readonly user: number;
   readonly skill: number;
   readonly folded: number;
@@ -476,6 +477,12 @@ export function foldItemsOf(
         : [];
       for (const block of content) {
         if (!isRecord(block)) continue;
+        if (block['type'] === 'text' && typeof block['text'] === 'string') {
+          if (block['text'].trim() !== '') {
+            items.push({ kind: 'assistant', text: block['text'] });
+          }
+          continue;
+        }
         if (block['type'] === 'reasoning' && typeof block['text'] === 'string') {
           if (block['text'].trim() !== '') {
             items.push({ kind: 'reasoning', text: block['text'] });
@@ -560,6 +567,7 @@ export function foldTextOf(
 ): { readonly text: string; readonly counts: FoldCounts } {
   const items = foldItemsOf(session, shadowedSeqs, copyOriginBySeq, keptNodeIds);
   let reasoning = 0;
+  let assistant = 0;
   let user = 0;
   let skill = 0;
   let folded = 0;
@@ -568,6 +576,7 @@ export function foldTextOf(
   for (const item of items) {
     switch (item.kind) {
       case 'reasoning': reasoning += 1; break;
+      case 'assistant': assistant += 1; break;
       case 'user': user += 1; break;
       case 'skill': skill += 1; break;
       case 'folded': folded += 1; break;
@@ -577,6 +586,6 @@ export function foldTextOf(
   }
   return {
     text: renderFoldedContext(items),
-    counts: { reasoning, user, skill, folded, kept, action },
+    counts: { reasoning, assistant, user, skill, folded, kept, action },
   };
 }
