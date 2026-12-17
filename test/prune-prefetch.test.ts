@@ -217,7 +217,7 @@ test('prunePrefetch defaults off at 0.8 and computes the fire and prefetch targe
   assert.equal(resolved.prunePrefetch, false);
   assert.equal(resolved.prunePrefetchRatio, 0.8);
   assert.equal(resolvePluginConfig({ prunePrefetch: true }).prunePrefetch, true);
-  assert.equal(resolved.prunePrefetchWaitMs, 30_000);
+  assert.equal(resolved.prunePrefetchWaitMs, 10_000);
   assert.equal(resolvePluginConfig({ prunePrefetchWaitMs: 0 }).prunePrefetchWaitMs, 0);
   assert.equal(resolvePluginConfig({ prunePrefetchWaitMs: 12_000 }).prunePrefetchWaitMs, 12_000);
   assert.throws(() => resolvePluginConfig({ prunePrefetchWaitMs: -1 }), /prunePrefetchWaitMs/);

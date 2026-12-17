@@ -807,7 +807,7 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
     prunePrefetchRatio = rawPrefetchRatio;
   }
   const rawPrefetchWaitMs = config.prunePrefetchWaitMs;
-  let prunePrefetchWaitMs = 30_000;
+  let prunePrefetchWaitMs = 10_000;
   if (rawPrefetchWaitMs !== undefined) {
     if (!isCount(rawPrefetchWaitMs)) {
       throw new Error('cremator: prunePrefetchWaitMs must be a non-negative safe integer');
