@@ -163,6 +163,7 @@ export interface RacoonsPluginConfig {
   readonly pruneAskTurns?: PruneAskTurns;
   readonly prunePrefetch?: boolean;
   readonly prunePrefetchRatio?: number;
+  readonly prunePrefetchWaitMs?: number;
   readonly minCutFreedBytes?: number;
   readonly anchors?: AnchorMode;
   readonly enforcement?: RacoonsEnforcement;
@@ -201,6 +202,7 @@ export interface ResolvedRacoonsConfig {
   readonly pruneAskTurns: PruneAskTurns;
   readonly prunePrefetch: boolean;
   readonly prunePrefetchRatio: number;
+  readonly prunePrefetchWaitMs: number;
   readonly tieredCompaction: TieredCompactionConfig | null;
 }
 
@@ -804,6 +806,18 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
     }
     prunePrefetchRatio = rawPrefetchRatio;
   }
+  const rawPrefetchWaitMs = config.prunePrefetchWaitMs;
+  let prunePrefetchWaitMs = 30_000;
+  if (rawPrefetchWaitMs !== undefined) {
+    if (!isCount(rawPrefetchWaitMs)) {
+      throw new Error('cremator: prunePrefetchWaitMs must be a non-negative safe integer');
+    }
+    if (rawPrefetchWaitMs > MAX_ASK_DEADLINE_MS) {
+      throw new Error('cremator: prunePrefetchWaitMs must not exceed the platform timer range '
+        + `(${String(MAX_ASK_DEADLINE_MS)} ms); a larger delay would fire at 1 ms`);
+    }
+    prunePrefetchWaitMs = rawPrefetchWaitMs;
+  }
   const minCutFreedBytes = config.minCutFreedBytes ?? 4096;
   const enforcement: unknown = config.enforcement ?? nestedEnforcementOf(config) ?? 'apply';
   const recordName = config.recordName ?? 'racoons/negation';
@@ -898,7 +912,7 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
     windowlessT1BarTokens, windowlessEscalationTokens,
     floorBytes, dedupeSupersededByReread, dedupeCallEcho,
     pruneAskGrammar, pruneAskScope, pruneAskTurns,
-    prunePrefetch, prunePrefetchRatio,
+    prunePrefetch, prunePrefetchRatio, prunePrefetchWaitMs,
     tieredCompaction,
   });
 }
@@ -1661,6 +1675,16 @@ const hijackLockJournaled = new Map<string, number>();
   const endings = new Map<string, Set<SessionEnding>>();
   const boundaries = new Map<string, Set<Promise<unknown>>>();
   let closing = false;
+  const closeAbort = new AbortController();
+  const endingAborts = new Map<string, AbortController>();
+  function endingAbortOf(sessionId: string): AbortController {
+    let controller = endingAborts.get(sessionId);
+    if (controller === undefined) {
+      controller = new AbortController();
+      endingAborts.set(sessionId, controller);
+    }
+    return controller;
+  }
   const estimateMeter = new Meter(new CharHeuristicTokenMeter());
 
   function refuseStorage(sessionId: string, failure: {
@@ -2880,23 +2904,97 @@ const hijackLockJournaled = new Map<string, number>();
       fireAt: targets.fireAt, prefetchAt: targets.prefetchAt });
   }
 
+  function awaitPrefetchWait(prefetch: PrunePrefetch, waitMs: number,
+    signal: AbortSignal | undefined, sessionId: string): Promise<'settled' | 'timeout'
+      | 'aborted' | 'closing' | 'unavailable' | 'incomplete'> {
+    if (prefetch.settlement !== null) return Promise.resolve('settled');
+    const completion = prefetch.completion;
+    if (completion === null) return Promise.resolve('unavailable');
+    const closeSignal = closeAbort.signal;
+    const endingSignal = endingAbortOf(sessionId).signal;
+    const prefetchSignal = prefetch.controller.signal;
+    if (closeSignal.aborted || endingSignal.aborted) return Promise.resolve('closing');
+    if (signal?.aborted === true) return Promise.resolve('aborted');
+    if (prefetchSignal.aborted) return Promise.resolve('incomplete');
+    return new Promise(resolve => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (outcome: 'settled' | 'timeout' | 'aborted' | 'closing'
+        | 'incomplete'): void => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        closeSignal.removeEventListener('abort', onClose);
+        endingSignal.removeEventListener('abort', onClose);
+        prefetchSignal.removeEventListener('abort', onDetach);
+        resolve(outcome);
+      };
+      const onAbort = (): void => { finish('aborted'); };
+      const onClose = (): void => { finish('closing'); };
+      const onDetach = (): void => { finish('incomplete'); };
+      timer = setTimeout(() => { finish('timeout'); }, waitMs);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      closeSignal.addEventListener('abort', onClose, { once: true });
+      endingSignal.addEventListener('abort', onClose, { once: true });
+      prefetchSignal.addEventListener('abort', onDetach, { once: true });
+      void completion.then(() => {
+        if (prefetch.settlement !== null) finish('settled');
+        else if (closeSignal.aborted || endingSignal.aborted) finish('closing');
+        else if (signal?.aborted === true) finish('aborted');
+        else finish('incomplete');
+      });
+    });
+  }
+
   async function consumePrefetch(session: DshMountSession, entry: RacoonsSessionEntry,
     consumeOptions: { readonly firedNow: boolean;
       readonly safePoint: 'step' | 'turn-end';
       readonly reading?: number | null;
       readonly billed?: boolean;
-      readonly blocked?: string | null }): Promise<{ readonly applied: boolean;
+      readonly blocked?: string | null;
+      readonly signal?: AbortSignal }): Promise<{ readonly applied: boolean;
         readonly finished: boolean }> {
     const none = { applied: false, finished: false } as const;
     const prefetch = entry.prefetch ?? null;
     if (prefetch === null) return none;
     if (prefetch.settlement === null) {
-      if (consumeOptions.firedNow) cancelPrefetch(entry, 'tier-one-fired');
-      else if (consumeOptions.blocked !== undefined && consumeOptions.blocked !== null) {
-        cancelPrefetch(entry, consumeOptions.blocked);
+      const settlementOf = (): PrefetchSettlement | null => prefetch.settlement;
+      const waitAllowed = config.prunePrefetch && consumeOptions.safePoint === 'step'
+        && consumeOptions.blocked !== 'fold-holds-t1'
+        && (consumeOptions.firedNow || consumeOptions.blocked === 'host-point')
+        && config.prunePrefetchWaitMs > 0;
+      const abortReasonOf = (): 'aborted' | 'closing' | null =>
+        closeAbort.signal.aborted || endingAbortOf(entry.sessionId).signal.aborted ? 'closing'
+          : consumeOptions.signal?.aborted === true ? 'aborted' : null;
+      let aborted = waitAllowed ? abortReasonOf() : null;
+      if (waitAllowed) {
+        const wantMs = config.prunePrefetchWaitMs;
+        const startedAt = clock.nowMs();
+        const waited = aborted === null
+          ? await awaitPrefetchWait(prefetch, wantMs, consumeOptions.signal, entry.sessionId)
+          : aborted;
+        aborted = abortReasonOf()
+          ?? (waited === 'aborted' || waited === 'closing' ? waited : null);
+        const observed = settlementOf();
+        const outcome = aborted !== null ? aborted
+          : observed !== null ? observed.status : waited;
+        journal('prune-prefetch-wait', { sessionId: entry.sessionId, round: prefetch.round,
+          reason: consumeOptions.firedNow ? 'tier-one-fired' : 'host-point',
+          wantMs, waitedMs: Math.max(0, clock.nowMs() - startedAt), outcome,
+          settledStatus: observed === null ? null : observed.status });
+        if (entry.prefetch !== prefetch) return none;
       }
-      return none;
+      if (aborted !== null || settlementOf() === null) {
+        if (consumeOptions.firedNow) cancelPrefetch(entry, 'tier-one-fired');
+        else if (consumeOptions.blocked !== undefined && consumeOptions.blocked !== null) {
+          cancelPrefetch(entry, consumeOptions.blocked);
+        }
+        return none;
+      }
     }
+    const settlement = prefetch.settlement;
+    if (settlement === null) return none;
     const currentReading = consumeOptions.reading === undefined
       ? null : consumeOptions.reading;
     const discard = (reason: string, details: Record<string, unknown> = {},
@@ -2931,14 +3029,14 @@ const hijackLockJournaled = new Map<string, number>();
     };
     // A settled refusal is classified before blocked gates so permanent reasons keep
     // their fire-point retry instead of being masked as a transient block.
-    if (prefetch.settlement.status !== 'ready') {
-      const reason = prefetch.settlement.status === 'refused'
-        ? prefetch.settlement.reason : prefetch.settlement.message;
-      const permanent = prefetch.settlement.status === 'refused'
+    if (settlement.status !== 'ready') {
+      const reason = settlement.status === 'refused'
+        ? settlement.reason : settlement.message;
+      const permanent = settlement.status === 'refused'
         && (reason === 'no-seed' || reason === 'seed-refused'
           || reason === 'not-configured' || reason === 'no-llm-service'
           || reason === 'invalid-timeout');
-      return discard(prefetch.settlement.status, { message: reason },
+      return discard(settlement.status, { message: reason },
         permanent ? 'never' : 'backoff');
     }
     // A ready prefetch is already paid for. At a host point or a fired T1 it is
@@ -2963,7 +3061,7 @@ const hijackLockJournaled = new Map<string, number>();
     }
     const blockedState = t1StateBlocked();
     if (blockedState !== null) return discard(blockedState, {}, 'backoff');
-    const outcome = prefetch.settlement.outcome;
+    const outcome = settlement.outcome;
     if (outcome.application === null) {
       return discard('no-application', {}, 'never');
     }
@@ -3702,7 +3800,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       : !entry.pruneTrigger.autoEnabled ? 'automatic-trigger-off'
       : passRunning.has(session.id) ? 'pass-running'
       : tieredSplicedSteps.get(session.id) === stepKey ? 'step-already-spliced' : null;
-    const openLock = config.tieredCompaction !== null && !manualTier2Step
+    let openLock = config.tieredCompaction !== null && !manualTier2Step
       ? hostCompactionLockOf(session) : null;
     let hostPointFire: { readonly reading: number; readonly thresholdTokens: number } | null = null;
     if (openLock !== null && hijackLockJournaled.get(session.id) !== openLock) {
@@ -3864,12 +3962,12 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     const pendingCommand = cremateMessageId === undefined
       ? undefined : cremateRequestOf(session.id, cremateMessageId);
     const commandPrune = pendingCommand !== undefined;
-    const manualRequested = pruneRequests.has(session.id) || commandPrune;
-    const passRunningHere = passRunning.has(session.id);
-    const foldHoldsTierOne = !manualRequested
+    let manualRequested = pruneRequests.has(session.id) || commandPrune;
+    let passRunningHere = passRunning.has(session.id);
+    let foldHoldsTierOne = !manualRequested
       && entry.pruneTrigger.tierTwoQueued
       && entry.pruneTrigger.stopAutoTriggerNearCompaction;
-    const hijackGateOff = config.tieredCompaction === null ? 'tiered-compaction-off'
+    let hijackGateOff = config.tieredCompaction === null ? 'tiered-compaction-off'
       : !entry.pruneTrigger.autoEnabled ? 'automatic-trigger-off'
       : !windowReady ? 'window-unknown'
       : passRunning.has(session.id) ? 'pass-running'
@@ -3877,9 +3975,9 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       : cremateMessageId !== undefined ? 'cremate-command-step'
       : retainedPrefixArmApplies(entry) ? 't3-retained-prefix-above-host-point'
       : manualRequested ? 'manual-request' : null;
-    const hostHijack = hostPointFire !== null && hijackGateOff === null
+    let hostHijack = hostPointFire !== null && hijackGateOff === null
       && openLock === null;
-    const hijackPointDue = config.tieredCompaction !== null
+    let hijackPointDue = config.tieredCompaction !== null
       && hijackGateOff === null && openLock === null
       && (hostHijack
         || (duePoint !== null && duePoint.reading >= duePoint.thresholdTokens
@@ -3901,6 +3999,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           billed: prefetchReadingBilled,
           blocked: foldHoldsTierOne ? 'fold-holds-t1'
             : hijackPointDue ? 'host-point' : null,
+          ...(signal === undefined ? {} : { signal }),
         });
         prefetchApplied = consumed.applied;
         prefetchFinished = consumed.finished;
@@ -3912,6 +4011,32 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         if (landed !== null) appendRequest = landed;
         const afterPrefetch = await entry.port.snapshot();
         estimate = measureRequest(entry, afterPrefetch, prefix);
+        // Re-read the host point against the post-apply reading instead of
+        // carrying a pre-apply probe that may already have been above the line.
+        stepHostPoint = null;
+        duePoint = null;
+        hostPointFire = null;
+        if (options.hostCompaction !== undefined && signal?.aborted !== true
+          && config.tieredCompaction !== null && !manualTier2Step
+          && entry.pruneTrigger.autoEnabled && !passRunning.has(session.id)
+          && tieredSplicedSteps.get(session.id) !== stepKey
+          && hostCompactionLockOf(session) === null) {
+          const refreshedWindow = config.contextWindowTokens !== null
+            ? config.contextWindowTokens : entry.windowTokens;
+          try {
+            const refreshed = await options.hostCompaction(session, {
+              reading: estimate.totalTokens, windowTokens: refreshedWindow,
+            }, signal);
+            if (refreshed.found && refreshed.reading >= refreshed.thresholdTokens) {
+              stepHostPoint = refreshed;
+              if (refreshed.source === 'host') duePoint = refreshed;
+              hostPointFire = { reading: refreshed.reading,
+                thresholdTokens: refreshed.thresholdTokens };
+            }
+          } catch {
+            // A failed re-probe leaves the host point cleared for this step.
+          }
+        }
       } else if (!hadPrefetch && (entry.prefetch ?? null) === null) {
         maybeStartPrefetch({
           session, entry, snapshot: snapshotNow, reading: prefetchReading,
@@ -3921,6 +4046,32 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
         });
       }
     }
+    if (closing || endingAborts.get(session.id)?.signal.aborted === true) {
+      throw new RacoonsClosingError(session.id);
+    }
+    manualRequested = pruneRequests.has(session.id) || commandPrune;
+    passRunningHere = passRunning.has(session.id);
+    foldHoldsTierOne = !manualRequested && entry.pruneTrigger.tierTwoQueued
+      && entry.pruneTrigger.stopAutoTriggerNearCompaction;
+    openLock = config.tieredCompaction !== null && !manualTier2Step
+      ? hostCompactionLockOf(session) : null;
+    hijackGateOff = config.tieredCompaction === null ? 'tiered-compaction-off'
+      : !entry.pruneTrigger.autoEnabled ? 'automatic-trigger-off'
+      : !windowReady ? 'window-unknown'
+      : passRunning.has(session.id) ? 'pass-running'
+      : tieredSplicedSteps.get(session.id) === stepKey ? 'step-already-spliced'
+      : cremateMessageId !== undefined ? 'cremate-command-step'
+      : retainedPrefixArmApplies(entry) ? 't3-retained-prefix-above-host-point'
+      : manualRequested ? 'manual-request' : null;
+    hostHijack = hostPointFire !== null && hijackGateOff === null && openLock === null;
+    hijackPointDue = config.tieredCompaction !== null && hijackGateOff === null
+      && openLock === null
+      && (hostHijack
+        || (duePoint !== null && duePoint.reading >= duePoint.thresholdTokens
+          && !(duePoint.source === 'fallback' && latchWaitForHostReading(entry)))
+        || (stepHostPoint !== null && stepHostPoint.found
+          && stepHostPoint.reading >= stepHostPoint.thresholdTokens
+          && !(stepHostPoint.source === 'fallback' && latchWaitForHostReading(entry))));
     if (!passRunningHere && cremateTier === 't2' && commandPrune
       && cremateMessageId !== undefined) {
       try {
@@ -4296,6 +4447,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     openFailures.delete(sessionId);
     unavailable.delete(sessionId);
     planned.delete(sessionId);
+    endingAborts.delete(sessionId);
   }
 
   function observedSessionIds(): string[] {
@@ -4394,6 +4546,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     const work = (async () => {
       await Promise.resolve();
       clearEndedTypedRequest(session.id);
+      endingAborts.get(session.id)?.abort();
       await drainBoundaries(session.id);
       const entry = sessions.get(session.id);
       if (entry === undefined) {
@@ -4478,6 +4631,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     endSession,
     close: async () => {
       closing = true;
+      closeAbort.abort();
       typedRequests.releaseLiveCaptures();
       for (const sessionId of [...sessions.keys()]) flushOwed(sessionId);
       await drainAllBoundaries();
