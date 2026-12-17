@@ -707,6 +707,32 @@ test("ISSUE-1334: an at-rest drop never raises the baseline", () => {
     "a lower drop reading is the new low");
 });
 
+test("ISSUE-1357: an at-rest drop never raises the single-tier baseline", () => {
+  const trigger = new PruneWindowTrigger(400_000, 100_000);
+  trigger.notePassCompleted();
+  assert.deepEqual(trigger.observeTier(50_021),
+    { fired: false, tier: null, reason: "baseline" },
+    "the pass result is the baseline");
+  trigger.deferBaseline();
+  assert.deepEqual(trigger.observeTier(114_753),
+    { fired: false, tier: null, reason: "baseline" },
+    "the dropped host reading takes the step and fires nothing");
+  assert.equal(trigger.snapshot().lastFireUsage, 50_021,
+    "the drop reading does not raise the baseline");
+  assert.deepEqual(trigger.observeTier(150_021),
+    { fired: true, tier: "t1", reason: "t1" },
+    "the fire point is still the old baseline plus one bar");
+
+  const lower = new PruneWindowTrigger(400_000, 100_000);
+  lower.notePassCompleted();
+  lower.observeTier(80_000);
+  lower.deferBaseline();
+  assert.deepEqual(lower.observeTier(40_000),
+    { fired: false, tier: null, reason: "baseline" });
+  assert.equal(lower.snapshot().lastFireUsage, 40_000,
+    "a lower drop reading is the new low");
+});
+
 test("ISSUE-1351: the first billed reading replaces a baseline a local estimate set", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   trigger.noteT1Completed();
@@ -992,4 +1018,3 @@ test("ISSUE-1339: a stored tier share lands on its exact token", () => {
 });
 
 runSuite("packages/core/test/window-trigger.test.ts");
-

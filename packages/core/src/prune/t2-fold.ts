@@ -20,11 +20,11 @@ function renderFoldItem(item: FoldItem): string {
     case 'user':
       return `[user]\n${item.text.trim()}`;
     case 'skill':
-      return `[skill ${item.name}]\n${item.text.trim()}`;
+      return `[skill ${item.name}]\n${item.text}`;
     case 'folded':
       return item.text.trim();
     case 'kept':
-      return `[kept ${item.label.trim()}]\n${item.text.trim()}`;
+      return `[kept ${item.label.trim()}]\n${item.text}`;
     case 'action':
       return item.line.trim().replace(/\r?\n+/gu, ' ');
   }

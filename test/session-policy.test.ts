@@ -445,5 +445,19 @@ test('ISSUE-1379 / S-4: a window change resets only the values that no longer fi
 });
 
 
-runSuite('test/session-policy.test.ts');
+test('ISSUE-1399: a session bar above the window is refused at the boundary too', () => {
+  const refused: Array<{ source: string; message: string }> = [];
+  const overrides = triggerOverridesOf({ pruneThresholdTokens: 300_000 }, 200_000,
+    { t1TriggerRatio: 0.25 }, null,
+    (message, source) => { refused.push({ source, message }); });
+  assert.deepEqual(refused, [{ source: 'session',
+    message: "the session's T1 bar 300000 is above its context window 200000" }]);
+  assert.equal(overrides.t1Tokens, 50_000, 'the default ratio answers instead');
 
+  assert.equal(triggerOverridesOf({ pruneThresholdTokens: 300_000 }, 200_000).t1Tokens, null,
+    'without a default ratio no bar is invented');
+  assert.equal(triggerOverridesOf({ pruneThresholdTokens: 150_000 }, 200_000).t1Tokens, 150_000,
+    'a bar inside the window still applies');
+});
+
+runSuite('test/session-policy.test.ts');

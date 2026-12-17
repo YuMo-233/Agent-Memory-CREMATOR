@@ -29,19 +29,19 @@ function usedTokens(message) {
 function lastAssistantWithUsage(messages, boundaryMessageID) {
   if (!Array.isArray(messages) || messages.length === 0) return null;
 
+  let end = messages.length;
+  if (typeof boundaryMessageID === 'string' && boundaryMessageID !== '') {
+    const boundary = messages.findIndex((message) => isObject(message) && message.id === boundaryMessageID);
+    if (boundary >= 0) end = boundary;
+  }
+
   let start = 0;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
+  for (let index = end - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (isObject(message) && message.type === 'compaction' && message.status === 'completed') {
       start = index + 1;
       break;
     }
-  }
-
-  let end = messages.length;
-  if (typeof boundaryMessageID === 'string' && boundaryMessageID !== '') {
-    const boundary = messages.findIndex((message) => isObject(message) && message.id === boundaryMessageID);
-    if (boundary >= 0) end = boundary;
   }
 
   for (let index = end - 1; index >= start; index -= 1) {

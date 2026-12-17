@@ -354,7 +354,7 @@ export function boundarySettingsOf(input: {
   readonly windowTokens: number | null;
   readonly defaults: SessionDefaults;
   readonly modelSettings: ModelSettings;
-}, onRefused?: (message: string) => void): TriggerPolicyOverrides {
+}, onRefused?: (message: string, source: 'session' | 'model') => void): TriggerPolicyOverrides {
   const source = input.parent ?? input.session;
   return triggerOverridesOf(source.policy, input.windowTokens, input.defaults,
     modelEntryOf(input.modelSettings, source.modelKey), onRefused);
@@ -413,17 +413,19 @@ export function sessionDefaultsFromEffective(
   effective: EffectiveSessionPolicy): StoredSessionDefaults {
   const defaults: {
     enabled: boolean;
-    t1Percent: number;
+    t1Percent?: number;
     t2Percent: number;
     t3Percent: number;
     stopAutoTriggerNearCompaction: boolean;
   } = {
     enabled: effective.enabled,
-    t1Percent: sliderPercent(effective.t1TriggerRatio ?? SESSION_POLICY_DEFAULTS.t1TriggerRatio),
     t2Percent: sliderPercent(effective.t2PostPassRatio),
     t3Percent: sliderPercent(effective.tierLineRatio),
     stopAutoTriggerNearCompaction: effective.stopAutoTriggerNearCompaction,
   };
+  if (effective.t1TriggerRatio !== null) {
+    defaults.t1Percent = sliderPercent(effective.t1TriggerRatio);
+  }
   return Object.freeze(defaults);
 }
 
@@ -780,7 +782,7 @@ export function triggerOverridesOf(policy: SessionPolicy,
   windowTokens: number | null,
   defaults: SessionDefaults = EMPTY_SESSION_DEFAULTS,
   modelEntry: ModelSettingsEntry | null = null,
-  onRefused?: (message: string) => void): TriggerPolicyOverrides {
+  onRefused?: (message: string, source: 'session' | 'model') => void): TriggerPolicyOverrides {
   let entryTokens: number | null = null;
   if (modelEntry !== null) {
     if (modelEntry.t1Percent !== undefined) {
@@ -797,12 +799,20 @@ export function triggerOverridesOf(policy: SessionPolicy,
       ? policy.pruneThresholdTokens ?? null
       : tokensFor(windowTokens, policy.t1TriggerRatio);
   } else if (policy.pruneThresholdTokens !== undefined) {
-    t1Tokens = policy.pruneThresholdTokens;
+    const bar = policy.pruneThresholdTokens;
+    if (windowTokens !== null && bar > windowTokens) {
+      onRefused?.(`the session's T1 bar ${String(bar)} is above its context window `
+        + String(windowTokens), 'session');
+      t1Tokens = defaults.t1TriggerRatio !== undefined
+        ? tokensFor(windowTokens, defaults.t1TriggerRatio) : null;
+    } else {
+      t1Tokens = bar;
+    }
   } else if ((modelEntry !== null
     && (modelEntry.t1Percent !== undefined || modelEntry.t1Tokens !== undefined))) {
     if (entryTokens !== null && windowTokens !== null && entryTokens > windowTokens) {
       onRefused?.(`the model's T1 bar ${String(entryTokens)} is above its context window `
-        + String(windowTokens));
+        + String(windowTokens), 'model');
       t1Tokens = defaults.t1TriggerRatio !== undefined && windowTokens !== null
         ? tokensFor(windowTokens, defaults.t1TriggerRatio) : null;
     } else {

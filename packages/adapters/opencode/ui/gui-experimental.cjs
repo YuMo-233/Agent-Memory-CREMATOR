@@ -261,18 +261,18 @@ function usedTokens(message) {
 }
 function lastAssistantWithUsage(messages, boundaryMessageID) {
   if (!Array.isArray(messages) || messages.length === 0) return null;
+  let end = messages.length;
+  if (typeof boundaryMessageID === "string" && boundaryMessageID !== "") {
+    const boundary = messages.findIndex((message) => isObject(message) && message.id === boundaryMessageID);
+    if (boundary >= 0) end = boundary;
+  }
   let start = 0;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
+  for (let index = end - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (isObject(message) && message.type === "compaction" && message.status === "completed") {
       start = index + 1;
       break;
     }
-  }
-  let end = messages.length;
-  if (typeof boundaryMessageID === "string" && boundaryMessageID !== "") {
-    const boundary = messages.findIndex((message) => isObject(message) && message.id === boundaryMessageID);
-    if (boundary >= 0) end = boundary;
   }
   for (let index = end - 1; index >= start; index -= 1) {
     const message = messages[index];
@@ -537,13 +537,28 @@ function cremate(ctx, store, setStore, session) {
     entry.failed = null;
     entry.started = false;
   });
-  return session.server.client.rpc.call({
-    rpcID: RPC_ID,
-    method: "cremate",
-    input: {
-      sessionID: session.id
+  const call = async () => {
+    let last = null;
+    for (let attempt = 1; attempt <= POLICY_RETRY_LIMIT; attempt += 1) {
+      try {
+        return await session.server.client.rpc.call({
+          rpcID: RPC_ID,
+          method: "cremate",
+          input: {
+            sessionID: session.id
+          }
+        });
+      } catch (error) {
+        last = error;
+        const entry = entryOf(store, session.key);
+        if (entry !== void 0 && entry.started === true) break;
+        if (!policyUnavailable(error) || attempt === POLICY_RETRY_LIMIT) break;
+        await new Promise((resolve) => setTimeout(resolve, POLICY_RETRY_MS));
+      }
     }
-  }).then((result) => {
+    throw last;
+  };
+  return call().then((result) => {
     const output = outputOf(result);
     const fired = output.fired === true;
     const reason = words(output.reason, fired ? "table" : "no-fire");

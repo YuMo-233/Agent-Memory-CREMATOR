@@ -274,5 +274,49 @@ test('ISSUE-1434: a session with its own settings keeps every control writable',
     assert.match(writes[0] ?? '', /t2PostPassRatio/u, 'the body carries the moved share');
   });
 
-runSuite('test/inherited-settings-client.test.ts');
+const ABOVE_VIEW = {
+  ...PARENT_VIEW,
+  settingsSource: 'session' as const,
+  settingsStatus: "In force: this session's own saved settings",
+  windowTokens: 200_000,
+  t1BarTokens: 300_000,
+  trigger: {
+    rearmAt: 140_000, rearmCapped: true, stoodDown: false, windowKnown: true,
+  },
+};
 
+test('ISSUE-1399: a bar above the window keeps the note but draws no fire',
+  { timeout: 5000 }, async (t) => {
+    const client = loadClient({
+      seeds: seedDock(),
+      fetch: async () => ({ ok: true, status: 200, json: async () => ABOVE_VIEW }),
+    });
+    t.after(client.restore);
+    const dock = openDock(client);
+    client.render(dock.component, { sessionId: 's-1' });
+    client.runEffects();
+    await settle();
+    const refused = client.render(dock.component, { sessionId: 's-1' });
+    assert.match(textOf(refused), /T1 bar is above the context window/u,
+      'the refusal note stays');
+    assert.equal(walk(refused).some(node => node.props?.['key'] === 'next-fire'), false,
+      'no next-fire line is drawn');
+
+    const inside = { ...ABOVE_VIEW, t1BarTokens: 100_000 };
+    let view = inside;
+    const second = loadClient({
+      seeds: seedDock(),
+      fetch: async () => ({ ok: true, status: 200, json: async () => view }),
+    });
+    t.after(second.restore);
+    const dock2 = openDock(second);
+    second.render(dock2.component, { sessionId: 's-1' });
+    second.runEffects();
+    await settle();
+    const allowed = second.render(dock2.component, { sessionId: 's-1' });
+    assert.equal(walk(allowed).some(node => node.props?.['key'] === 'next-fire'), true,
+      'a bar inside the window still draws the fire');
+    view = inside;
+  });
+
+runSuite('test/inherited-settings-client.test.ts');

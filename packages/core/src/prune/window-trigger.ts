@@ -410,7 +410,13 @@ export class PruneWindowTrigger {
       }
       if (this.baselinePending) {
         this.baselinePending = false;
-        this.noteBaselineAt(reading, billed);
+        const replacesEstimate = billed && this.baselineFromEstimate;
+        if (this.baselineReason !== null || this.lastFireUsage === null
+          || replacesEstimate) {
+          this.noteBaselineAt(reading, billed);
+        } else {
+          this.lowerBaselineTo(reading, billed);
+        }
         const coldBaseline = this.baselineReason === 'cold';
         this.belowSinceFire = this.rebuildBaseline || coldBaseline
           ? false

@@ -521,6 +521,29 @@ describe('foldItemsOf and foldTextOf', () => {
     assert.ok(text.includes(`[kept arguments of edited file: src/b.ts]\n${raw}`));
   });
 
+  it('keeps indentation and CRLF endings in a live skill and a T1-kept result', () => {
+    const skillBody = '    first skill line\r\n    second skill line\r\n';
+    const keptBody = '    first kept line\r\n    second kept line\r\n';
+    const events = new Map<number, FakeEvent>([
+      [0, sysEv(0)],
+      [1, userEv(1, 'load the skill and read the file')],
+      [2, assistantEv(2, [
+        { type: 'tool-call', id: 'c_skill', name: 'skill', arguments: JSON.stringify({ name: 'tdd' }) },
+        { type: 'tool-call', id: 'c_read', name: 'read', arguments: JSON.stringify({ file_path: 'src/kept.ts' }) },
+      ])],
+      [3, toolResultEv(3, 'c_skill', skillBody)],
+      [4, toolResultEv(4, 'c_read', keptBody)],
+    ]);
+    const session = makeSession(events, [0, 1, 2, 3, 4]);
+    const kept = new Set(['dsh:test-session:result:c_read']);
+
+    const { text } = foldTextOf(session, [1, 2, 3, 4], undefined, kept);
+    assert.ok(text.includes(`[skill tdd]\n${skillBody}`),
+      'the live skill keeps its own indentation and line endings');
+    assert.ok(text.includes(`[kept read file: src/kept.ts]\n${keptBody}`),
+      'the kept result keeps its own indentation and ending newline');
+  });
+
   it('does not carry a receipted result even when a keep names it', () => {
     const receipt = '[not retained] src/a.ts lines 1–2 · necromancy recall:sha256:'
       + 'd'.repeat(64);
@@ -766,4 +789,3 @@ describe('kept-unit durable record', () => {
 });
 
 runSuite("test/tiered-fold-and-cut.test.ts");
-

@@ -3994,5 +3994,158 @@ test('ISSUE-1395 face 2: a changed host answer for one pair reaches every runnin
   }
 });
 
-runSuite("test/tiered-compaction.test.ts");
+async function flushAsync(): Promise<void> {
+  for (let round = 0; round < 8; round += 1) {
+    await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+  }
+}
 
+test('ISSUE-1320: a boundary rechecks the pass flag after the host probe', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-race-1320-'));
+  const records: RacoonsJournalRecord[] = [];
+  let pruneAsks = 0;
+  let onAsk: () => void = () => {};
+  const askOpened = new Promise<void>((resolve) => { onAsk = resolve; });
+  let askGate: Promise<void> = Promise.resolve();
+  let releaseAsk: () => void = () => {};
+  const holdNextAsk = (): void => {
+    askGate = new Promise<void>((resolve) => { releaseAsk = resolve; });
+  };
+  const llm: DshLlmService = {
+    async *stream(options: DshLlmStreamOptions): AsyncIterable<DshLlmChunk> {
+      if (options['purpose'] === 'compaction') {
+        yield { type: 'finish', reason: 'stop' };
+        return;
+      }
+      const text = lastAskText(options);
+      if (text.includes('maps every index above to its decision')) {
+        pruneAsks += 1;
+        onAsk();
+        await askGate;
+        const indices = askIndices(text);
+        yield { type: 'text-delta', index: 0,
+          text: '{' + indices.map(index => '"' + String(index) + '":{"keepall":true}').join(',') + '}' };
+        yield { type: 'finish', reason: 'stop' };
+        return;
+      }
+      yield { type: 'finish', reason: 'stop' };
+    },
+  };
+  let probeCalls = 0;
+  let onFirstProbe: () => void = () => {};
+  const firstProbeReached = new Promise<void>((resolve) => { onFirstProbe = resolve; });
+  let probeGate: Promise<void> = Promise.resolve();
+  let releaseProbe: () => void = () => {};
+  let holdProbe = false;
+  const config = resolvePluginConfig({
+    crematorStorageRoot: root,
+    contextWindowTokens: 200_000,
+    pruneAskGrammar: '3option',
+    tieredCompaction: { ...HISTORIC_TIERED, keepReasoningTurns: 4 },
+  });
+  const mount = createRacoonsMount({
+    config,
+    storage: resolveStorage(undefined, config.crematorStorageRoot),
+    llm,
+    journal: (record) => { records.push(record); },
+    estimateMessage: hostEstimateMessage,
+    hostCompaction: async () => {
+      probeCalls += 1;
+      if (holdProbe) {
+        holdProbe = false;
+        onFirstProbe();
+        await probeGate;
+      }
+      return hijackPointAt(190_000);
+    },
+  });
+  try {
+    const session = makeMockSession('sess-race-1320');
+    for (let t = 1; t <= 8; t += 1) session.appendTurn(t, 1, 'tiny', 200);
+    await mount.runStep(session, { turn: 9, step: 1 });
+    mount.observe(session, session.emitUsage(105_000, 9, 1));
+    await mount.runStep(session, { turn: 10, step: 1 });
+    session.appendTurn(11, 10, 'race', 40_000);
+
+    probeGate = new Promise<void>((resolve) => { releaseProbe = resolve; });
+    holdNextAsk();
+    holdProbe = true;
+    const first = mount.runStep(session, { turn: 11, step: 1 });
+    first.catch(() => {});
+    await firstProbeReached;
+    const command = mount.beginCremate(session.id, 'marker-1320', 'command-1320');
+    assert.ok(command !== null, 'the command registered while the probe holds the flag free');
+    if (command === null) return;
+    command.result.catch(() => {});
+    const second = mount.runStep(session, { turn: 12, step: 1 },
+      new AbortController().signal, 'marker-1320');
+    second.catch(() => {});
+    let askDeadline: ReturnType<typeof setTimeout> | undefined;
+    const askSeen = await Promise.race([
+      askOpened.then(() => true),
+      new Promise<boolean>((resolve) => {
+        askDeadline = setTimeout(() => resolve(false), 5000);
+      }),
+    ]);
+    if (askDeadline !== undefined) clearTimeout(askDeadline);
+    assert.equal(askSeen, true, 'the command boundary reaches its ask');
+    assert.equal(pruneAsks, 1, 'the command boundary sent the only ask so far');
+
+    releaseProbe();
+    await flushAsync();
+    assert.equal(pruneAsks, 1, 'the first boundary reserved nothing and sent no second ask');
+    assert.ok(records.some(record => record['reason'] === 'pass-running'),
+      'the refused boundary journals the busy reason');
+
+    releaseAsk();
+    await Promise.all([first, second]);
+    let expireTimer: ReturnType<typeof setTimeout> | undefined;
+    const expire = new Promise<'pending'>((resolve) => {
+      expireTimer = setTimeout(() => resolve('pending'), 10_000);
+    });
+    const settled = await Promise.race([command.result, expire]).finally(() => {
+      if (expireTimer !== undefined) clearTimeout(expireTimer);
+    });
+    assert.notEqual(settled, 'pending', 'the command settles once its ask closes');
+
+    mount.observe(session, session.emitUsage(150_000, 12, 1));
+    await mount.runStep(session, { turn: 13, step: 1 });
+    assert.equal(pruneAsks, 2, 'a later boundary runs a pass once the active pass ended');
+  } finally {
+    releaseProbe();
+    releaseAsk();
+    mount.abandonCremateWaits('sess-race-1320', 'the race case released the command');
+    await mount.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('ISSUE-1399: a saved bar above the window is refused again at the boundary', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cremator-bar-above-window-'));
+  const sessionId = 'sess-bar-above';
+  new SessionPolicyStore().write(root, sessionId, { pruneThresholdTokens: 300_000 });
+  const records: RacoonsJournalRecord[] = [];
+  const config = resolvePluginConfig({
+    crematorStorageRoot: root,
+    contextWindowTokens: 200_000,
+    tieredCompaction: false,
+  });
+  const mount = createRacoonsMount({
+    config,
+    storage: resolveStorage(undefined, config.crematorStorageRoot),
+    journal: (record) => { records.push(record); },
+  });
+  try {
+    const session = makeMockSession(sessionId);
+    for (let t = 1; t <= 4; t += 1) session.appendTurn(t, 1, 'tiny', 200);
+    await mount.runStep(session, { turn: 5, step: 1 });
+    const refused = records.find(record => record['kind'] === 'session-bar-refused');
+    assert.ok(refused !== undefined, 'the boundary journaled the refused session bar');
+    assert.equal(refused['sessionId'], sessionId);
+    assert.match(String(refused['message']), /300000 is above its context window 200000/u);
+  } finally {
+    await mount.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+runSuite("test/tiered-compaction.test.ts");

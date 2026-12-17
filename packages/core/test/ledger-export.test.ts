@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { runSuite, test } from '../../../test/support/cases.mjs';
 import { ARCHIVE_KIND } from "../src/ledger/export-file.js";
 import { FileBlobStore } from "../src/ledger/file-blob-store.js";
+import { MemoryBlobStore } from "../src/ledger/memory-blob-store.js";
 import { SqliteLedger } from "../src/ledger/sqlite-ledger.js";
 import { LedgerError } from "../src/ledger/types.js";
-import type { LedgerArchive, LedgerEntry } from "../src/ledger/types.js";
+import type { ArchiveRecord, LedgerArchive, LedgerEntry } from "../src/ledger/types.js";
 import type { Bytes } from "../src/types/identity.js";
 import { canonicalBytesWithByteArrays, fromBytes } from "../src/util/bytes.js";
 import { sha256 } from "../src/util/hash.js";
@@ -295,5 +296,52 @@ test("a hydrate rebuilds exactly the exported session, or refuses to renumber it
   }
 });
 
-runSuite("packages/core/test/ledger-export.test.ts");
+test("a session with more distinct blobs than SQLite's variable limit exports whole", async () => {
+  const ledger = await SqliteLedger.open({ databasePath: ":memory:",
+    blobStore: new MemoryBlobStore(), clock });
+  try {
+    const recallCount = 16_384;
+    const batchSize = 512;
+    for (let start = 0; start < recallCount; start += batchSize) {
+      const archives: ArchiveRecord[] = [];
+      for (let index = start; index < start + batchSize; index += 1) {
+        const body = new Uint8Array(2);
+        new DataView(body.buffer).setUint16(0, index);
+        archives.push({
+          ruleId: "cap", removalId: `removal-${String(index)}`, operationKind: "cap",
+          episodeId: null, title: "Large-session removal",
+          recall: await recallFixture([body]),
+        });
+      }
+      const batch = start / batchSize;
+      await ledger.prepare({
+        sessionId: "session-1", eventId: `event-${String(batch)}`, baseRevision: "revision-1",
+        phase: "entry", applicationSha256: await sha256(bytes(`large-application-${String(batch)}`)),
+        archives, appendRecords: [], sealedEpisodeIds: [],
+      });
+    }
 
+    const archive = await ledger.export("session-1");
+    const document = JSON.parse(fromBytes(archive.bytes)) as {
+      tables: Record<string, Record<string, unknown>[]>;
+      blobs: { sha256: string }[];
+    };
+    assert.equal(document.tables["recalls"]?.length, recallCount, "every recall is exported");
+    assert.equal(document.tables["recall_parts"]?.length, recallCount,
+      "every recall part is exported");
+    assert.equal(document.tables["application_removals"]?.length, recallCount,
+      "every removal is exported");
+    assert.equal(document.tables["ledger_events"]?.length, recallCount / batchSize,
+      "every prepared event is exported");
+    assert.equal(document.blobs.length, recallCount * 2,
+      "every manifest and part blob is exported");
+
+    const sourceEvents = await collect(ledger, "session-1");
+    assert.deepEqual(document.tables["ledger_events"]?.map(row => row["event_key"]),
+      sourceEvents.map(entry => entry.event.eventKey), "the event order matches the ledger");
+    const recallIds = document.tables["recalls"]?.map(row => String(row["recall_id"]));
+    assert.deepEqual(recallIds, [...(recallIds ?? [])].sort(), "the recall ids keep their order");
+  } finally { await ledger.close(); }
+});
+
+runSuite("packages/core/test/ledger-export.test.ts");

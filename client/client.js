@@ -1289,8 +1289,11 @@
         } catch (error) {  }
       }
 
-      function defaultsSavedText(values) {
+      function defaultsSavedText(values, status) {
         try {
+          if (typeof status === 'string' && status.length > 0) {
+            return status;
+          }
           if (!values || typeof values !== 'object') return 'Saved as all sessions default.';
           var parts = [];
           if (typeof values.enabled === 'boolean') {
@@ -1327,7 +1330,8 @@
             landed = true;
             setReloadCount(function (count) { return count + 1; });
             return response.json().then(function (payload) {
-              return defaultsSavedText(payload && payload.savedAsDefault);
+              return defaultsSavedText(payload && payload.savedAsDefault,
+                payload && payload.savedAsDefaultStatus);
             }, function () {
               return defaultsSavedText(null);
             });
@@ -1895,6 +1899,9 @@
             }, stoodText);
           }
           if (!stoodDownReason && policy.windowKnown !== false
+            && !(typeof policy.t1BarTokens === 'number' && isFinite(policy.t1BarTokens)
+              && typeof policy.windowTokens === 'number'
+              && policy.t1BarTokens > policy.windowTokens)
             && typeof policy.rearmAt === 'number' && isFinite(policy.rearmAt)) {
             var stopCapped = policy.rearmCapped === true;
             var reason = stopCapped ? ' — stop line' : '';
@@ -2996,4 +3003,3 @@
     warnOnce(error);
   }
 })();
-

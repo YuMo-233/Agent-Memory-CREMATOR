@@ -530,6 +530,7 @@ export interface OpencodeMountOptions {
   readonly modelSettings?: OpencodeModelSettings | null;
   readonly resolveModelWindow?: (
     ref: OpencodeModelRef,
+    sessionId: string,
   ) => number | null | Promise<number | null>;
   readonly dedupeClasses?: DedupeClasses;
   readonly askGrammar?: OpencodeAskGrammar;
@@ -1972,7 +1973,7 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
       if (tiered !== null && contextWindowTokens === null && entry.windowTokens === null
         && options.resolveModelWindow !== undefined) {
         const hostWindow = ref.provider === null || ref.model === null
-          ? null : await options.resolveModelWindow(ref);
+          ? null : await options.resolveModelWindow(ref, entry.sessionId);
         if (hostWindow !== null && Number.isSafeInteger(hostWindow) && hostWindow > 0) {
           entry.windowTokens = hostWindow;
           entry.pruneTrigger.setWindowTokens(hostWindow);
@@ -1996,7 +1997,7 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
       if (tiered !== null && contextWindowTokens === null && entry.windowTokens === null
         && options.resolveModelWindow !== undefined) {
         const hostWindow = ref.provider === null || ref.model === null
-          ? null : await options.resolveModelWindow(ref);
+          ? null : await options.resolveModelWindow(ref, entry.sessionId);
         if (hostWindow !== null && Number.isSafeInteger(hostWindow) && hostWindow > 0) {
           entry.windowTokens = hostWindow;
           entry.pruneTrigger.setWindowTokens(hostWindow);
@@ -2022,7 +2023,7 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
       : [...(derivedBar ? ['bar'] : []), 'window'];
     const hostWindow = options.resolveModelWindow === undefined
       || ref.provider === null || ref.model === null
-      ? null : await options.resolveModelWindow(ref);
+      ? null : await options.resolveModelWindow(ref, entry.sessionId);
     if (tiered !== null) {
       if (contextWindowTokens === null && hostWindow !== null
         && Number.isSafeInteger(hostWindow) && hostWindow > 0) {
@@ -2137,8 +2138,8 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
     const candidates = landedBefore === null ? entry.windowLanded
       : entry.windowLanded.filter(unit => landedBefore.has(unit.unitId));
     if (candidates.length === 0) return [];
-    const result = applyWindowUnitRemovals(messages,
-      candidates.map(unit => ({ unit, label: unit.label ?? null })),
+    const removals = candidates.map(unit => ({ unit, label: unit.label ?? null }));
+    const result = applyWindowUnitRemovals(messages, removals,
       { sessionId: entry.sessionId,
         ...(entry.reasoningRouteRefused ? { reasoningRouteRefused: true } : {}) });
     const caught: PendingWindowUnit[] = [];
@@ -2150,6 +2151,11 @@ export function createOpencodeMount(options: OpencodeMountOptions = {}): Opencod
     if (caught.length === 0) return [];
     if (result.messages !== messages) {
       (messages as OpencodeMessage[]).splice(0, messages.length, ...result.messages);
+    }
+    const withReceipts = insertReasoningReceipts(result.messages, removals,
+      result.outcomes, entry.sessionId);
+    if (withReceipts !== result.messages) {
+      (messages as OpencodeMessage[]).splice(0, messages.length, ...withReceipts);
     }
     const returnedToPending = requestKind === 'step';
     if (returnedToPending) {
@@ -5107,7 +5113,8 @@ interface SharedMountLease {
   readonly sessionGet:
     ((input: { readonly sessionID: string }) => Promise<unknown>) | null;
   readonly resolveModelWindow:
-    ((ref: OpencodeModelRef) => number | null | Promise<number | null>) | null;
+    ((ref: OpencodeModelRef, sessionId: string) =>
+      number | null | Promise<number | null>) | null;
   rpcEmit: OpencodeRpcEvents['emit'] | null;
   idleHookRegistered: boolean;
   disposed: boolean;
@@ -5284,11 +5291,13 @@ function sharedGetFor(
 }
 
 function sharedResolveWindowFor(
-  group: SharedMountGroup, ref: OpencodeModelRef,
+  group: SharedMountGroup, ref: OpencodeModelRef, sessionId: string,
 ): number | null | Promise<number | null> {
-  const first = sharedPrimaryLease(group);
-  const resolveWindow = first?.resolveModelWindow ?? null;
-  return resolveWindow === null ? null : resolveWindow(ref);
+  const owner = group.sessionLease.get(sessionId);
+  const lease = owner === undefined ? undefined : group.leases.get(owner);
+  const resolveWindow = lease?.resolveModelWindow
+    ?? sharedPrimaryLease(group)?.resolveModelWindow ?? null;
+  return resolveWindow === null ? null : resolveWindow(ref, sessionId);
 }
 
 function sharedRpcEmitFor(
@@ -5380,7 +5389,7 @@ async function sharedAcquire(
       ...(params.options.sessionGet === undefined
         && params.lease.sessionGet === null
         ? {} : { sessionGet: (input) => sharedGetFor(group, input) }),
-      resolveModelWindow: ref => sharedResolveWindowFor(group, ref),
+      resolveModelWindow: (ref, sessionId) => sharedResolveWindowFor(group, ref, sessionId),
     });
   } catch (error) {
     group.leases.clear();

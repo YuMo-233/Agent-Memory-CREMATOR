@@ -380,6 +380,8 @@ function settle(): Promise<void> {
 }
 
 const TIMED_OUT = 'Transport: Timed out waiting for the server to respond';
+const COLD_MS = 250;
+const COLD_LIMIT = 10;
 const STARTED_EVENT = 'rpc.cremator-opencode.started';
 const ENDED_EVENT = 'rpc.cremator-opencode.ended';
 
@@ -430,5 +432,71 @@ test('ISSUE-1460: the Cremate now button without started still shows the failure
   assert.equal(entry?.failed, TIMED_OUT, 'the failed reply records the reason');
 });
 
-runSuite("packages/adapters/opencode/test/popover-buttons.test.ts");
 
+test('ISSUE-1452: the Cremate now button retries a cold RPC and runs the pass', async (t) => {
+  const events = eventFeed();
+  let calls = 0;
+  const { root, toasts, store } = openMenuWithClient(t, {
+    call: (args) => {
+      if (args.method !== 'cremate') return new Promise(() => {});
+      calls += 1;
+      if (calls === 1) {
+        return Promise.reject(new Error('rpc is unavailable: cremator-opencode.cremate'));
+      }
+      return Promise.resolve({ output: { fired: true, rows: 3, reason: 'table' } });
+    },
+    events,
+  });
+  click(cremateButton(root));
+  await new Promise((resolve) => setTimeout(resolve, COLD_MS + 150));
+  assert.equal(calls, 2, 'the cold reply is retried once');
+  const failures = toasts.filter((toast) => toast.variant === 'error'
+    || (toast.description ?? '').includes('Cremation failed'));
+  assert.equal(failures.length, 0, 'the retry adds no failure');
+  const entry = store.byKey['server_1\nses_1'];
+  assert.equal(entry?.running, false, 'the pass ends the running state');
+  assert.equal(entry?.fired, true, 'the pass runs without another user action');
+  assert.equal(entry?.rows, 3, 'the pass reports its rows');
+});
+
+test('ISSUE-1452: a non-cold Cremate error is shown once and is not retried', async (t) => {
+  const events = eventFeed();
+  let calls = 0;
+  const { root, toasts, store } = openMenuWithClient(t, {
+    call: (args) => {
+      if (args.method !== 'cremate') return new Promise(() => {});
+      calls += 1;
+      return Promise.reject(new Error('boom'));
+    },
+    events,
+  });
+  click(cremateButton(root));
+  await settle();
+  assert.equal(calls, 1, 'the non-cold reply is final');
+  const failures = toasts.filter((toast) => toast.variant === 'error');
+  assert.equal(failures.length, 1, 'the failure shows once');
+  assert.equal(failures[0]?.description, 'Cremation failed: boom.');
+  assert.equal(store.byKey['server_1\nses_1']?.running, false, 'the failure clears running');
+});
+
+test('ISSUE-1452: exhausting the cold retries shows one failure and clears running', async (t) => {
+  const events = eventFeed();
+  let calls = 0;
+  const { root, toasts, store } = openMenuWithClient(t, {
+    call: (args) => {
+      if (args.method !== 'cremate') return new Promise(() => {});
+      calls += 1;
+      return Promise.reject(new Error('rpc is unavailable: cremator-opencode.cremate'));
+    },
+    events,
+  });
+  click(cremateButton(root));
+  await new Promise((resolve) => setTimeout(resolve, COLD_MS * COLD_LIMIT + 300));
+  assert.equal(calls, COLD_LIMIT, 'the retries stop at the bound');
+  const failures = toasts.filter((toast) => toast.variant === 'error');
+  assert.equal(failures.length, 1, 'the exhausted retries show one failure');
+  assert.match(failures[0]?.description ?? '', /^Cremation failed: rpc is unavailable/u);
+  assert.equal(store.byKey['server_1\nses_1']?.running, false, 'the exhaustion clears running');
+});
+
+runSuite("packages/adapters/opencode/test/popover-buttons.test.ts");

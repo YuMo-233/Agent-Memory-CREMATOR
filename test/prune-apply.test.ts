@@ -16,6 +16,7 @@ import { createRacoonsMount, resolvePluginConfig, resolveSessionStorage,
 import { CREMATOR_JOURNAL_KINDS } from '../src/journal-kinds.js';
 import type { MountJournal, RacoonsJournalKind } from '../src/journal-kinds.js';
 import { applyPrunePass, pruneEventId } from '../src/prune-apply.js';
+import { argumentsMarkerFor } from '../src/rebuild-events.js';
 import { PRUNE_ROUND_FILE, readKeptUnits, writePendingAppends,
   writePruneRound, writeTableAskFired } from '../src/prune-round-store.js';
 import { foldTextOf } from '../src/t2-fold.js';
@@ -1415,6 +1416,61 @@ function seedArgumentsOnly(session: ReturnType<typeof fakeSession>): void {
     body: 'tiny\n' });
 }
 
+function seedArgumentsReceipt(session: ReturnType<typeof fakeSession>, params: {
+  turn: number; callId: string; recallId: string; body: string;
+}): void {
+  const text = (value: string): { type: string; text: string } => ({ type: 'text', text: value });
+  const marker = argumentsMarkerFor(params.recallId);
+  session.append('turn/start', { turn: params.turn });
+  session.append('step/start', { turn: params.turn, step: 1 });
+  session.append('system/message', { turn: params.turn, step: 1, message: { role: 'system',
+    content: [text('system prompt')], source: { kind: 'system-prompt' },
+    id: `sys-${String(params.turn)}` } }, { surfaceOp: 'append' });
+  session.append('user/message', { content: [text(`read ${params.callId}`)],
+    source: { kind: 'user' }, role: 'user', id: `user-${String(params.turn)}` },
+  { surfaceOp: 'append' });
+  session.append('tool/call', { turn: params.turn, step: 1, callId: params.callId,
+    name: 'read', arguments: marker });
+  session.append('assistant/message', { turn: params.turn, step: 1, message: {
+    role: 'assistant', source: { kind: 'model', provider: 'p', model: 'm' },
+    content: [text('reading'), { type: 'tool-call', id: params.callId, name: 'read',
+      arguments: marker }],
+    id: `asst-${params.callId}` } }, { surfaceOp: 'append' });
+  session.append('tool/result', { turn: params.turn, step: 1, message: { role: 'tool',
+    source: { kind: 'tool', callId: params.callId }, toolCallId: params.callId,
+    content: [text(params.body)], isError: false, id: `result-${params.callId}` } },
+  { surfaceOp: 'append' });
+  session.append('step/end', { turn: params.turn, step: 1 });
+  session.append('turn/end', { turn: params.turn });
+}
+
+test('a receipt marker in call arguments is not tabled by the next tier 1 fire', async () => {
+  const recallId = `recall:sha256:${"d".repeat(64)}`;
+  const root = mkdtempSync(join(tmpdir(), 'racoons-arguments-receipt-'));
+  try {
+    const env = await mounted({ id: 's-arguments-receipt', window: 1_000_000, root,
+      askScope: 'expanded',
+      fixture: session => {
+        seedArgumentsReceipt(session, { turn: 1, callId: 'c_receipt', recallId, body: 'tiny\n' });
+        seedRead(session, { turn: 2, callId: 'c_plain', target: 'plain.txt' });
+      },
+      answer: '{"1":{"keepall":true}}' });
+    try {
+      const outcome = await env.mount.runPrune(env.session);
+      assert.ok(outcome !== null, 'the pass settled');
+      assert.equal(outcome.plan.askRows.some(row => row.unit.kind === 'tool-call-arguments'),
+        false, 'the receipt marker is not a row');
+      assert.equal(outcome.plan.askRows.length, 1, 'only the ordinary read is tabled');
+      assert.equal(JSON.stringify(env.session.log).includes(recallId), true,
+        'the first recall id still stands in the request');
+    } finally {
+      await env.mount.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a withheld-only pass applies nothing, receipts nothing and keeps the id durable', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-withheld-only-'));
   try {
@@ -2497,4 +2553,3 @@ test('the event id is content-derived, so a repeated round is a different event'
 });
 
 runSuite("test/prune-apply.test.ts");
-

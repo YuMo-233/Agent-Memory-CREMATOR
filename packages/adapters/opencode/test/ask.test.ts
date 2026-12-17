@@ -424,6 +424,25 @@ test('an already-asked unit is counted, never retabled', () => {
   assert.equal(batch.dropped.asked, 1, 'the already-asked unit is counted');
 });
 
+test('a skill result is exempt from the T1 table', () => {
+  const messages = [
+    userMessage('msg_u_skill', [text('Load the skill, then read the note.')]),
+    assistantMessage('msg_a_skill', [toolCall('call_skill', 'skill', { name: 'zebra-skill' })]),
+    toolMessage('msg_t_skill', [toolResult('call_skill', 'skill',
+      textResult(`# Skill\n\n${'skill-'.repeat(120)}`))]),
+    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.md' })]),
+    toolMessage('msg_t_read', [toolResult('call_read', 'read', textResult(LARGE_BODY))]),
+  ];
+  const batch = buildOpencodeAskBatch({
+    sessionId, messages, port: portFor(messages), round: ROUND,
+  });
+  assert.ok(batch !== null);
+  assert.deepEqual(batch.rows.map(row => row.anchor.kind), ['read'],
+    'tier 1 tables the read and leaves the skill out');
+  assert.equal(batch.prompt?.includes('zebra-skill'), false,
+    'the skill never reaches the tier-1 prompt');
+});
+
 test('a seen filter tables only what a sent request carried', () => {
   const messages = conversation();
   const batch = buildOpencodeAskBatch({
@@ -528,5 +547,26 @@ test('no row cap: one ask tables every eligible unit, past the old twelve', () =
     'the last unit is addressed by its own index');
 });
 
-runSuite("packages/adapters/opencode/test/ask.test.ts");
+test('a receipt marker in call arguments is not tabled', () => {
+  const recallId = `recall:sha256:${"c".repeat(64)}`;
+  const receipt = `[not retained] read (call #1) arguments · about: ${"x".repeat(480)} · necromancy ${recallId}`;
+  const messages: OpencodeMessage[] = [
+    userMessage('msg_u', [text('read both')]),
+    assistantMessage('msg_a_receipt', [toolCall('call_receipt', 'read', { racoonsReceipt: receipt })]),
+    toolMessage('msg_t_receipt', [toolResult('call_receipt', 'read', textResult('tiny\n'))]),
+    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.md' })]),
+    toolMessage('msg_t_read', [toolResult('call_read', 'read', textResult(LARGE_BODY))]),
+  ];
+  const batch = buildOpencodeAskBatch({
+    sessionId, messages, port: portFor(messages), round: ROUND, scope: 'expanded',
+  });
+  assert.ok(batch !== null);
+  assert.equal(batch.rows.some(row => row.unit.kind === 'tool-call-arguments'), false,
+    'the receipt marker is not a row');
+  assert.deepEqual(batch.rows.map(row => row.anchor.kind), ['read'],
+    'only the ordinary read is tabled');
+  assert.equal(JSON.stringify(messages).includes(recallId), true,
+    'the first recall id still stands in the request');
+});
 
+runSuite("packages/adapters/opencode/test/ask.test.ts");

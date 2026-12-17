@@ -1390,6 +1390,11 @@ export function createRacoonsMount(options: {
     if (storage.root === undefined) throw new SessionPolicyUnavailable();
     const stored = policyStore.readDetailed(storage.root, sessionId);
     const repaired = repairSessionPolicyForWindow(stored.policy, windowTokens);
+    const bar = stored.policy.pruneThresholdTokens;
+    if (bar !== undefined && windowTokens !== null && bar > windowTokens) {
+      noteSessionBarRefused(sessionId, windowTokens,
+        `the session's T1 bar ${String(bar)} is above its context window ${String(windowTokens)}; the boundary reset it to the default`);
+    }
     const resets = [...stored.resets, ...repaired.resets];
     if (resets.length === 0) return repaired.policy;
     noteSettingsReset(sessionId, resets);
@@ -1402,7 +1407,15 @@ export function createRacoonsMount(options: {
     return repaired.policy;
   }
   const modelSettingsRefused = new Set<string>();
+  const sessionBarRefused = new Set<string>();
   const modelSettingsSizeRefused = new Set<string>();
+  function noteSessionBarRefused(sessionId: string, windowTokens: number | null,
+    message: string): void {
+    if (sessionBarRefused.has(sessionId)) return;
+    sessionBarRefused.add(sessionId);
+    safeWarn(message);
+    journal('session-bar-refused', { sessionId, window: windowTokens, message });
+  }
   function modelKeyOf(sessionId: string): string | null {
     const live = sessions.get(sessionId);
     if (live === undefined || live.windowProvider === null || live.windowModel === null) {
@@ -1414,7 +1427,11 @@ export function createRacoonsMount(options: {
     revalidateRestoredBaseline(entry);
     const record = readModelSettingsRecord();
     const parentId = record.subagentsInheritParent ? subagentParentOf(entry.sessionId) : null;
-    const refused = (message: string): void => {
+    const refused = (message: string, source: 'session' | 'model'): void => {
+      if (source === 'session') {
+        noteSessionBarRefused(entry.sessionId, entry.windowTokens, message);
+        return;
+      }
       if (modelSettingsSizeRefused.has(entry.sessionId)) return;
       modelSettingsSizeRefused.add(entry.sessionId);
       safeWarn(message);
@@ -1460,6 +1477,11 @@ export function createRacoonsMount(options: {
   const pruneRequests = new Set<string>();
 
   const passRunning = new Set<string>();
+  const reservePass = (sessionId: string): boolean => {
+    if (passRunning.has(sessionId)) return false;
+    passRunning.add(sessionId);
+    return true;
+  };
   const tieredSplicedSteps = new Map<string, string>();
   const hijackFallbackJournaled = new Set<string>();
 const hijackWindowJournaled = new Set<string>();
@@ -2447,7 +2469,7 @@ const hijackLockJournaled = new Map<string, number>();
 
   async function runPrunePass(session: DshMountSession,
     existing?: RacoonsSessionEntry, signal?: AbortSignal,
-    cremateMessageId?: string, autoTieredT1?: boolean): Promise<{
+    cremateMessageId?: string, autoTieredT1?: boolean, heldByCaller?: boolean): Promise<{
       readonly outcome: RecordOnlyPruneOutcome | null;
       readonly result: CrematePassResult;
     }> {
@@ -2457,7 +2479,7 @@ const hijackLockJournaled = new Map<string, number>();
       { status: 'failed', code: 'failed', message: 'the cremation pass did not settle' };
     try {
       const outcome = await runPruneOutcome(session, existing, signal,
-        (result) => { passResult = result; }, autoTieredT1);
+        (result) => { passResult = result; }, autoTieredT1, heldByCaller);
       return { outcome, result: passResult };
     } finally {
       settleCremate(cremate, passResult);
@@ -2476,12 +2498,14 @@ const hijackLockJournaled = new Map<string, number>();
     let pass: CrematePassResult | null = null;
     let failure: string | null = null;
     try {
-      const forced = await runPrunePass(session, entry, signal, undefined, true);
+      const forced = await runPrunePass(session, entry, signal, undefined, true, true);
       pass = forced.result;
     } catch (error) {
       failure = messageOf(error);
     } finally {
-      passRunning.add(session.id);
+      if (pass === null || !('code' in pass) || pass.code !== 'busy') {
+        passRunning.add(session.id);
+      }
     }
     const ok = failure === null && pass?.status === 'finished';
     let postPassReading: number | null = null;
@@ -2555,7 +2579,14 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       probeHostCount: (fallbackReading: number) => hostCompaction(session,
         { reading: fallbackReading, windowTokens }, signal),
     };
-    passRunning.add(session.id);
+    const ownedPass = reservePass(session.id);
+    if (!ownedPass) {
+      journal('prune-off', { sessionId: entry.sessionId, round: entry.pruneRounds,
+        reason: 'pass-running' });
+      result = { status: 'failed', code: 'busy',
+        message: 'another cremation pass is already running' };
+      return result;
+    }
     try {
       const outcome = await runHijackPoint({
         ...hostProbe,
@@ -2603,7 +2634,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
   async function runPruneOutcome(session: DshMountSession,
     existing: RacoonsSessionEntry | undefined, signal: AbortSignal | undefined,
     note: (result: CrematePassResult) => void,
-    autoTieredT1?: boolean): Promise<RecordOnlyPruneOutcome | null> {
+    autoTieredT1?: boolean, heldByCaller?: boolean): Promise<RecordOnlyPruneOutcome | null> {
     const entry = existing ?? await sessionFor(session.id, session, signal);
     await refreshBoundaryWindow(entry, signal);
     if (entry.windowTokens === null && !entry.windowFallbackJournaled) {
@@ -2641,7 +2672,14 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
     let removalFeedback = cremationRemovalText(0, 0);
     let cardText: { kind: 'success' | 'error'; text: string } =
       { kind: 'error', text: 'the cremation pass did not settle' };
-    passRunning.add(session.id);
+    const ownedPass = heldByCaller === true ? true : reservePass(session.id);
+    if (!ownedPass) {
+      journal('prune-off', { sessionId: entry.sessionId, round: entry.pruneRounds,
+        reason: 'pass-running' });
+      note({ status: 'failed', code: 'busy',
+        message: 'another cremation pass is already running' });
+      return null;
+    }
     try {
       const standdown = await ledgerStanddown(entry);
       if (standdown !== null) {
@@ -2768,7 +2806,7 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       note({ status: 'failed', code: 'failed', message: `cremation pass failed: ${messageOf(error)}` });
       return null;
     } finally {
-      passRunning.delete(session.id);
+      if (heldByCaller !== true) passRunning.delete(session.id);
       entry.billedPromptTokens = null;
 
       entry.lastAssistantOutputTokens = null;
@@ -3078,30 +3116,32 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           ? billed !== null ? 'host-billed-prompt' : 'local-estimate'
           : suppliedProbe.source === 'host' ? 'host-probe' : 'local-estimate';
       const windowSource = windowSourceOf(config.contextWindowTokens, entry.windowTokens);
-      passRunning.add(session.id);
-      try {
+      const ownedPass = reservePass(session.id);
+      if (ownedPass) {
         try {
-          const hostPointTokens = stepHostPointTokens;
-          tieredOutcome = await runTieredBoundary({
-            entry,
-            turn: ordinals.turn,
-            step: ordinals.step,
-            reading,
-            estimate: preEstimate,
-            prefix,
-            windowSource,
-            hostPointTokens,
-            ...(reading === null ? {} : { readingScale, readingSource }),
-            ...(forcedBaseline ? { firstHostReading: true } : {}),
-            target: targets.get(entry.sessionId),
-            journal,
-          });
-        } catch (error) {
-          journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
-            step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
+          try {
+            const hostPointTokens = stepHostPointTokens;
+            tieredOutcome = await runTieredBoundary({
+              entry,
+              turn: ordinals.turn,
+              step: ordinals.step,
+              reading,
+              estimate: preEstimate,
+              prefix,
+              windowSource,
+              hostPointTokens,
+              ...(reading === null ? {} : { readingScale, readingSource }),
+              ...(forcedBaseline ? { firstHostReading: true } : {}),
+              target: targets.get(entry.sessionId),
+              journal,
+            });
+          } catch (error) {
+            journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
+              step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
+          }
+        } finally {
+          passRunning.delete(session.id);
         }
-      } finally {
-        passRunning.delete(session.id);
       }
       if (tieredOutcome?.pendingT1 === true && probePoint !== null
         && probePoint.reading >= probePoint.thresholdTokens) {
@@ -3226,39 +3266,41 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
       && !retainedPrefixArmApplies(entry)) {
       const measured = entry.pruneTrigger.snapshot().lastFireUsage;
       if (measured !== null) {
-        passRunning.add(session.id);
-        try {
-          const outcome = await runQueuedTierThree({
-            session,
-            entry,
-            tiered: config.tieredCompaction,
-            turn: ordinals.turn,
-            step: ordinals.step,
-            reading: measured,
-            readingScale: entry.latchBaselineScale === 'host' ? 'host' : 'local',
-            estimate,
-            prefix,
-            llm: options.llm,
-            target: targets.get(entry.sessionId),
-            journal,
-            syncPass,
-            measureRequest,
-            ...(options.estimateMessage === undefined
-              ? {} : { estimateMessage: options.estimateMessage }),
-            ...(options.flush === undefined ? {} : { flush: options.flush }),
-            timeoutMs: config.judgeTimeoutMs,
-            ...(signal === undefined ? {} : { signal }),
-          });
-          if (outcome.spliced) {
-            spendFoldedHandoff(entry.sessionId, targets.get(entry.sessionId));
-            tieredSplicedSteps.set(session.id, stepKey);
-            estimate = outcome.estimate;
+        const ownedPass = reservePass(session.id);
+        if (ownedPass) {
+          try {
+            const outcome = await runQueuedTierThree({
+              session,
+              entry,
+              tiered: config.tieredCompaction,
+              turn: ordinals.turn,
+              step: ordinals.step,
+              reading: measured,
+              readingScale: entry.latchBaselineScale === 'host' ? 'host' : 'local',
+              estimate,
+              prefix,
+              llm: options.llm,
+              target: targets.get(entry.sessionId),
+              journal,
+              syncPass,
+              measureRequest,
+              ...(options.estimateMessage === undefined
+                ? {} : { estimateMessage: options.estimateMessage }),
+              ...(options.flush === undefined ? {} : { flush: options.flush }),
+              timeoutMs: config.judgeTimeoutMs,
+              ...(signal === undefined ? {} : { signal }),
+            });
+            if (outcome.spliced) {
+              spendFoldedHandoff(entry.sessionId, targets.get(entry.sessionId));
+              tieredSplicedSteps.set(session.id, stepKey);
+              estimate = outcome.estimate;
+            }
+          } catch (error) {
+            journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
+              step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
+          } finally {
+            passRunning.delete(session.id);
           }
-        } catch (error) {
-          journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
-            step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
-        } finally {
-          passRunning.delete(session.id);
         }
       }
     }
@@ -3398,45 +3440,47 @@ async function runManualTier2(session: DshMountSession, entry: RacoonsSessionEnt
           probeHostCount: (fallbackReading: number) => hostCompaction(session,
             { reading: fallbackReading, windowTokens: fallbackWindow }, signal),
         };
-        passRunning.add(session.id);
-        try {
-          const outcome = await runHijackPoint({
-            ...hostProbe,
-            session,
-            entry,
-            tiered: config.tieredCompaction,
-            turn: ordinals.turn,
-            step: ordinals.step,
-            reading: hijackReading,
-            estimate,
-            prefix,
-            llm: options.llm,
-            target: targets.get(entry.sessionId),
-            journal,
-            syncPass,
-            measureRequest,
-            ...(options.estimateMessage === undefined
-              ? {} : { estimateMessage: options.estimateMessage }),
-            ...(options.flush === undefined ? {} : { flush: options.flush }),
-            timeoutMs: config.judgeTimeoutMs,
-            ...(signal === undefined ? {} : { signal }),
-            hijack,
-            ...(prunePassFinished ? { t1PassFinished: true } : {}),
-            ...(prunePassRan ? {} : {
-              runForcedT1: () => runForcedTierOne({
-                session, entry, ordinals, signal, prefix, fallbackWindow,
+        const ownedPass = reservePass(session.id);
+        if (ownedPass) {
+          try {
+            const outcome = await runHijackPoint({
+              ...hostProbe,
+              session,
+              entry,
+              tiered: config.tieredCompaction,
+              turn: ordinals.turn,
+              step: ordinals.step,
+              reading: hijackReading,
+              estimate,
+              prefix,
+              llm: options.llm,
+              target: targets.get(entry.sessionId),
+              journal,
+              syncPass,
+              measureRequest,
+              ...(options.estimateMessage === undefined
+                ? {} : { estimateMessage: options.estimateMessage }),
+              ...(options.flush === undefined ? {} : { flush: options.flush }),
+              timeoutMs: config.judgeTimeoutMs,
+              ...(signal === undefined ? {} : { signal }),
+              hijack,
+              ...(prunePassFinished ? { t1PassFinished: true } : {}),
+              ...(prunePassRan ? {} : {
+                runForcedT1: () => runForcedTierOne({
+                  session, entry, ordinals, signal, prefix, fallbackWindow,
+                }),
               }),
-            }),
-          });
-          if (outcome.spliced) {
-            tieredSplicedSteps.set(session.id, stepKey);
-            estimate = outcome.estimate;
+            });
+            if (outcome.spliced) {
+              tieredSplicedSteps.set(session.id, stepKey);
+              estimate = outcome.estimate;
+            }
+          } catch (error) {
+            journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
+              step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
+          } finally {
+            passRunning.delete(session.id);
           }
-        } catch (error) {
-          journal('prune-error', { sessionId: entry.sessionId, turn: ordinals.turn,
-            step: ordinals.step, message: error instanceof Error ? error.message : String(error) });
-        } finally {
-          passRunning.delete(session.id);
         }
       }
     }

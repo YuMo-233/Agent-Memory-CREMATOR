@@ -216,7 +216,8 @@ function inClause(
 ): readonly Row[] {
   if (values.length === 0) return [];
   const key = name === "blobs" ? "sha256" : "recall_id";
-  return where(db, name, `${key} IN (${values.map(() => "?").join(", ")})`, values, order);
+  return where(db, name, `${key} IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify(values)], order);
 }
 
 function project(name: ArchiveTableName, rows: readonly Row[]): readonly ArchiveRow[] {

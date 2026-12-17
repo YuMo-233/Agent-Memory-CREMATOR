@@ -950,5 +950,42 @@ test('ISSUE-1264: a page default reset that throws leaves no timer to disable th
   }
 });
 
+test('ISSUE-1318: an unresolved Tier 1 share saves no percent and names the gap', async (t) => {
+  const config = { pruneThresholdTokens: 100_000, tieredCompaction: DEFAULT_TIERED_COMPACTION };
+  const unresolved = effectiveSessionPolicy({ pruneThresholdTokens: 300_000 }, null, config);
+  assert.equal(unresolved.t1TriggerRatio, null,
+    'an absolute bar with no window resolves to no ratio');
+  assert.equal('t1Percent' in sessionDefaultsFromEffective(unresolved), false,
+    'no percent is invented');
+
+  const root = makeRoot(t);
+  const saves: Array<Record<string, unknown>> = [];
+  const host = {
+    ...makeHost(root, { saves, defaults: () => ({ t2Percent: 45 }) }),
+    sessions: new Map(),
+    configWindowTokens: null,
+  };
+  const response = await handlePolicyRequest(host,
+    request('/cremator/policy?session=s-unknown', 'PUT', { saveAsDefault: true }));
+  assert.equal(response.status, 200);
+  const body = await payload(response);
+  const saved = body['savedAsDefault'] as Record<string, unknown>;
+  assert.equal('t1Percent' in saved, false,
+    'no T1 percent is stored over the existing default');
+  assert.equal(saved['t2Percent'], 45, 'the other defaults still save');
+  assert.match(String(body['savedAsDefaultStatus']),
+    /T1 .*unchanged/u, 'the status names the unresolved share');
+  assert.equal('t1Percent' in (saves[0] ?? {}), false);
+});
+
+test('ISSUE-1318: a known ratio and a known window still save the T1 percent', async (t) => {
+  const config = { pruneThresholdTokens: 100_000, tieredCompaction: DEFAULT_TIERED_COMPACTION };
+  assert.equal(sessionDefaultsFromEffective(
+    effectiveSessionPolicy({ pruneThresholdTokens: 300_000 }, 400_000, config))['t1Percent'], 75,
+    'a known window converts the absolute bar');
+  assert.equal(sessionDefaultsFromEffective(
+    effectiveSessionPolicy({ t1TriggerRatio: 0.2 }, null, config))['t1Percent'], 20,
+    'a saved ratio needs no window');
+});
 runSuite('test/all-sessions-defaults.test.ts');
 

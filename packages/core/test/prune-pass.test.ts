@@ -300,6 +300,27 @@ test("an absent grammar plans nokeepall, the shipped bulk default", () => {
 });
 
 
+test("ISSUE-1022: skill calls are exempt from tier-1 planning", () => {
+  const skillOne = nodeOf("skill-1", "same skill body\n", evidenceOf("other"), 1);
+  const skillTwo = nodeOf("skill-2", "same skill body\n", evidenceOf("other"), 2);
+  const read = nodeOf("read-1", "read body\n",
+    evidenceOf("read", "src/r.ts", [hit("src/r.ts")]), 3);
+  const nodes = [skillOne, skillTwo, read];
+  const plan = planPrunePass({
+    units: unitsOf(nodes), nodes, episodes: [], classes: {}, round: 1,
+    callFacts: new Map([
+      [skillOne.id, { toolName: "skill" }],
+      [skillTwo.id, { toolName: "skill" }],
+    ]),
+  });
+  assert.deepEqual(plan.units.map(unit => unit.nodeId), [read.id],
+    "a skill result is not a tier-1 unit, even when it duplicates another skill result");
+  assert.deepEqual(plan.askRows.map(row => row.unit.nodeId), [read.id],
+    "tier 1 never offers a skill result to the model");
+  assert.deepEqual(plan.l1.removals, [], "L1 cannot remove a skill result");
+});
+
+
 function argumentsNodeOf(id: string, text: string): ToolCallArgumentsNode {
   const bytes = encoder.encode(text);
   const sha256 = sha256Sync(bytes);
@@ -415,4 +436,3 @@ test("ADR-0079: a keep on a scope unit is a withheld verdict, not a refusal and 
   });
 
 runSuite("packages/core/test/prune-pass.test.ts");
-

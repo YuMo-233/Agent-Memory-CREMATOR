@@ -4,7 +4,7 @@ import type {
   AssistantReasoningNode, SessionSnapshot, ToolCallArgumentsNode, ToolResultNode,
   TranscriptNode,
 } from "../types/transcript.js";
-import { canonicalManifestBytes } from "../util/bytes.js";
+import { canonicalManifestBytes, fromBytes } from "../util/bytes.js";
 import { sha256Sync } from "../util/hash.js";
 import { WholeResultSegmenter } from "./segmenter.js";
 import type { ProcessingUnit, UnitSegmenter, UnitSpan } from "./types.js";
@@ -64,6 +64,7 @@ export class UnitTracker {
 
   unitsFor(node: TranscriptNode): readonly ProcessingUnit[] {
     if (!isCandidateNode(node)) return [];
+    if (node.kind === "tool-call-arguments" && isArgumentsReceipt(node)) return [];
     return this.#segmenter.split(node, this.#barBytes).map(span => this.#unit(node, span));
   }
 
@@ -96,6 +97,20 @@ export class UnitTracker {
       ...(node.kind === "tool-result" ? {} : { apply: "withheld" as const }),
     };
   }
+}
+
+function isArgumentsReceipt(node: ToolCallArgumentsNode): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fromBytes(node.bytes).trim());
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
+  const record = parsed as Record<string, unknown>;
+  return record["cremator"] === "removed"
+    || "__cremator_removed" in record
+    || "racoonsReceipt" in record;
 }
 
 function firstHitPath(node: ToolResultNode): string | null {

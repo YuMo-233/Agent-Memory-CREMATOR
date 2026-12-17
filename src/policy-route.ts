@@ -492,14 +492,23 @@ export async function handlePolicyRequest(host: PolicyRouteHost,
       const beforeDefaults = storedDefaultsOf(host.readDefaults?.() ?? EMPTY_SESSION_DEFAULTS);
       const current = await policyView(host, sessionId) as { effective: EffectiveSessionPolicy };
       const values = sessionDefaultsFromEffective(current.effective);
+      const t1Unresolved = values.t1Percent === undefined;
+      const saved = t1Unresolved ? { ...beforeDefaults, ...values } : values;
       try {
-        await save(values);
+        await save(saved);
       } catch (error) {
         return errorResponse(messageOf(error));
       }
-      if (!isDeepStrictEqual(beforeDefaults, values)) applyRulesToLive(host, null);
+      if (!isDeepStrictEqual(beforeDefaults, saved)) applyRulesToLive(host, null);
       const view = await policyView(host, sessionId) as Record<string, unknown>;
-      return jsonResponse({ ...view, savedAsDefault: values });
+      return jsonResponse({
+        ...view,
+        savedAsDefault: saved,
+        ...(t1Unresolved ? { savedAsDefaultStatus:
+          'Saved as all sessions default, except T1: this session sets an absolute T1 bar and '
+            + 'its context window is unknown, so no percent was resolved and the existing T1 '
+            + 'default is unchanged' } : {}),
+      });
     }
     const patch = validateSessionPolicy(body, await windowOf(host, sessionId));
     const refused = await writeUnderSessionLock(storageRoot, sessionId, () => {
@@ -604,4 +613,3 @@ export function registerPolicyRoute(webServer: unknown, host: PolicyRouteHost,
     return null;
   }
 }
-

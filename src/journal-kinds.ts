@@ -54,6 +54,7 @@ export const CREMATOR_JOURNAL_KINDS = [
   'seed-prefix',
   'window-changed', 'baseline-window-changed',
   'model-settings-refused',
+  'session-bar-refused',
   'window-resolved', 'window-unresolved', 'window-changed',
   'model-switch',
   't2-folded', 't2-fold-skipped',

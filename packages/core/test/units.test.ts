@@ -224,6 +224,22 @@ const SCOPE_KINDS: readonly {
   { name: "assistant reasoning", kind: "assistant-reasoning", node: reasoningNodeOf },
 ];
 
+test("a removal receipt in call arguments mints no unit", () => {
+  const recallId = `recall:sha256:${"a".repeat(64)}`;
+  const shapes = [
+    { name: "dsh rebuilt marker", text: JSON.stringify({ cremator: "removed", v: 1, recall: recallId }) },
+    { name: "dsh legacy marker", text: JSON.stringify({ __cremator_removed: recallId }) },
+    { name: "OpenCode receipt marker", text: JSON.stringify({
+      racoonsReceipt: `[not retained] read (call #1) arguments · necromancy ${recallId}`,
+    }) },
+  ];
+  const tracker = new UnitTracker({ sessionId: "session-1", barBytes: 1 });
+  for (const shape of shapes) {
+    assert.deepEqual(tracker.unitsFor(argumentsNodeOf(shape.text)), [], shape.name);
+  }
+});
+
+
 test("expanded scope — same content keeps the id, a changed body moves it", () => {
   const tracker = new UnitTracker({ sessionId: "session-1", barBytes: 512 });
   for (const row of SCOPE_KINDS) {
@@ -258,4 +274,3 @@ const LABEL_ROWS: readonly {
 
 
 runSuite("packages/core/test/units.test.ts");
-

@@ -53,11 +53,24 @@ export function planPrunePass(input: PrunePassInput): PrunePassPlan {
   if (!Number.isSafeInteger(round) || round < 0) {
     throw new RangeError("round must be a non-negative safe integer.");
   }
+  const exemptNodeIds = new Set<NodeId>();
+  const exemptCallIds = new Set<string>();
+  for (const node of input.nodes) {
+    if (input.callFacts?.get(node.id)?.toolName !== "skill") continue;
+    exemptNodeIds.add(node.id);
+    exemptCallIds.add(node.callId);
+  }
+  for (const node of input.scopeNodes ?? []) {
+    if (node.kind === "tool-call-arguments" && exemptCallIds.has(node.callId)) {
+      exemptNodeIds.add(node.id);
+    }
+  }
   const units: ProcessingUnit[] = [];
   const seen = new Set<UnitId>();
   for (const unit of input.units) {
     if (seen.has(unit.id)) continue;
     seen.add(unit.id);
+    if (exemptNodeIds.has(unit.nodeId)) continue;
     units.push(unit);
   }
   const removable = units.filter(unit => unit.apply !== "withheld");
