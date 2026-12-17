@@ -1,6 +1,7 @@
 import { EpisodeTracker, UnitTracker } from '@cremator/core';
 import {
-  applyPruneAnswers, ForkError, isTwoVerdictGrammar, planPrunePass, seedFork,
+  applyPruneAnswers, ForkError, hashMessage, hashSystem, hashTools,
+  isTwoVerdictGrammar, planPrunePass, seedFork,
 } from '@cremator/core';
 import type {
   DedupeClasses, Episode, PruneAskScope, PruneAskTurns, PrunePlanGrammar, PruneCallFacts,
@@ -12,6 +13,7 @@ import { isDshToolResultItem } from './envelope.js';
 import { runTables } from './judge-tables.js';
 import type { TableLoopOutcome } from './judge-tables.js';
 import { forgetForkPrefix, rememberForkPrefix } from './fork-prefix.js';
+import type { ForkPrefix } from './fork-prefix.js';
 import type { MountJournal } from './journal-kinds.js';
 import { messageOf } from './llm-ask.js';
 import type { CapturedMainRequest } from './main-wire.js';
@@ -46,6 +48,9 @@ export interface RecordOnlyPruneOptions {
   readonly grammar?: PrunePlanGrammar;
   readonly firstTrigger?: boolean;
   readonly onTableAskLeft?: () => void;
+  /** Default true. A prefetch passes false so it never overwrites or forgets the
+   * main thread's fork-prefix cache; it may still read it through forkPrefixFor. */
+  readonly rememberPrefix?: boolean;
 }
 
 export function callFactsOf(transcript: readonly DshTranscriptItem[],
@@ -149,6 +154,7 @@ export async function runRecordOnlyPrune(
     journalPruneRecord(sessionId, outcome, journal);
     return outcome;
   }
+  const localPrefix = localPrefixOf(seeded);
 
   const loop = await runTables({ sessionId, round: plan.round, fork,
     rows: plan.askRows, stamps: plan.stamps, llm: options.llm,
@@ -157,12 +163,20 @@ export async function runRecordOnlyPrune(
     ...(options.firstTrigger === undefined ? {} : { firstTrigger: options.firstTrigger }),
     ...(options.onTableAskLeft === undefined ? {} : { onTableAskLeft: options.onTableAskLeft }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ...(options.signal === undefined ? {} : { signal: options.signal }) });
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(seeded.toolHistory === undefined ? {} : { toolHistory: seeded.toolHistory }),
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
+    ...(localPrefix === null ? {} : { localPrefix }) });
   const corrected = await retryRefusedRows({ sessionId, round: plan.round,
     rows: plan.askRows, loop, stamps: plan.stamps, llm: options.llm,
     route, journal, grammar: plan.grammar,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ...(options.signal === undefined ? {} : { signal: options.signal }) });
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(seeded.toolHistory === undefined ? {} : { toolHistory: seeded.toolHistory }),
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
+    ...(localPrefix === null ? {} : { localPrefix }) });
   const application = mergeSettled(plan, corrected);
   const keepAllUnitIds = [...corrected.kept.values()]
     .filter(row => row.answer.verdict.action === 'keepall')
@@ -234,6 +248,23 @@ function wireAnswerOf(answer: WireAnswer): Readonly<Record<string, unknown>> {
     answer.keeplinesSummary ?? ''] };
 }
 
+function localPrefixOf(seeded: CapturedMainRequest): ForkPrefix | null {
+  const raw = seeded.rawMessages;
+  if (!Array.isArray(raw)) return null;
+  const projectedCount = seeded.wire.messages.length;
+  if (projectedCount === 0 || raw.length < projectedCount) return null;
+  return {
+    messages: raw as ForkPrefix['messages'],
+    projectedCount,
+    toolHistory: seeded.toolHistory,
+    systemHash: hashSystem(seeded.wire.system),
+    toolsHash: hashTools(seeded.wire.tools),
+    projectedHash: hashMessage(seeded.wire.messages),
+    ...(seeded.reasoningEffort === undefined
+      ? {} : { reasoningEffort: seeded.reasoningEffort }),
+  };
+}
+
 function seedOnce(options: RecordOnlyPruneOptions, journal: MountJournal): CapturedMainRequest | null {
   try { return options.seed(); }
   catch (error) {
@@ -248,9 +279,11 @@ function forkOf(seeded: CapturedMainRequest, options: RecordOnlyPruneOptions,
   try {
     const fork = seedFork(seeded.wire);
     const raw = seeded.rawMessages ?? null;
-    rememberForkPrefix(options.sessionId, { system: seeded.wire.system,
-      tools: seeded.wire.tools, projected: seeded.wire.messages, raw,
-      toolHistory: seeded.toolHistory, reasoningEffort: seeded.reasoningEffort });
+    if (options.rememberPrefix !== false) {
+      rememberForkPrefix(options.sessionId, { system: seeded.wire.system,
+        tools: seeded.wire.tools, projected: seeded.wire.messages, raw,
+        toolHistory: seeded.toolHistory, reasoningEffort: seeded.reasoningEffort });
+    }
     journal('prune-seed', { sessionId: options.sessionId, round: options.round,
       seedHash: seeded.seedHash, systemFromMessage: seeded.systemFromMessage,
       droppedMessages: seeded.droppedMessages, droppedBlocks: seeded.droppedBlocks,
@@ -260,7 +293,7 @@ function forkOf(seeded: CapturedMainRequest, options: RecordOnlyPruneOptions,
   } catch (error) {
     journal('prune-seed-refused', { sessionId: options.sessionId, round: options.round,
       code: error instanceof ForkError ? error.code : null, message: messageOf(error) });
-    forgetForkPrefix(options.sessionId);
+    if (options.rememberPrefix !== false) forgetForkPrefix(options.sessionId);
     return null;
   }
 }

@@ -10,6 +10,9 @@ export interface ForkPrefix {
   readonly projectedCount: number;
   readonly toolHistory: unknown;
   readonly reasoningEffort?: unknown;
+  readonly systemHash?: Sha256;
+  readonly toolsHash?: Sha256;
+  readonly projectedHash?: Sha256;
 }
 
 interface Remembered {

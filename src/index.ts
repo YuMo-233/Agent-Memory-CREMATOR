@@ -78,7 +78,8 @@ export { RefusingLedger, createRefusingLedger } from './refusing-ledger.js';
 export type { RefusingLedgerOptions } from './refusing-ledger.js';
 export type {
   DshLlmChunk, DshLlmService, DshLlmStreamOptions, DshMountContext, DshMountEvent,
-  DshMountSession, RacoonsApplicationRequest, RacoonsJournalRecord, RacoonsJournalSink,
+  DshMountSession, PrefetchNodeStamp, PrefetchSettlement, PrunePrefetch,
+  RacoonsApplicationRequest, RacoonsJournalRecord, RacoonsJournalSink,
   RacoonsLedgerFactory, RacoonsMount, RacoonsPluginConfig, RacoonsPluginOptions,
   RacoonsSessionEntry, RacoonsStorageOptions, ResolvedRacoonsConfig, ResolvedRacoonsStorage,
 } from './plugin.js';
@@ -95,6 +96,7 @@ export type {
 } from './llm-ask.js';
 export { captureMainRequest, createMainWireCapture } from './main-wire.js';
 export type { CapturedMainRequest, MainWireCapture } from './main-wire.js';
+export type { ForkPrefix } from './fork-prefix.js';
 export { JudgeRouteError, judgeRouteOf, normalizeJudgeRoute } from './route.js';
 export type { JudgeRoute, JudgeRouteField } from './route.js';
 export type { MountJournal } from './journal-kinds.js';
@@ -104,7 +106,8 @@ export type {
 } from './prune.js';
 export { applyPrunePass } from './prune-apply.js';
 export type { PruneApplyEngine, PruneApplyOptions } from './prune-apply.js';
-export { PruneWindowTrigger } from '@cremator/core';
+export { PruneWindowTrigger, t1PrefetchTargetsOf } from '@cremator/core';
+export type { T1PrefetchTargets } from '@cremator/core';
 export { PRUNE_ROUND_FILE, readPruneRound, readPruneTriggerState,
   readWithheldUnitIds, writePruneRound } from './prune-round-store.js';
 export { DSH_PARITY_CHECKLIST } from './parity.js';

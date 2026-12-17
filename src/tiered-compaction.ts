@@ -537,7 +537,7 @@ export async function runTieredBoundary(input: RunTieredBoundaryInput): Promise<
   }
 
   const hostPointTokens = input.hostPointTokens ?? null;
-  const effectiveTarget = t1TargetOf(latch.lastFireUsage, entry.pruneTrigger.threshold,
+  const effectiveTarget = t1TargetOf(latch.lastFireUsage, entry.pruneTrigger.barTokens,
     entry.windowTokens, entry.pruneTrigger.tierLineTokens);
   journal('prune-threshold', {
     sessionId: entry.sessionId,
