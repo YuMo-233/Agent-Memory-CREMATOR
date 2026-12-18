@@ -793,7 +793,7 @@ export function resolvePluginConfig(raw: RacoonsPluginConfig | undefined,
   const pruneAskScope = config.pruneAskScope
     ?? (tieredCompaction !== null ? 'expanded' : 'results');
   const pruneAskTurns = config.pruneAskTurns ?? 'single';
-  const prunePrefetch = config.prunePrefetch ?? false;
+  const prunePrefetch = config.prunePrefetch ?? true;
   if (typeof prunePrefetch !== 'boolean') {
     throw new Error('cremator: prunePrefetch must be a boolean');
   }

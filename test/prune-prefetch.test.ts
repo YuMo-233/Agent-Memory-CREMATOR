@@ -212,11 +212,10 @@ function mainWireOf(id: string): Record<string, unknown> {
   return { sessionId: id, provider: ROUTE.provider, model: ROUTE.model, ...HOST_MAIN };
 }
 
-test('prunePrefetch defaults off at 0.8 and computes the fire and prefetch targets', () => {
+test('prunePrefetch defaults on at 0.8 and computes the fire and prefetch targets', () => {
   const resolved = resolvePluginConfig({});
-  assert.equal(resolved.prunePrefetch, false);
+  assert.equal(resolved.prunePrefetch, true);
   assert.equal(resolved.prunePrefetchRatio, 0.8);
-  assert.equal(resolvePluginConfig({ prunePrefetch: true }).prunePrefetch, true);
   assert.equal(resolved.prunePrefetchWaitMs, 10_000);
   assert.equal(resolvePluginConfig({ prunePrefetchWaitMs: 0 }).prunePrefetchWaitMs, 0);
   assert.equal(resolvePluginConfig({ prunePrefetchWaitMs: 12_000 }).prunePrefetchWaitMs, 12_000);

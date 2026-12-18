@@ -82,7 +82,7 @@ function hostVersionOffenders(source) {
 }
 
 function parseVersion(value) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(value);
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/u.exec(value);
   assert.ok(match, `unparseable version ${value}`);
   return match.slice(1).map(Number);
 }
