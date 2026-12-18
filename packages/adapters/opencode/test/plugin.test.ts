@@ -63,7 +63,7 @@ function hostMessages(): OpencodeMessage[] {
   return structuredClone(minimalConversation()) as OpencodeMessage[];
 }
 
-const STALE_RECEIPT_TEXT = '[not retained] NOTES.md · necromancy recall:sha256:'
+const STALE_RECEIPT_TEXT = '[not retained] NOTES.txt · necromancy recall:sha256:'
   .concat('a'.repeat(64));
 
 function fixtureForgottenNodeId(messages: readonly OpencodeMessage[]): string {
@@ -142,13 +142,13 @@ function largeHostMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'),
-      toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'),
+      toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
     assistantMessage('msg_a_small', [
-      text('Reading SMALL.md.'),
-      toolCall('call_small', 'read', { filePath: 'SMALL.md' }),
+      text('Reading SMALL.txt.'),
+      toolCall('call_small', 'read', { filePath: 'SMALL.txt' }),
     ]),
     toolMessage('msg_t_small', [toolResult('call_small', 'read', textResult('tiny'))]),
     assistantMessage('msg_a2', [text('The note says body.')]),
@@ -160,7 +160,7 @@ function fourUnitHostMessages(): OpencodeMessage[] {
   for (let unit = 1; unit <= 4; unit += 1) {
     const call = `call_four_${String(unit)}`;
     messages.push(assistantMessage(`msg_a_four_${String(unit)}`, [
-      toolCall(call, 'read', { filePath: `FOUR_${String(unit)}.md` }),
+      toolCall(call, 'read', { filePath: `FOUR_${String(unit)}.txt` }),
     ]));
     messages.push(toolMessage(`msg_t_four_${String(unit)}`, [toolResult(call, 'read',
       textResult(`# Note ${String(unit)}\n\n${`body${String(unit)}-`.repeat(120)}\n`))]));
@@ -173,13 +173,13 @@ function largeTwoResultMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read both notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'),
-      toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'),
+      toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(`# Note\n\n${'alpha-'.repeat(120)}\n`))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'),
-      toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'),
+      toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(`# Other\n\n${'bravo-'.repeat(120)}\n`))]),
     assistantMessage('msg_a3', [text('Both notes say body.')]),
@@ -190,18 +190,18 @@ function largeThreeResultMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read all three notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'),
-      toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'),
+      toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(`# Note\n\n${'alpha-'.repeat(120)}\n`))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'),
-      toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'),
+      toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(`# Other\n\n${'bravo-'.repeat(120)}\n`))]),
     assistantMessage('msg_a3', [
-      text('Reading THIRD.md.'),
-      toolCall('call_3', 'read', { filePath: 'THIRD.md' }),
+      text('Reading THIRD.txt.'),
+      toolCall('call_3', 'read', { filePath: 'THIRD.txt' }),
     ]),
     toolMessage('msg_t3', [toolResult('call_3', 'read', textResult(`# Third\n\n${'charlie-'.repeat(120)}\n`))]),
     assistantMessage('msg_a4', [text('All three notes are read.')]),
@@ -212,14 +212,14 @@ function staleReadMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note twice.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTE.md.'),
-      toolCall('call_read', 'read', { filePath: 'NOTE.md' }),
+      text('Reading NOTE.txt.'),
+      toolCall('call_read', 'read', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_read', 'read',
       textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
     assistantMessage('msg_a2', [
-      text('Reading NOTE.md again.'),
-      toolCall('call_write', 'read', { filePath: 'NOTE.md' }),
+      text('Reading NOTE.txt again.'),
+      toolCall('call_write', 'read', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_write', 'read',
       textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
@@ -233,13 +233,13 @@ function writeAfterReadMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note, then rewrite it.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTE.md.'),
-      toolCall('call_read', 'read', { filePath: 'NOTE.md' }),
+      text('Reading NOTE.txt.'),
+      toolCall('call_read', 'read', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_read', 'read', textResult(STALE_READ_BODY))]),
     assistantMessage('msg_a2', [
-      text('Rewriting NOTE.md.'),
-      toolCall('call_write', 'write', { filePath: 'NOTE.md' }),
+      text('Rewriting NOTE.txt.'),
+      toolCall('call_write', 'write', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_write', 'write', textResult('written'))]),
     assistantMessage('msg_a3', [text('Done.')]),
@@ -287,22 +287,22 @@ function rebuiltStaleRead(receiptLine: string): {
 
 function staleReadAndOtherMessages(): OpencodeMessage[] {
   return [
-    userMessage('msg_u1', [text('Read both notes, then rewrite NOTE.md.')]),
+    userMessage('msg_u1', [text('Read both notes, then rewrite NOTE.txt.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTE.md.'),
-      toolCall('call_read', 'read', { filePath: 'NOTE.md' }),
+      text('Reading NOTE.txt.'),
+      toolCall('call_read', 'read', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_read', 'read',
       textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'),
-      toolCall('call_other', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'),
+      toolCall('call_other', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_other', 'read',
       textResult(`# Other\n\n${'other-'.repeat(180)}\n`))]),
     assistantMessage('msg_a3', [
-      text('Rewriting NOTE.md.'),
-      toolCall('call_write', 'write', { filePath: 'NOTE.md' }),
+      text('Rewriting NOTE.txt.'),
+      toolCall('call_write', 'write', { filePath: 'NOTE.txt' }),
     ]),
     toolMessage('msg_t3', [toolResult('call_write', 'write', textResult('written'))]),
     assistantMessage('msg_a4', [text('Done.')]),
@@ -332,7 +332,7 @@ OpencodeStaging => ({
   messages: [...messages.slice(0, -1), {
     id: 'racoons-record:intent-c6:0',
     role: 'user',
-    content: [{ type: 'text', text: '[not retained] NOTES.md' }],
+    content: [{ type: 'text', text: '[not retained] NOTES.txt' }],
     [OPENCODE_RECORD_ID_FIELD]: 'racoons-record:intent-c6:0',
     racoonsReceiptOf: 'note-1',
     racoonsForgottenNodeId: 'oc:ses_test:tool:call_1',
@@ -559,8 +559,8 @@ const HOOK_ROWS: readonly Row[] = [
       const messages: OpencodeMessage[] = [
         userMessage('msg_u1', [text('Read the note.')]),
         assistantMessage('msg_a1', [
-          text('Reading NOTES.md.'),
-          toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+          text('Reading NOTES.txt.'),
+          toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
         ]),
         toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(body))]),
         assistantMessage('msg_a2', [text('It says body.')]),
@@ -575,7 +575,7 @@ const HOOK_ROWS: readonly Row[] = [
         assert.ok(entry !== undefined, at('the session opened a ledger'));
         messages.push(userMessage('msg_u2', [text('Read it again.')]));
         messages.push(assistantMessage('msg_a3', [
-          text('Reading again.'), toolCall('call_2', 'read', { filePath: 'NOTES.md' }),
+          text('Reading again.'), toolCall('call_2', 'read', { filePath: 'NOTES.txt' }),
         ]));
         messages.push(toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(body))]));
         await mount.event({ type: 'session.idle', data: { sessionID: sessionId } });
@@ -802,7 +802,7 @@ const ACCOUNTING_ROWS: readonly Row[] = [
       const mount = createOpencodeMount({ storage: { databasePath: ':memory:' },
         journal: record => lines.records.push(record) });
       try {
-        const first: OpencodeMessage[] = [userMessage('msg_u1', [text('Read NOTES.md')])];
+        const first: OpencodeMessage[] = [userMessage('msg_u1', [text('Read NOTES.txt')])];
         await mount.transform(sessionId, first);
         const estimate = mount.sessions.get(sessionId)?.pendingEstimates.at(-1);
         assert.ok(estimate !== null && estimate !== undefined, at('the mount made an estimate'));
@@ -1098,7 +1098,7 @@ const REGISTRATION_ROWS: readonly Row[] = [
           at('the subagent tool is gone from the request tool table'));
         assert.ok(context.tools?.['read'] !== undefined, at('the other tools are untouched'));
         assert.deepEqual(context.options, beforeOptions,
-          at('auto-compaction options are passed through unchanged (ADR-0043)'));
+          at('auto-compaction options are passed through unchanged'));
       } finally { await cleanupFn(); }
     } },
   { name: 'a host config can carry the same exclusion, and a tool failure is journalled',
@@ -1251,7 +1251,7 @@ const ASK_ROWS: readonly Row[] = [
         const messages = [
           ...largeHostMessages(),
           assistantMessage('msg_a_write',
-            [toolCall('call_write', 'write', { filePath: 'NOTES.md' })]),
+            [toolCall('call_write', 'write', { filePath: 'NOTES.txt' })]),
           toolMessage('msg_t_write', [toolResult('call_write', 'write', textResult('written'))]),
         ];
         await mount.transform(sessionId, messages);
@@ -1349,7 +1349,7 @@ const ASK_ROWS: readonly Row[] = [
           at('the first table ask states the 70 percent share'));
         assert.ok(String(calls[0]?.prompt).trimEnd().endsWith(ENTRY_ASK_END_ANCHOR),
           at('the message closes on the entry ask end anchor'));
-        assert.match(calls[0]?.prompt ?? '', /^1\. \[read\] NOTES\.md \(call #1\).* \[3 lines\]$/mu,
+        assert.match(calls[0]?.prompt ?? '', /^1\. \[read\] NOTES\.txt \(call #1\).* \[3 lines\]$/mu,
           at('the prompt tables the result an earlier request carried with its line count'));
         const ask = lines.of('ask');
         assert.equal(ask.length, 1, at('one ask line per fire'));
@@ -1403,7 +1403,7 @@ const ASK_ROWS: readonly Row[] = [
           at('the capability line names the wire grammar that actually ran'));
         assert.equal(askBlock?.['appliedBy'],
           'the next agent-loop transform; the ask request itself removes nothing',
-          at('the capability line says where the verdicts apply (ISSUE-623)'));
+          at('the capability line says where the verdicts apply'));
         assert.equal('applied' in (askBlock ?? {}), false,
           at('the capability line no longer claims the ask applies nothing'));
         const deliveries = lines.of('ask').length;
@@ -1531,7 +1531,7 @@ const ASK_ROWS: readonly Row[] = [
         assert.equal(calls.length, 1, at('the idle fallback also stays quiet'));
         const third = [
           ...structuredClone(second),
-          assistantMessage('msg_a4', [toolCall('call_2', 'read', { filePath: 'MORE.md' })]),
+          assistantMessage('msg_a4', [toolCall('call_2', 'read', { filePath: 'MORE.txt' })]),
           toolMessage('msg_t2', [toolResult('call_2', 'read',
             textResult(`# More\n\n${'second-body-'.repeat(60)}\n`))]),
         ];
@@ -1544,9 +1544,9 @@ const ASK_ROWS: readonly Row[] = [
           at('a later trigger states the 40 percent share'));
         assert.doesNotMatch(calls[1]?.prompt ?? '', /keep at most 70 percent/u,
           at('a later trigger never restates the first share'));
-        assert.doesNotMatch(calls[1]?.prompt ?? '', /\[read\] NOTES\.md/u,
+        assert.doesNotMatch(calls[1]?.prompt ?? '', /\[read\] NOTES\.txt/u,
           at('the already-asked unit is not retabled'));
-        assert.match(calls[1]?.prompt ?? '', /\[read\] MORE\.md/u,
+        assert.match(calls[1]?.prompt ?? '', /\[read\] MORE\.txt/u,
           at('only the carried new unit is tabled'));
         await mount.event({ type: 'session.idle', data: { sessionID: sessionId } });
         assert.equal(calls.length, 2, at('the idle fallback does not ask again'));
@@ -1694,11 +1694,11 @@ const ASK_ROWS: readonly Row[] = [
         const messages = [
           ...largeHostMessages(),
           assistantMessage('msg_a_fresh',
-            [toolCall('call_fresh', 'read', { filePath: 'FRESH.md' })]),
+            [toolCall('call_fresh', 'read', { filePath: 'FRESH.txt' })]),
           toolMessage('msg_t_fresh', [toolResult('call_fresh', 'read',
             textResult(`# Fresh\n\n${'fresh-'.repeat(120)}\n`))]),
           assistantMessage('msg_a_write',
-            [toolCall('call_write', 'write', { filePath: 'NOTES.md' })]),
+            [toolCall('call_write', 'write', { filePath: 'NOTES.txt' })]),
           toolMessage('msg_t_write', [toolResult('call_write', 'write', textResult('written'))]),
         ];
         await mount.transform(sessionId, messages);
@@ -1740,11 +1740,11 @@ const ASK_ROWS: readonly Row[] = [
         assert.equal(calls.length, 1, at('the step ask failed'));
         assert.equal(messages.some(message => message.id === 'msg_t1'), true,
           at('the write removed nothing: the read is still in the array'));
-        assert.match(calls[0]?.prompt ?? '', /NOTE\.md/u,
+        assert.match(calls[0]?.prompt ?? '', /NOTE\.txt/u,
           at('the written read is tabled like any other'));
         assert.match(calls[0]?.prompt ?? '', /\[file changed since this read\]/u,
           at('its row says the file changed since the read'));
-        assert.match(calls[0]?.prompt ?? '', /OTHER\.md/u,
+        assert.match(calls[0]?.prompt ?? '', /OTHER\.txt/u,
           at('the untouched read is tabled too'));
         assert.equal(mount.sessions.get(sessionId)?.stepAskFired, false,
           at('a failed step ask did not fire'));
@@ -1760,9 +1760,9 @@ const ASK_ROWS: readonly Row[] = [
         assert.equal(retried.length, 1, at('the readable retry is one fire'));
         assert.equal(retried[0]?.['origin'], 'step', at('the retry line names the step origin'));
         assert.equal(retried[0]?.['rowCount'], 2, at('both reads are retabled once'));
-        assert.match(calls[1]?.prompt ?? '', /NOTE\.md/u,
+        assert.match(calls[1]?.prompt ?? '', /NOTE\.txt/u,
           at('the written read is tabled again'));
-        assert.match(calls[1]?.prompt ?? '', /OTHER\.md/u, at('the untouched read is tabled too'));
+        assert.match(calls[1]?.prompt ?? '', /OTHER\.txt/u, at('the untouched read is tabled too'));
         await mount.event({ type: 'session.idle', data: { sessionID: sessionId } });
         assert.equal(calls.length, 2, at('a second idle does not ask again'));
       } finally { await mount.close(); }
@@ -1814,8 +1814,8 @@ const ASK_ROWS: readonly Row[] = [
       await mount.event({ type: 'session.idle', data: { sessionID: sessionId } });
       assert.equal(calls.length, 1, at('the idle fallback does not send a second ask'));
       const prompt = calls[0]?.prompt ?? '';
-      assert.match(prompt, /^1\. \[read\] NOTES\.md/mu, at('the first row is addressed'));
-      assert.match(prompt, /^2\. \[read\] OTHER\.md/mu, at('the second row is addressed'));
+      assert.match(prompt, /^1\. \[read\] NOTES\.txt/mu, at('the first row is addressed'));
+      assert.match(prompt, /^2\. \[read\] OTHER\.txt/mu, at('the second row is addressed'));
       assert.doesNotMatch(prompt, /^3\. \[/mu, at('no third table row is invented'));
       const ask = lines.of('ask');
       assert.equal(ask.length, 1, at('one ask line for the one fire'));
@@ -1943,9 +1943,9 @@ const ASK_ROWS: readonly Row[] = [
         at('the correction states how many rows of the table it corrects'));
       assert.match(correctionPrompt, /index 3 forgot without a summary/u,
         at('the correction names the refused row and why it could not be applied'));
-      assert.match(correctionPrompt, /\[read\] THIRD\.md/u,
+      assert.match(correctionPrompt, /\[read\] THIRD\.txt/u,
         at('the correction re-renders the refused row'));
-      assert.doesNotMatch(correctionPrompt, /NOTES\.md|OTHER\.md/u,
+      assert.doesNotMatch(correctionPrompt, /NOTES\.txt|OTHER\.txt/u,
         at('the correction asks the refused rows only'));
       const correction = lines.of('ask')[1];
       assert.ok(correction !== undefined, at('the correction is its own readable fire line'));
@@ -1959,7 +1959,7 @@ const ASK_ROWS: readonly Row[] = [
         at('the row that spent its one correction turn is marked final'));
       const withFourth = (turn: string): OpencodeMessage[] => [
         ...structuredClone(largeThreeResultMessages()),
-        assistantMessage('msg_a5', [toolCall('call_4', 'read', { filePath: 'FOURTH.md' })]),
+        assistantMessage('msg_a5', [toolCall('call_4', 'read', { filePath: 'FOURTH.txt' })]),
         toolMessage('msg_t4', [toolResult('call_4', 'read',
           textResult(`# Fourth\n\n${'delta-'.repeat(120)}\n`))]),
         assistantMessage(turn, [text('another turn')]),
@@ -1968,12 +1968,12 @@ const ASK_ROWS: readonly Row[] = [
       assert.equal(calls.length, 3,
         at('the later revision tables the kept row and the twice-refused row'));
       const secondPrompt = calls[2]?.prompt ?? '';
-      assert.doesNotMatch(secondPrompt, /NOTES\.md/u,
+      assert.doesNotMatch(secondPrompt, /NOTES\.txt/u,
         at('the answered row does not re-enter a table'));
-      assert.match(secondPrompt, /\[read\] OTHER\.md/u, at('the kept row is tabled again'));
-      assert.match(secondPrompt, /\[read\] THIRD\.md/u,
+      assert.match(secondPrompt, /\[read\] OTHER\.txt/u, at('the kept row is tabled again'));
+      assert.match(secondPrompt, /\[read\] THIRD\.txt/u,
         at('the twice-refused row is tabled again by a later pass'));
-      assert.doesNotMatch(secondPrompt, /FOURTH\.md/u,
+      assert.doesNotMatch(secondPrompt, /FOURTH\.txt/u,
         at('a result that arrived in this request is not tabled yet'));
       assert.equal(entry.askVerdicts.size, 3, at('the second fire stores both forgetalls'));
       assert.equal(entry.askVerdicts.get(secondUnit)?.verdict.answeredInRound, 3,
@@ -1985,11 +1985,11 @@ const ASK_ROWS: readonly Row[] = [
       assert.deepEqual([...entry.refusedRetriedUnitIds], [],
         at('an answer clears the refusal mark'));
       await mount.transform(sessionId, withFourth('msg_turn_3'));
-      assert.equal(calls.length, 4, at('the step after FOURTH.md shipped tables it'));
+      assert.equal(calls.length, 4, at('the step after FOURTH.txt shipped tables it'));
       const thirdPrompt = calls[3]?.prompt ?? '';
-      assert.doesNotMatch(thirdPrompt, /NOTES\.md|OTHER\.md|THIRD\.md/u,
+      assert.doesNotMatch(thirdPrompt, /NOTES\.txt|OTHER\.txt|THIRD\.txt/u,
         at('settled rows are never tableable again'));
-      assert.match(thirdPrompt, /\[read\] FOURTH\.md/u, at('FOURTH.md is the one new row'));
+      assert.match(thirdPrompt, /\[read\] FOURTH\.txt/u, at('FOURTH.txt is the one new row'));
       assert.equal(lines.of('ask')[3]?.['retried'], undefined,
         at('a first offer is never labelled a retry'));
     } finally { await mount.close(); }
@@ -2162,8 +2162,8 @@ function partialKeepConversation(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'),
-      toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'),
+      toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(PARTIAL_KEEP_BODY))]),
     assistantMessage('msg_a2', [text('The note is read.')]),
@@ -2182,7 +2182,7 @@ function resultTextOf(messages: readonly OpencodeMessage[]): string {
   throw new Error('the fixture carries no tool result');
 }
 
-test('ISSUE-509: a partial keeplines rides the prune document; a whole-range keep never does',
+test('a partial keeplines rides the prune document; a whole-range keep never does',
   async () => {
     const lines = journalLines();
     const partial = createOpencodeMount({
@@ -2253,7 +2253,7 @@ test('ISSUE-509: a partial keeplines rides the prune document; a whole-range kee
     } finally { await whole.close(); }
   });
 
-test('ISSUE-509: a remount re-applies a partial keep, never a whole-unit forgetall', async () => {
+test('a remount re-applies a partial keep, never a whole-unit forgetall', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   try {
@@ -2309,7 +2309,7 @@ test('ISSUE-509: a remount re-applies a partial keep, never a whole-unit forgeta
   }
 });
 
-test('ISSUE-814 (8): a remount with an old host compaction row keeps an applied partial keep-lines '
+test('a remount with an old host compaction row keeps an applied partial keep-lines'
   + 'removal applied', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
@@ -2366,7 +2366,7 @@ test('ISSUE-814 (8): a remount with an old host compaction row keeps an applied 
   }
 });
 
-test('ISSUE-814: a host compaction while mounted keeps an applied partial keep-lines removal applied',
+test('a host compaction while mounted keeps an applied partial keep-lines removal applied',
   async () => {
     const lines = journalLines();
     const mount = createOpencodeMount({
@@ -2402,7 +2402,7 @@ test('ISSUE-814: a host compaction while mounted keeps an applied partial keep-l
     } finally { await mount.close(); }
   });
 
-test('ISSUE-509: a partial keep whose unit leaves the array takes its durable record with it',
+test('a partial keep whose unit leaves the array takes its durable record with it',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -2431,7 +2431,7 @@ test('ISSUE-509: a partial keep whose unit leaves the array takes its durable re
         const survivors: OpencodeMessage[] = [
           userMessage('msg_survivor_u', [text('Read the other note.')]),
           assistantMessage('msg_survivor_a',
-            [toolCall('call_other', 'read', { filePath: 'OTHER.md' })]),
+            [toolCall('call_other', 'read', { filePath: 'OTHER.txt' })]),
           toolMessage('msg_survivor_t', [toolResult('call_other', 'read',
             textResult(PARTIAL_KEEP_BODY))]),
           assistantMessage('msg_survivor_end', [text('Done.')]),
@@ -2517,9 +2517,9 @@ test('a whole-range keeplines row is re-tabled at a later crossing; a forgetall 
     await mount.transform(sessionId, later);
     assert.equal(calls.length, 2, 'the kept row is tabled at a later revision');
     const secondPrompt = calls[1]?.prompt ?? '';
-    assert.doesNotMatch(secondPrompt, /NOTES\.md/u,
+    assert.doesNotMatch(secondPrompt, /NOTES\.txt/u,
       'the forgetall unit is never re-tabled');
-    assert.match(secondPrompt, /\[read\] OTHER\.md/u,
+    assert.match(secondPrompt, /\[read\] OTHER\.txt/u,
       'the kept unit is tabled again');
     const secondAsk = lines.of('ask')[1];
     assert.ok(secondAsk !== undefined, 'the later revision wrote its own ask line');
@@ -2534,7 +2534,7 @@ test('a whole-range keeplines row is re-tabled at a later crossing; a forgetall 
   } finally { await mount.close(); }
 });
 
-test('ISSUE-990: a keep is minted only from a settled keepall and an applied removal deletes it', async () => {
+test('a keep is minted only from a settled keepall and an applied removal deletes it', async () => {
   const probe = largeTwoResultMessages();
   const probeBatch = buildOpencodeAskBatch({
     sessionId, messages: probe,
@@ -2603,7 +2603,7 @@ test('ISSUE-990: a keep is minted only from a settled keepall and an applied rem
   } finally { await mount.close(); }
 });
 
-test('ISSUE-509: the first ask states 70 percent and a resumed segment states 40', async () => {
+test('the first ask states 70 percent and a resumed segment states 40', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const firstPrompts: string[] = [];
@@ -2643,7 +2643,7 @@ test('ISSUE-509: the first ask states 70 percent and a resumed segment states 40
     try {
       const withNew = (): OpencodeMessage[] => [
         ...largeHostMessages(),
-        assistantMessage('msg_a_more', [toolCall('call_more', 'read', { filePath: 'MORE.md' })]),
+        assistantMessage('msg_a_more', [toolCall('call_more', 'read', { filePath: 'MORE.txt' })]),
         toolMessage('msg_t_more', [toolResult('call_more', 'read',
           textResult(`# More\n\n${'more-'.repeat(200)}\n`))]),
       ];
@@ -2660,7 +2660,7 @@ test('ISSUE-509: the first ask states 70 percent and a resumed segment states 40
   }
 });
 
-test('ISSUE-509: an ask-off mount never rewinds the 70/40 share line', async () => {
+test('an ask-off mount never rewinds the 70/40 share line', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const prompts: string[] = [];
@@ -2698,7 +2698,7 @@ test('ISSUE-509: an ask-off mount never rewinds the 70/40 share line', async () 
     try {
       const withNew = (): OpencodeMessage[] => [
         ...largeHostMessages(),
-        assistantMessage('msg_a_more', [toolCall('call_more', 'read', { filePath: 'MORE.md' })]),
+        assistantMessage('msg_a_more', [toolCall('call_more', 'read', { filePath: 'MORE.txt' })]),
         toolMessage('msg_t_more', [toolResult('call_more', 'read',
           textResult(`# More\n\n${'more-'.repeat(200)}\n`))]),
       ];
@@ -2715,7 +2715,7 @@ test('ISSUE-509: an ask-off mount never rewinds the 70/40 share line', async () 
   }
 });
 
-test('ISSUE-509: an invalid durable askFires reads as no fire, never a bad share', () => {
+test('an invalid durable askFires reads as no fire, never a bad share', () => {
   const dir = scratch();
   const target = {
     kind: 'durable' as const,
@@ -2752,7 +2752,7 @@ test('ISSUE-509: an invalid durable askFires reads as no fire, never a bad share
   }
 });
 
-test('ISSUE-509: a failed ask never advances the first/later share flag', async () => {
+test('a failed ask never advances the first/later share flag', async () => {
   const prompts: string[] = [];
   let calls = 0;
   const mount = createOpencodeMount({
@@ -2862,7 +2862,7 @@ test('after an ask pass the post-removal reading is the baseline; the next fire 
   } finally { await mount.close(); }
 });
 
-test('ISSUE-357: an unstated nested-ask row never consumes a main estimate', async () => {
+test('an unstated nested-ask row never consumes a main estimate', async () => {
   const lines = journalLines();
   const calls: OpencodeGenerateInput[] = [];
   const mount = createOpencodeMount({
@@ -2906,7 +2906,7 @@ test('ISSUE-357: an unstated nested-ask row never consumes a main estimate', asy
   } finally { await mount.close(); }
 });
 
-test('ISSUE-396: a late row from a timed-out ask never pairs a main estimate', async () => {
+test('a late row from a timed-out ask never pairs a main estimate', async () => {
   const lines = journalLines();
   let releaseAbandoned: (answer: { text: string }) => void = () => {};
   const mount = createOpencodeMount({
@@ -2964,7 +2964,7 @@ test('ISSUE-396: a late row from a timed-out ask never pairs a main estimate', a
   }
 });
 
-test('ISSUE-358: a row later than the 16-estimate bound is unmeasured, never mispaired', async () => {
+test('a row later than the 16-estimate bound is unmeasured, never mispaired', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({ storage: { databasePath: ':memory:' },
     journal: record => lines.records.push(record) });
@@ -3004,7 +3004,7 @@ test('ISSUE-358: a row later than the 16-estimate bound is unmeasured, never mis
   } finally { await mount.close(); }
 });
 
-test('ISSUE-359: a thrown batch build leaves the crossing live on step, idle and cremate',
+test('a thrown batch build leaves the crossing live on step, idle and cremate',
   async () => {
     const armed = (lines: ReturnType<typeof journalLines>) => createOpencodeMount({
       storage: { databasePath: ':memory:' },
@@ -3076,15 +3076,15 @@ test('ISSUE-359: a thrown batch build leaves the crossing live on step, idle and
     } finally { await commandMount.close(); }
   });
 
-test('ISSUE-353: a nested ask\'s idle never marks the live turn complete', async () => {
+test('a nested ask\'s idle never marks the live turn complete', async () => {
   const conversation = (): OpencodeMessage[] => [
     userMessage('msg_u1', [text('Read the note and the missing one.')]),
-    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_1', 'read',
       textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
-    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.txt' })]),
     toolMessage('msg_t2', [toolResult('call_2', 'read',
-      errorResult(`ENOENT: GONE.md\n\n${'no-such-file-'.repeat(70)}\n`))]),
+      errorResult(`ENOENT: GONE.txt\n\n${'no-such-file-'.repeat(70)}\n`))]),
     assistantMessage('msg_a3', [text('One is missing.')]),
   ];
   const lines = journalLines();
@@ -3137,16 +3137,16 @@ test('ISSUE-353: a nested ask\'s idle never marks the live turn complete', async
   } finally { await mount.close(); }
 });
 
-test('ISSUE-496: a revert drops the idle turn fact, so the redone turn stays live',
+test('a revert drops the idle turn fact, so the redone turn stays live',
   async () => {
     const conversation = (): OpencodeMessage[] => [
       userMessage('msg_u1', [text('Read the note and the missing one.')]),
-      assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+      assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
       toolMessage('msg_t1', [toolResult('call_1', 'read',
         textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
-      assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.md' })]),
+      assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.txt' })]),
       toolMessage('msg_t2', [toolResult('call_2', 'read',
-        errorResult(`ENOENT: GONE.md\n\n${'no-such-file-'.repeat(70)}\n`))]),
+        errorResult(`ENOENT: GONE.txt\n\n${'no-such-file-'.repeat(70)}\n`))]),
       assistantMessage('msg_a3', [text('One is missing.')]),
     ];
     const lines = journalLines();
@@ -3186,16 +3186,16 @@ test('ISSUE-496: a revert drops the idle turn fact, so the redone turn stays liv
     }
   });
 
-test('ISSUE-496: a committed revert also drops the idle turn fact, so the redone turn stays live',
+test('a committed revert also drops the idle turn fact, so the redone turn stays live',
   async () => {
     const conversation = (): OpencodeMessage[] => [
       userMessage('msg_u1', [text('Read the note and the missing one.')]),
-      assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+      assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
       toolMessage('msg_t1', [toolResult('call_1', 'read',
         textResult(`# Note\n\n${'body-'.repeat(180)}\n`))]),
-      assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.md' })]),
+      assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'GONE.txt' })]),
       toolMessage('msg_t2', [toolResult('call_2', 'read',
-        errorResult(`ENOENT: GONE.md\n\n${'no-such-file-'.repeat(70)}\n`))]),
+        errorResult(`ENOENT: GONE.txt\n\n${'no-such-file-'.repeat(70)}\n`))]),
       assistantMessage('msg_a3', [text('One is missing.')]),
     ];
     const lines = journalLines();
@@ -3232,12 +3232,12 @@ function rearmFixture(): OpencodeMessage[] {
   return [
     userMessage('msg_u_rearm', [text('Read both notes.')]),
     assistantMessage('msg_a_keep', [
-      toolCall('call_keep', 'read', { filePath: 'KEEP.md' }),
+      toolCall('call_keep', 'read', { filePath: 'KEEP.txt' }),
     ]),
     toolMessage('msg_keep', [toolResult('call_keep', 'read',
       textResult('k'.repeat(856_000)))]),
     assistantMessage('msg_a_doomed', [
-      toolCall('call_doomed', 'read', { filePath: 'DOOMED.md' }),
+      toolCall('call_doomed', 'read', { filePath: 'DOOMED.txt' }),
     ]),
     toolMessage('msg_doomed', [toolResult('call_doomed', 'read',
       textResult('d'.repeat(160_400)))]),
@@ -3494,7 +3494,7 @@ test('a permanently failing deferred apply drops once and unfreezes the depth tr
     } finally { await mount.close(); }
   });
 
-test('ISSUE-431: a permanently failing step-origin apply retries once and drops',
+test('a permanently failing step-origin apply retries once and drops',
   async () => {
     const lines = journalLines();
     const calls: OpencodeGenerateInput[] = [];
@@ -3543,7 +3543,7 @@ test('ISSUE-431: a permanently failing step-origin apply retries once and drops'
     } finally { await mount.close(); }
   });
 
-test('ISSUE-431: a crossing with no tableable unit journals no-eligible', async () => {
+test('a crossing with no tableable unit journals no-eligible', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' },
@@ -3855,7 +3855,7 @@ test('session.compaction.ended re-arms the depth latch', async () => {
   } finally { await mount.close(); }
 });
 
-test('ISSUE-928: a native compaction drops the last host row in single-tier mode', async () => {
+test('a native compaction drops the last host row in single-tier mode', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' },
@@ -3880,7 +3880,7 @@ test('ISSUE-928: a native compaction drops the last host row in single-tier mode
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1176: a single-tier native compaction arms a cold baseline at baseline + bar',
+test('a single-tier native compaction arms a cold baseline at baseline + bar',
   async () => {
     const lines = journalLines();
     const mount = createOpencodeMount({
@@ -3948,7 +3948,7 @@ test('ISSUE-1176: a single-tier native compaction arms a cold baseline at baseli
     }
   });
 
-test('ISSUE-928: a committed revert re-arms the single-tier latch', async () => {
+test('a committed revert re-arms the single-tier latch', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' },
@@ -3982,7 +3982,7 @@ test('ISSUE-928: a committed revert re-arms the single-tier latch', async () => 
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1081: a committed revert drops the pre-revert host row in single-tier mode',
+test('a committed revert drops the pre-revert host row in single-tier mode',
   async () => {
     const lines = journalLines();
     const mount = createOpencodeMount({
@@ -4013,7 +4013,7 @@ test('ISSUE-1081: a committed revert drops the pre-revert host row in single-tie
     } finally { await mount.close(); }
   });
 
-test('ISSUE-928: a model switch re-arms the single-tier latch', async () => {
+test('a model switch re-arms the single-tier latch', async () => {
   const MODEL_A = { providerID: 'mock', id: 'model-a' };
   const MODEL_B = { providerID: 'mock', id: 'model-b' };
   const lines = journalLines();
@@ -4081,7 +4081,7 @@ test('ISSUE-928: a model switch re-arms the single-tier latch', async () => {
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1401: the first post-rewrite host row is the depth even with no paired estimate',
+test('the first post-rewrite host row is the depth even with no paired estimate',
   async () => {
     const lines = journalLines();
     const mount = createOpencodeMount({
@@ -4111,7 +4111,7 @@ test('ISSUE-1401: the first post-rewrite host row is the depth even with no pair
         'and its count is the host\'s own');
     } finally { await mount.close(); }
   });
-test('ISSUE-1098: an at-rest removal drops the parked host row before the single-tier reading',
+test('an at-rest removal drops the parked host row before the single-tier reading',
   async () => {
     const lines = journalLines();
     const calls: OpencodeGenerateInput[] = [];
@@ -4149,7 +4149,7 @@ test('ISSUE-1098: an at-rest removal drops the parked host row before the single
     } finally { await mount.close(); }
   });
 
-test('ISSUE-1098: a seal-only apply keeps the host\'s parked row', async () => {
+test('a seal-only apply keeps the host\'s parked row', async () => {
   const lines = journalLines();
   const calls: OpencodeGenerateInput[] = [];
   const mount = createOpencodeMount({
@@ -4186,7 +4186,7 @@ test('ISSUE-1098: a seal-only apply keeps the host\'s parked row', async () => {
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1099: a completed pass drops the pre-pass host row at the pass end', async () => {
+test('a completed pass drops the pre-pass host row at the pass end', async () => {
   const lines = journalLines();
   const calls: OpencodeGenerateInput[] = [];
   const mount = createOpencodeMount({
@@ -4225,7 +4225,7 @@ test('ISSUE-1099: a completed pass drops the pre-pass host row at the pass end',
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1099: a boundary with no completed pass still reads the parked row',
+test('a boundary with no completed pass still reads the parked row',
   async () => {
     const lines = journalLines();
     const mount = createOpencodeMount({
@@ -4248,7 +4248,7 @@ test('ISSUE-1099: a boundary with no completed pass still reads the parked row',
     } finally { await mount.close(); }
   });
 
-test('ISSUE-928: the single-tier latch survives a restart', async () => {
+test('the single-tier latch survives a restart', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-oc-latch-'));
   const storage = { crematorStorageRoot: join(dir, 'store') };
   try {
@@ -4296,7 +4296,7 @@ test('ISSUE-928: the single-tier latch survives a restart', async () => {
   }
 });
 
-test('ISSUE-1356: a local estimate leaves the baseline and the first host row re-bases it', async () => {
+test('a local estimate leaves the baseline and the first host row re-bases it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-oc-rebase-'));
   const storage = { crematorStorageRoot: join(dir, 'store') };
   const verdict = '{"1":{"forgetall":true,"summary":"stale note"}}';
@@ -4415,7 +4415,7 @@ test('the depth fallback reads the whole request before the first usage row', as
   } finally { await mount.close(); }
 });
 
-test('ISSUE-909: a zero-token host row is missing, never a depth reading', async () => {
+test('a zero-token host row is missing, never a depth reading', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' },
@@ -4606,8 +4606,8 @@ test('an error-result verdict journals its own retention sentence', async () => 
       userMessage('msg_u1', [text('Audit the repository.')]),
       assistantMessage('msg_a1', [
         text('Reading both.'),
-        toolCall('call_err', 'read', { filePath: 'GONE.md' }),
-        toolCall('call_ok', 'read', { filePath: 'NOTES.md' }),
+        toolCall('call_err', 'read', { filePath: 'GONE.txt' }),
+        toolCall('call_ok', 'read', { filePath: 'NOTES.txt' }),
       ]),
       toolMessage('msg_te', [toolResult('call_err', 'read',
         errorResult(`ENOENT: ${'missing-'.repeat(90)}`))]),
@@ -4778,7 +4778,7 @@ test('the double-fire guards still bound the uncapped ask', async () => {
     assert.equal(entry.askedRevisions.size, revisions,
       'the repeated delivery claimed no new revision');
     messages.push(assistantMessage('msg_a_late', [
-      text('Reading LATE.md.'), toolCall('call_late', 'read', { filePath: 'LATE.md' })]));
+      text('Reading LATE.txt.'), toolCall('call_late', 'read', { filePath: 'LATE.txt' })]));
     messages.push(toolMessage('msg_t_late', [toolResult('call_late', 'read',
       textResult(`# Late\n\n${'later-'.repeat(120)}\n`))]));
     await mount.transform(sessionId, messages);
@@ -4880,7 +4880,7 @@ test('a cancelled l2 verdict releases the retry claim, so the unit is tabled and
     } finally { await mount.close(); }
   });
 
-test('an unreadable reply is an error that still spends a fire (ISSUE-522)', async () => {
+test('an unreadable reply is an error that still spends a fire', async () => {
   for (const [label, unreadable] of [['prose', 'The file is large and stale.'],
     ['empty', '']] as const) {
     const lines = journalLines();
@@ -5069,7 +5069,7 @@ test('the manual pass runs the table on demand, below the bar', async () => {
   } finally { await offMount.close(); }
 });
 
-test('ISSUE-412: /cremate under the ask lock does not consume the depth latch', async () => {
+test('/cremate under the ask lock does not consume the depth latch', async () => {
   const lines = journalLines();
   let started: () => void = () => {};
   const startedAt = new Promise<void>(resolve => { started = resolve; });
@@ -5110,7 +5110,7 @@ test('ISSUE-412: /cremate under the ask lock does not consume the depth latch', 
   }
 });
 
-test('ISSUE-447: a prepared-only ledger stands every ask lane down before generate',
+test('a prepared-only ledger stands every ask lane down before generate',
   async () => {
     const lines = journalLines();
     const calls: OpencodeGenerateInput[] = [];
@@ -5144,7 +5144,7 @@ test('ISSUE-447: a prepared-only ledger stands every ask lane down before genera
     } finally { await mount.close(); }
   });
 
-test('ISSUE-447: a refusing ledger read stands down by name, never throws', async () => {
+test('a refusing ledger read stands down by name, never throws', async () => {
   const refusing = {
     events: async function* refusingEvents(): AsyncGenerator<never> {
       throw new Error('disk gone');
@@ -5612,7 +5612,7 @@ test('a throwing commit is fail-open: untouched array, one line, no claim, retry
     } finally { await mount.close(); }
   });
 
-test('ISSUE-448: a fresh mount resolves the prior process landed receipt and claims applied',
+test('a fresh mount resolves the prior process landed receipt and claims applied',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -5705,7 +5705,7 @@ test('ISSUE-448: a fresh mount resolves the prior process landed receipt and cla
     }
   });
 
-test('ISSUE-448: a prepared row with no durable receipt is abandoned once on remount',
+test('a prepared row with no durable receipt is abandoned once on remount',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -5763,7 +5763,7 @@ test('the step-ended reconciliation: every bucket, and nothing invented', async 
   await runRows(ACCOUNTING_ROWS);
 });
 
-test('ISSUE-409: an unapplied verdict survives a restart and applies without re-asking',
+test('an unapplied verdict survives a restart and applies without re-asking',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -5832,7 +5832,7 @@ test('ISSUE-409: an unapplied verdict survives a restart and applies without re-
     }
   });
 
-test('ISSUE-409: a claimed revision is not re-asked after a restart', async () => {
+test('a claimed revision is not re-asked after a restart', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const calls: string[] = [];
@@ -5887,7 +5887,7 @@ test('ISSUE-409: a claimed revision is not re-asked after a restart', async () =
   }
 });
 
-test('ISSUE-467: an ask-off mount durably drops the verdicts and claims it names',
+test('an ask-off mount durably drops the verdicts and claims it names',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -5956,7 +5956,7 @@ test('ISSUE-467: an ask-off mount durably drops the verdicts and claims it names
     }
   });
 
-test('ISSUE-468: a durable revision claim is named, not no-eligible', async () => {
+test('a durable revision claim is named, not no-eligible', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const calls: string[] = [];
@@ -6002,7 +6002,7 @@ test('ISSUE-468: a durable revision claim is named, not no-eligible', async () =
   }
 });
 
-test('ISSUE-472: an unknown mount-state version is named, not read as empty',
+test('an unknown mount-state version is named, not read as empty',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -6045,7 +6045,7 @@ test('ISSUE-472: an unknown mount-state version is named, not read as empty',
     }
   });
 
-test('ISSUE-483: an ask-off drop never reports a clear that failed', async () => {
+test('an ask-off drop never reports a clear that failed', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const stateFile = join(root, 'sessions', sessionId, 'mount-state.json');
@@ -6100,7 +6100,7 @@ test('ISSUE-483: an ask-off drop never reports a clear that failed', async () =>
   }
 });
 
-test('ISSUE-483: a claims-only ask-off drop names the erased claim count', async () => {
+test('a claims-only ask-off drop names the erased claim count', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   try {
@@ -6133,7 +6133,7 @@ test('ISSUE-483: a claims-only ask-off drop names the erased claim count', async
   }
 });
 
-test('ISSUE-484: a refused mount-state file is never overwritten by a write',
+test('a refused mount-state file is never overwritten by a write',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -6174,7 +6174,7 @@ test('ISSUE-484: a refused mount-state file is never overwritten by a write',
     }
   });
 
-test('ISSUE-484: a version-absent document is read as v1 when its shape validates',
+test('a version-absent document is read as v1 when its shape validates',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -6211,7 +6211,7 @@ test('ISSUE-484: a version-absent document is read as v1 when its shape validate
     }
   });
 
-test('ISSUE-485: a refused receipts read never abandons prepared intents', async () => {
+test('a refused receipts read never abandons prepared intents', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   try {
@@ -6267,7 +6267,7 @@ test('ISSUE-485: a refused receipts read never abandons prepared intents', async
   }
 });
 
-test('ISSUE-485: a non-array receipts record is a named structural refusal',
+test('a non-array receipts record is a named structural refusal',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -6296,7 +6296,7 @@ test('ISSUE-485: a non-array receipts record is a named structural refusal',
     }
   });
 
-test('ISSUE-495: an applied receipt is collected, so one stored removal never grows the file',
+test('an applied receipt is collected, so one stored removal never grows the file',
   async () => {
     const dir = scratch();
     const root = join(dir, 'root');
@@ -6336,7 +6336,7 @@ test('ISSUE-495: an applied receipt is collected, so one stored removal never gr
     }
   });
 
-test('ISSUE-486: a restored durable unit claim is named, not no-eligible', async () => {
+test('a restored durable unit claim is named, not no-eligible', async () => {
   const dir = scratch();
   const root = join(dir, 'root');
   const calls: string[] = [];
@@ -6374,8 +6374,8 @@ test('ISSUE-486: a restored durable unit claim is named, not no-eligible', async
       const before = lines.records.length;
       const grown = [...largeHostMessages(),
         assistantMessage('msg_486_a', [
-          text('Reading SMALL2.md.'),
-          toolCall('call_486', 'read', { filePath: 'SMALL2.md' }),
+          text('Reading SMALL2.txt.'),
+          toolCall('call_486', 'read', { filePath: 'SMALL2.txt' }),
         ]),
         toolMessage('msg_486_t', [toolResult('call_486', 'read', textResult('tiny'))]),
         assistantMessage('msg_486_end', [text('Done.')])];
@@ -6433,7 +6433,7 @@ test('the journal can be a file the host config names', async () => {
   }
 });
 
-test('ISSUE-356: cleanup drains an in-flight ask before closing the ledgers', async () => {
+test('cleanup drains an in-flight ask before closing the ledgers', async () => {
   const lines = journalLines();
   const host = fakeHost();
   let asked = 0;
@@ -6471,7 +6471,7 @@ test('ISSUE-356: cleanup drains an in-flight ask before closing the ledgers', as
   }
 });
 
-test('ISSUE-360: a derivation throw names its cause in the refusal and the journal', async () => {
+test('a derivation throw names its cause in the refusal and the journal', async () => {
   const lines = journalLines();
   let arm = false;
   let forced: ApplyResult | null = null;
@@ -6521,7 +6521,7 @@ test('ISSUE-360: a derivation throw names its cause in the refusal and the journ
   } finally { await mount.close(); }
 });
 
-test('ISSUE-1407: a reasoning-route refusal is cleared by a model switch and by a later step',
+test('a reasoning-route refusal is cleared by a model switch and by a later step',
   async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -6567,11 +6567,11 @@ function requestCacheMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read both notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'), toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'), toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(note))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'), toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'), toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(other))]),
     assistantMessage('msg_a3', [text('Both notes say body.')]),
@@ -6586,7 +6586,7 @@ function requestCachePath(root: string, id: string = sessionId): string {
   return path;
 }
 
-test('ISSUE-1319: a cold compaction end drops the saved request, and a fresh save is used', async () => {
+test('a cold compaction end drops the saved request, and a fresh save is used', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };
@@ -6645,7 +6645,7 @@ test('ISSUE-1319: a cold compaction end drops the saved request, and a fresh sav
   }
 });
 
-test('ISSUE-1319: a cold committed revert drops the saved request', async () => {
+test('a cold committed revert drops the saved request', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };
@@ -6687,7 +6687,7 @@ test('ISSUE-1319: a cold committed revert drops the saved request', async () => 
   }
 });
 
-test('ISSUE-1319: a cold session deletion drops the saved request', async () => {
+test('a cold session deletion drops the saved request', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };
@@ -6731,7 +6731,7 @@ test('ISSUE-1319: a cold session deletion drops the saved request', async () => 
   }
 });
 
-test('ISSUE-1319: a deletion drops the save of an open session too', async () => {
+test('a deletion drops the save of an open session too', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };
@@ -6765,7 +6765,7 @@ test('ISSUE-1319: a deletion drops the save of an open session too', async () =>
   }
 });
 
-test('ISSUE-1319: a cold deletion leaves another session\'s save and ask alone', async () => {
+test('a cold deletion leaves another session\'s save and ask alone', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };
@@ -6813,7 +6813,7 @@ test('ISSUE-1319: a cold deletion leaves another session\'s save and ask alone',
   }
 });
 
-test('ISSUE-1319: a deletion drains an in-flight ask and leaves no save behind', async () => {
+test('a deletion drains an in-flight ask and leaves no save behind', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const storage = { crematorStorageRoot: root };

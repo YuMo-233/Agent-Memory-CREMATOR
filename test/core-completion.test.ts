@@ -188,7 +188,7 @@ test('forget → receipt → recall → usage reconcile runs end to end on one s
       && event.surfaceOp === 'append');
     assert.ok(original !== undefined, 'the result is on the live surface');
     assert.deepEqual([...wired.tools.keys()].sort(), ['forget', 'necromancy'],
-      'the mount registers the whole inventory, whatever the session has stored (ADR-0084)');
+      'the mount registers the whole inventory, whatever the session has stored');
 
     const answer = await tool(wired.tools, 'forget').execute({ path: 'big.txt' });
     assert.deepEqual(answer, { status: 'scheduled', path: 'big.txt', ranges: [] });

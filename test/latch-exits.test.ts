@@ -25,7 +25,7 @@ function remainder(over: Partial<ForkClearRemainder>): ForkClearRemainder {
     round: 0, tableAskFired: false, ...over };
 }
 
-test('ISSUE-1401: a window change lowers the tier-3 arm the old window armed', () => {
+test('a window change lowers the tier-3 arm the old window armed', () => {
   const facts = armFacts({ windowTokens: 200_000 });
   assert.equal(retainedPrefixArmApplies(facts), false,
     'an arm the old window armed does not stand the hijack down');
@@ -37,14 +37,14 @@ test('ISSUE-1401: a window change lowers the tier-3 arm the old window armed', (
     false, 'a lowered arm never applies');
 });
 
-test('ISSUE-1401: a model switch and a shrinking rebuild lower the arm outright', () => {
+test('a model switch and a shrinking rebuild lower the arm outright', () => {
   const facts = armFacts({});
   lowerRetainedPrefixArm(facts);
   assert.equal(facts.t3RetainedPrefixAboveHostPoint, false, 'the flag is lowered');
   assert.equal(facts.t3ArmWindowTokens, null, 'and the stamp with it');
 });
 
-test('ISSUE-1401: a header-only fork remainder does not withhold the install identity', () => {
+test('a header-only fork remainder does not withhold the install identity', () => {
   assert.equal(forkClearWithholdsIdentity(remainder({ round: 1 })), false,
     'the parent round alone does not withhold the identity');
   assert.equal(forkClearWithholdsIdentity(remainder({ tableAskFired: true })), false,
@@ -58,7 +58,7 @@ test('ISSUE-1401: a header-only fork remainder does not withhold the install ide
     'an empty remainder withholds nothing');
 });
 
-test('ISSUE-1401: a corrupt append document releases the replay latch', () => {
+test('a corrupt append document releases the replay latch', () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-latch-exits-'));
   try {
     const target = resolveSessionStorage(join(dir, 'root'), 'session-corrupt');

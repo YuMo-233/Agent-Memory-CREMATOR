@@ -341,7 +341,7 @@ describe('buildT3ForkRequest', () => {
     assert.match(promptBlocks[0]!.text, /checkpoint part 1/i);
   });
 
-  it('names the prefix rows the host cannot project instead of dropping them (ISSUE-1327)', () => {
+  it('names the prefix rows the host cannot project instead of dropping them', () => {
     const session = makeFakeSession({
       header: { config: { provider: 'deepseek', model: 'deepseek-chat' } },
       events: {
@@ -353,7 +353,7 @@ describe('buildT3ForkRequest', () => {
       'the row with no projection is named, not silently omitted');
   });
 
-  it('refuses when the session has no event-to-message projection at all (ISSUE-1327)', () => {
+  it('refuses when the session has no event-to-message projection at all', () => {
     const session: T3SummarySession = {
       requestHeader: () => ({ config: { provider: 'deepseek', model: 'deepseek-chat' } }),
       eventAt: () => ({ type: 'assistant/message', data: { message: { role: 'assistant', content: [] } } }),
@@ -363,7 +363,7 @@ describe('buildT3ForkRequest', () => {
       'a summary request is never built without the host projection');
   });
 
-  it('skips a raw-empty host delete row, which the host itself does not send (ISSUE-891)', () => {
+  it('skips a raw-empty host delete row, which the host itself does not send', () => {
     const userMsg: TestMessage = { role: 'user', content: [{ type: 'text', text: 'go' }] };
     const session = makeFakeSession({
       header: { config: { provider: 'deepseek', model: 'deepseek-chat' } },
@@ -381,7 +381,7 @@ describe('buildT3ForkRequest', () => {
       /checkpoint part 1/i);
   });
 
-  it('carries a planned user row that projects only through its raw payload (ISSUE-1327)', () => {
+  it('carries a planned user row that projects only through its raw payload', () => {
     const rawUser: TestMessage = { role: 'user', content: [{ type: 'text', text: 'raw row' }] };
     const session = makeFakeSession({
       header: { config: { provider: 'deepseek', model: 'deepseek-chat' } },
@@ -475,7 +475,7 @@ describe('runT3Summary', () => {
     }
   });
 
-  it('closes the stream after a finish, so the generator finally runs (ISSUE-1329)', async () => {
+  it('closes the stream after a finish, so the generator finally runs', async () => {
     let closed = 0;
     const llm: DshLlmService = {
       stream() {
@@ -495,7 +495,7 @@ describe('runT3Summary', () => {
     assert.equal(closed, 1, 'the T3 stream was closed once after its finish');
   });
 
-  it('the T3 lane attempts a close that never settles without waiting for it (ISSUE-1329)',
+  it('the T3 lane attempts a close that never settles without waiting for it',
     { timeout: 2_000 }, async () => {
       let returnCalls = 0;
       const llm: DshLlmService = {
@@ -530,7 +530,7 @@ describe('runT3Summary', () => {
       assert.equal(raced.ok, true, 'the summary still finishes');
     });
 
-  it('the T3 lane attempts the close once on abort, and a parked stream does not run its finally (ISSUE-1329)',
+  it('the T3 lane attempts the close once on abort, and a parked stream does not run its finally',
     { timeout: 2_000 }, async () => {
       let returnCalls = 0;
       let closed = 0;
@@ -570,7 +570,7 @@ describe('runT3Summary', () => {
       assert.equal(closed, 0, 'a stream parked in next() does not run its finally');
     });
 
-  it('refuses a summary the stream never finished (ISSUE-1338)', async () => {
+  it('refuses a summary the stream never finished', async () => {
     const llm = fakeLlm([{ type: 'text-delta', text: 'Task: fix auth. ' }]);
     const unfinished = await runT3Summary(llm, baseReq, 1);
     assert.equal(unfinished.ok, false);
@@ -590,7 +590,7 @@ describe('runT3Summary', () => {
     assert.equal(finished.ok, true);
   });
 
-  it('refuses a summary the host finished for another reason (ISSUE-1338)', async () => {
+  it('refuses a summary the host finished for another reason', async () => {
     const llm = fakeLlm([
       { type: 'text-delta', text: 'Task: fix auth.' },
       { type: 'finish', reason: 'content-filter' },

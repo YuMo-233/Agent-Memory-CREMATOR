@@ -5,7 +5,7 @@ import { buildRebuild } from '../src/rebuild-events.js';
 import { surfaceTranscript } from '../src/plugin.js';
 import { fakeSession } from './support/fake-session.js';
 
-test('ISSUE-1465: DeepSeek Messages thinking can be removed without changing the kept text', () => {
+test('DeepSeek Messages thinking can be removed without changing the kept text', () => {
   const session = fakeSession('native-reasoning');
   const response = { kind: 'deepseek-messages', version: 1, model: 'deepseek-flash' };
   const content = [{ type: 'reasoning', text: 'first' }, { type: 'text', text: 'visible' },

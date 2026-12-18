@@ -118,7 +118,7 @@ function cremateHandler(server: StubWebServer):
   return handler;
 }
 
-test('ADR-0132: the route runs the rung line against the live agent ctx.agents names', async () => {
+test('the route runs the rung line against the live agent ctx.agents names', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-cremate-route-'));
   const server = new StubWebServer();
   const calls: CommandCall[] = [];
@@ -160,7 +160,7 @@ test('ADR-0132: the route runs the rung line against the live agent ctx.agents n
   }
 });
 
-test('ADR-0132: a session id with no live agent answers 404 and runs nothing', async () => {
+test('a session id with no live agent answers 404 and runs nothing', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-cremate-missing-'));
   const server = new StubWebServer();
   const calls: CommandCall[] = [];
@@ -182,7 +182,7 @@ test('ADR-0132: a session id with no live agent answers 404 and runs nothing', a
   }
 });
 
-test('ADR-0132: the route refuses a foreign Origin and accepts an absent one', async () => {
+test('the route refuses a foreign Origin and accepts an absent one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-cremate-origin-'));
   const server = new StubWebServer();
   const calls: CommandCall[] = [];

@@ -138,7 +138,7 @@ function sheetOf(t: CaseContext, locale: string): { root: StandInNode; sheet: st
   return { root, sheet };
 }
 
-test('ISSUE-1418: the panel fills the host frame and declares no fixed width above it', (t) => {
+test('the panel fills the host frame and declares no fixed width above it', (t) => {
   const root = openMenu(t, 'en-US');
   assert.equal(root.tag, 'div', 'the popover is one root element');
   assert.equal(root.attributes[MENU_ATTRIBUTE], MENU_VALUE, 'the root names the menu');
@@ -213,7 +213,7 @@ test('on open, Reset and the two defaults items wait for the settings read', (t)
   assert.deepEqual(buttons.map((button) => button.disabled), [false, false, false, true, true, true]);
 });
 
-test('ISSUE-1429: the menu names opencode.json for per-model settings and draws no per-model control', (t) => {
+test('the menu names opencode.json for per-model settings and draws no per-model control', (t) => {
   for (const [locale, language] of [['en-US', 'en'], ['zh-CN', 'zh']] as const) {
     const root = openMenu(t, locale);
     const hint = PER_MODEL_SETTINGS_HINT[language];
@@ -385,7 +385,7 @@ const COLD_LIMIT = 10;
 const STARTED_EVENT = 'rpc.cremator-opencode.started';
 const ENDED_EVENT = 'rpc.cremator-opencode.ended';
 
-test('ISSUE-1460: the Cremate now button after started leaves the outcome to the events', async (t) => {
+test('the Cremate now button after started leaves the outcome to the events', async (t) => {
   const events = eventFeed();
   const reply = pendingRejection();
   const { root, toasts, store } = openMenuWithClient(t, {
@@ -414,7 +414,7 @@ test('ISSUE-1460: the Cremate now button after started leaves the outcome to the
   assert.equal(store.byKey['server_1\nses_1']?.running, false, 'the ended event ends the pass');
 });
 
-test('ISSUE-1460: the Cremate now button without started still shows the failure toast', async (t) => {
+test('the Cremate now button without started still shows the failure toast', async (t) => {
   const events = eventFeed();
   const reply = pendingRejection();
   const { root, toasts, store } = openMenuWithClient(t, {
@@ -433,7 +433,7 @@ test('ISSUE-1460: the Cremate now button without started still shows the failure
 });
 
 
-test('ISSUE-1452: the Cremate now button retries a cold RPC and runs the pass', async (t) => {
+test('the Cremate now button retries a cold RPC and runs the pass', async (t) => {
   const events = eventFeed();
   let calls = 0;
   const { root, toasts, store } = openMenuWithClient(t, {
@@ -459,7 +459,7 @@ test('ISSUE-1452: the Cremate now button retries a cold RPC and runs the pass', 
   assert.equal(entry?.rows, 3, 'the pass reports its rows');
 });
 
-test('ISSUE-1452: a non-cold Cremate error is shown once and is not retried', async (t) => {
+test('a non-cold Cremate error is shown once and is not retried', async (t) => {
   const events = eventFeed();
   let calls = 0;
   const { root, toasts, store } = openMenuWithClient(t, {
@@ -479,7 +479,7 @@ test('ISSUE-1452: a non-cold Cremate error is shown once and is not retried', as
   assert.equal(store.byKey['server_1\nses_1']?.running, false, 'the failure clears running');
 });
 
-test('ISSUE-1452: exhausting the cold retries shows one failure and clears running', async (t) => {
+test('exhausting the cold retries shows one failure and clears running', async (t) => {
   const events = eventFeed();
   let calls = 0;
   const { root, toasts, store } = openMenuWithClient(t, {

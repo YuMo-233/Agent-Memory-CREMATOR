@@ -58,24 +58,23 @@ function desktopFill(t: { after(fn: () => void): void }, messages: unknown[]): s
   return view?.label ?? '';
 }
 
-test('ISSUE-1313: the terminal status reader uses the assistant usage the revert kept', () => {
+test('the terminal status reader uses the assistant usage the revert kept', () => {
   const fill = status.contextStatus({ messages: history(), limit: 1000, boundary: 'user_1' });
   assert.equal(fill.used, 500, 'the retained assistant row is the reading');
   assert.equal(fill.percent, 50, 'the meter shows half the window');
 });
 
-test('ISSUE-1313: the terminal status reader keeps the exclusion a visible compaction covers', () => {
+test('the terminal status reader keeps the exclusion a visible compaction covers', () => {
   const fill = status.contextStatus({ messages: history(), limit: 1000, boundary: 'asst_2' });
   assert.equal(fill.used, null, 'the rows the completed compaction covered stay excluded');
 });
 
-test('ISSUE-1313: the desktop pill uses the assistant usage the revert kept', (t) => {
+test('the desktop pill uses the assistant usage the revert kept', (t) => {
   assert.equal(desktopFill(t, history()), '50% ctx', 'the retained reading shows');
 });
 
-test('ISSUE-1313: the desktop pill keeps the exclusion a visible compaction covers', (t) => {
+test('the desktop pill keeps the exclusion a visible compaction covers', (t) => {
   const messages = [history()[0], history()[1], history()[2], history()[3]];
-  // boundary before the compaction: the fold is visible and covers the assistant row
   const scoped = globalThis as { document?: unknown };
   const pills: Pill[] = [];
   const ctx = {

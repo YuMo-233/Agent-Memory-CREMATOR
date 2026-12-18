@@ -382,7 +382,7 @@ test('a resolved host window reaches the apply leg and the removed-byte count', 
     assert.ok(applied !== undefined, 'the pass reached the engine');
     assert.equal(applied['status'], 'applied', JSON.stringify(applied['issues']));
     assert.equal(applied['window'], 200_000,
-      'the apply planned against the window resolved from the host (ADR-0071)');
+      'the apply planned against the window resolved from the host');
     assert.equal(typeof applied['removedBytes'], 'number',
       'the applied result reports the removed bytes');
     assert.ok((applied['removedBytes'] as number) > 0);
@@ -393,7 +393,7 @@ test('a resolved host window reaches the apply leg and the removed-byte count', 
   }
 });
 
-test('prune apply: a compacted transcript with a normalized head still applies (ISSUE-883)', async () => {
+test('prune apply: a compacted transcript with a normalized head still applies', async () => {
   let checkpointSeq = -1;
   const env = await mounted({
     id: 's-apply-compacted', window: 1_000_000,
@@ -468,7 +468,7 @@ test('the half-window trigger fires once per crossing, not once per step', async
   }
 });
 
-test('ISSUE-092: the latch reads the host\'s billed prompt, never the text-only estimate', async () => {
+test('the latch reads the host\'s billed prompt, never the text-only estimate', async () => {
   const env = await mounted({ id: 's-billed', window: 4_000,
     answer: '{"1":{"keepall":true}}' });
   try {
@@ -511,7 +511,7 @@ test('ISSUE-092: the latch reads the host\'s billed prompt, never the text-only 
   }
 });
 
-test('ISSUE-1093: an at-rest removal drops the parked billed row before the same boundary reads the bar',
+test('an at-rest removal drops the parked billed row before the same boundary reads the bar',
   async () => {
     const env = await mounted({
       id: 's-1093-at-rest', window: 1_000_000, bar: 100_000,
@@ -546,7 +546,7 @@ test('ISSUE-1093: an at-rest removal drops the parked billed row before the same
     }
   });
 
-test('ISSUE-1093: an at-rest pass that applied only a seal keeps the host\'s parked row',
+test('an at-rest pass that applied only a seal keeps the host\'s parked row',
   async () => {
     const env = await mounted({
       id: 's-1093-seal', window: 1_000_000, bar: 100_000,
@@ -576,7 +576,7 @@ test('ISSUE-1093: an at-rest pass that applied only a seal keeps the host\'s par
     }
   });
 
-test('ISSUE-1103: the tiered ladder reads the post-at-rest surface, and a seal keeps the parked row',
+test('the tiered ladder reads the post-at-rest surface, and a seal keeps the parked row',
   async () => {
     const env = await mounted({
       id: 's-1103-tiered-at-rest', window: 1_000_000, bar: 100_000, tiered: true,
@@ -638,7 +638,7 @@ test('ISSUE-1103: the tiered ladder reads the post-at-rest surface, and a seal k
     }
   });
 
-test('ISSUE-1172: a non-pass removal drop defers the host baseline instead of judging a local estimate',
+test('a non-pass removal drop defers the host baseline instead of judging a local estimate',
   async () => {
     const env = await mounted({
       id: 's-1172-drop-baseline', window: 1_000_000, bar: 100_000, tiered: true,
@@ -716,7 +716,7 @@ test('ISSUE-1172: a non-pass removal drop defers the host baseline instead of ju
     }
   });
 
-test('ISSUE-1105: a manual forget that removed bytes drops the parked row before the same boundary reads the bar',
+test('a manual forget that removed bytes drops the parked row before the same boundary reads the bar',
   async () => {
     for (const tiered of [false, true]) {
       const env = await mounted({
@@ -753,7 +753,7 @@ test('ISSUE-1105: a manual forget that removed bytes drops the parked row before
     }
   });
 
-test('ISSUE-1105: a forget that applied nothing keeps the parked row', async () => {
+test('a forget that applied nothing keeps the parked row', async () => {
   const env = await mounted({
     id: 's-1105-forget-moved', window: 1_000_000, bar: 100_000,
     seed: (session) => {
@@ -786,7 +786,7 @@ test('ISSUE-1105: a forget that applied nothing keeps the parked row', async () 
   }
 });
 
-test('ISSUE-1106: a turn-end at-rest removal drops the parked row before the next step reads it',
+test('a turn-end at-rest removal drops the parked row before the next step reads it',
   async () => {
     const removal = await mounted({
       id: 's-1106-turn-end-at-rest', window: 1_000_000, bar: 100_000,
@@ -849,7 +849,7 @@ test('ISSUE-1106: a turn-end at-rest removal drops the parked row before the nex
     }
   });
 
-test('ISSUE-1106: a manual forget applied at turn-end drops the parked row',
+test('a manual forget applied at turn-end drops the parked row',
   async () => {
     const env = await mounted({
       id: 's-1106-turn-end-forget', window: 1_000_000, bar: 100_000,
@@ -968,7 +968,7 @@ test('a corrupt round file reads as 0 and never as garbage', async () => {
   }
 });
 
-test('ISSUE-336: the latch state rides the round file and fails open', async () => {
+test('the latch state rides the round file and fails open', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-prune-latch-store-'));
   try {
     const { mkdirSync, writeFileSync } = await import('node:fs');
@@ -995,7 +995,7 @@ test('ISSUE-336: the latch state rides the round file and fails open', async () 
   }
 });
 
-test('a killed write never tears the round file: the old ordinal survives (ISSUE-347)', async (t) => {
+test('a killed write never tears the round file: the old ordinal survives', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-prune-kill-'));
   try {
     const dir = join(root, 'sessions', 's-kill');
@@ -1026,7 +1026,7 @@ test('a killed write never tears the round file: the old ordinal survives (ISSUE
   }
 });
 
-test('ISSUE-336: the post-pass latch baseline survives a remount on a durable root', async () => {
+test('the post-pass latch baseline survives a remount on a durable root', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-prune-latch-'));
   try {
     const first = await mounted({ id: 's-latch', root, window: 1_000_000, bar: 100,
@@ -1070,7 +1070,7 @@ test('ISSUE-336: the post-pass latch baseline survives a remount on a durable ro
   }
 });
 
-test('the round file is published by temp+rename, never written in place (ISSUE-347)', async (t) => {
+test('the round file is published by temp+rename, never written in place', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-prune-atomic-'));
   try {
     const dir = join(root, 'sessions', 's-atomic');
@@ -1094,7 +1094,7 @@ test('the round file is published by temp+rename, never written in place (ISSUE-
   }
 });
 
-test('ISSUE-905: every round-file write runs under the ledger lock, and a held lock loses no fact',
+test('every round-file write runs under the ledger lock, and a held lock loses no fact',
   async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-prune-lock-'));
   try {
@@ -1195,7 +1195,7 @@ test('a warm watermark at the removal\'s node applies; one node deeper refuses',
   }
 });
 
-test('ISSUE-824: a refused apply names its reason on the prune-apply line', async () => {
+test('a refused apply names its reason on the prune-apply line', async () => {
   const env = await mounted({ id: 's-prune-refused', window: 1_000_000,
     answer: '{"2":{"forgetall":true,"summary":"an old read"}}' });
   try {
@@ -1212,7 +1212,7 @@ test('ISSUE-824: a refused apply names its reason on the prune-apply line', asyn
   }
 });
 
-test('ISSUE-1427: an unpriced rewrite names price-unavailable on the prune-apply line', async () => {
+test('an unpriced rewrite names price-unavailable on the prune-apply line', async () => {
   const env = await mounted({ id: 's-prune-unpriced', window: 1_000_000, priceMeter: false,
     answer: '{"2":{"forgetall":true,"summary":"an old read"}}' });
   try {
@@ -1249,7 +1249,7 @@ test('ISSUE-1427: an unpriced rewrite names price-unavailable on the prune-apply
   }
 });
 
-test('ISSUE-824: an unchanged line with nothing refused carries no reason field', async () => {
+test('an unchanged line with nothing refused carries no reason field', async () => {
   const env = await mounted({ id: 's-prune-no-reason', window: 1_000_000, enforcement: 'record-only',
     answer: '{"2":{"forgetall":true,"summary":"an old read"}}' });
   try {
@@ -1262,7 +1262,7 @@ test('ISSUE-824: an unchanged line with nothing refused carries no reason field'
   }
 });
 
-test('ISSUE-619: a model switch does not refuse the pass; it asks and removes', async () => {
+test('a model switch does not refuse the pass; it asks and removes', async () => {
   const env = await mounted({ id: 's-prune-seed-stale', window: 1_000_000,
     answer: '{"2":{"forgetall":true,"summary":"an old read"}}' });
   try {
@@ -1613,7 +1613,7 @@ test('a keep on a scope unit is withheld, settles it, and is never re-asked', as
   }
 });
 
-test('ISSUE-1029: an in-memory mount remembers its withheld and kept verdicts', async () => {
+test('an in-memory mount remembers its withheld and kept verdicts', async () => {
   const env = await mounted({ id: 's-in-memory-verdicts', window: 1_000_000,
     askScope: 'expanded', fixture: seedArgumentsOnly,
     answer: '{"1":{"keeplines":[[1,1]],"summary":"None"}}' });
@@ -1690,7 +1690,7 @@ test('a bulk partial keep is re-tabled next crossing under its shaped unit, neve
     }
   });
 
-test('ISSUE-1148: a pass that drops a kept unit drops its keep row from the durable record',
+test('a pass that drops a kept unit drops its keep row from the durable record',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'racoons-keep-release-'));
     try {
@@ -1755,7 +1755,7 @@ test('two removals on one result node report conflicting-operations', async () =
   }
 });
 
-test('ADR-0131: a row that keeps every line is named once, and the rest applies', async () => {
+test('a row that keeps every line is named once, and the rest applies', async () => {
   const env = await mounted({ id: 's-row-named', window: 1_000_000,
     answer: '{"1":{"keeplines":[[1,3]],"summary":"None"},'
       + '"2":{"forgetall":true,"summary":"stale"},'
@@ -1786,7 +1786,7 @@ test('ADR-0131: a row that keeps every line is named once, and the rest applies'
   }
 });
 
-test('ADR-0131: a decision the pass applies nothing for is named as ignored', async () => {
+test('a decision the pass applies nothing for is named as ignored', async () => {
   const written: { kind: RacoonsJournalKind; fields: Record<string, unknown> }[] = [];
   const stub = { process: async () => ({ status: 'unchanged' as const, intentId: null,
     validation: { ok: true as const, application: { replacements: [], appendRecords: [] },
@@ -1891,7 +1891,7 @@ test('the automatic ask is skipped at or above 70% only while the host point is 
   const behind = new PruneWindowTrigger(400_000, 60_000);
   behind.setHostPointTokens(250_000);
   assert.equal(behind.observe(290_000), true,
-    'at or over the point the boundary takes the turn (ISSUE-1436)');
+    'at or over the point the boundary takes the turn');
   assert.equal(new PruneWindowTrigger(400_000, 60_000).observe(290_000), true,
     'with no point named the line does not silence the trigger');
   assert.equal(new PruneWindowTrigger(200_000, 60_000).skipThreshold, 140_000,
@@ -1935,7 +1935,7 @@ test('a skipped reading keeps the latch; compaction then re-arms a fresh trigger
     'after compaction the fresh latch fires on the first above-bar reading');
 });
 
-test('an observation below the bar lowers the baseline; the next fire is one bar above it (ADR-0121)', () => {
+test('an observation below the bar lowers the baseline; the next fire is one bar above it', () => {
   const trigger = new PruneWindowTrigger(400_000, 60_000);
   assert.equal(trigger.observe(60_000), true);
   assert.equal(trigger.observe(59_999), false, 'the low reading fires nothing by itself');
@@ -1953,7 +1953,7 @@ test('a bad prune bar is refused by name, in the trigger and in the config', () 
   }
 });
 
-test('ISSUE-1332: the mount refuses a malformed unknown-window count and keeps the shipped pair', () => {
+test('the mount refuses a malformed unknown-window count and keeps the shipped pair', () => {
   const shipped = resolvePluginConfig({});
   assert.equal(shipped.windowlessT1BarTokens, 100_000,
     'an absent tier-1 bar is the shipped 100,000');
@@ -1995,7 +1995,7 @@ test('the window-only compatibility path still fires at half the window', () => 
   assert.equal(barOnly.observe(60_000), true);
 });
 
-test('ISSUE-894: a resumed latch never takes the local estimate as its baseline', async () => {
+test('a resumed latch never takes the local estimate as its baseline', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-restart-baseline-'));
   try {
     const { mkdirSync } = await import('node:fs');
@@ -2045,7 +2045,7 @@ test('ISSUE-894: a resumed latch never takes the local estimate as its baseline'
   }
 });
 
-test('ISSUE-894: a local-scale baseline is judged by local readings, then re-based on the host',
+test('a local-scale baseline is judged by local readings, then re-based on the host',
   async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-restart-baseline-local-'));
   try {
@@ -2088,7 +2088,7 @@ test('ISSUE-894: a local-scale baseline is judged by local readings, then re-bas
   }
 });
 
-test('ISSUE-947: a typed /cremate survives an unload and runs on the next step', async () => {
+test('a typed /cremate survives an unload and runs on the next step', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-restart-cremate-'));
   const id = 's-restart-cremate';
   const first = await mounted({ id, root, window: 1_000_000,
@@ -2209,7 +2209,7 @@ const keepAllLlm: FakeLlm = {
   },
 };
 
-test('ISSUE-1000 (a), ADR-0129 over ADR-0105: a manual pass over 45% arms tier 2 from its post-pass baseline, not the at-line reading', async () => {
+test('a manual pass over 45% arms tier 2 from its post-pass baseline, not the at-line reading', async () => {
   const env = await manualEnv({ id: 's-manual-queue', tiered: MANUAL_LEGACY_TIERED,
     window: 20_000, bar: 10_000,
     answer: '{"1":{"forgetall":true,"summary":"an old read"}}' });
@@ -2225,7 +2225,7 @@ test('ISSUE-1000 (a), ADR-0129 over ADR-0105: a manual pass over 45% arms tier 2
     const atLine = readings[0]!;
     assert.equal(atLine['tierReason'], 'stood-down', 'the tiered trigger stands down at the line');
     assert.equal(atLine['crossed'], false, 'the reading is not a tier-1 pass');
-    assert.equal(atLine['t2Armed'], undefined, 'the row names no arm (ADR-0129 retired it)');
+    assert.equal(atLine['t2Armed'], undefined, 'the row names no arm');
     assert.equal(atLine['t2Queued'], false, 'the at-line reading queued nothing');
     assert.ok((atLine['estimatedTokens'] as number) >= 14_000,
       'the reading is at or above the 20,000 window\'s 70% line');
@@ -2252,13 +2252,13 @@ test('ISSUE-1000 (a), ADR-0129 over ADR-0105: a manual pass over 45% arms tier 2
     assert.ok((baseline['estimatedTokens'] as number) >= 9_001,
       `the post-pass reading is ${String(baseline['estimatedTokens'])}`);
     assert.equal(env.entry.latchBaselineScale, 'local',
-      'the consumed local baseline is tagged at its own scale (ISSUE-894)');
+      'the consumed local baseline is tagged at its own scale');
   } finally {
     await env.mount.close();
   }
 });
 
-test('ISSUE-1392, ADR-0129 over ADR-0105: an at-line tiered reading journals no arm and queues nothing', async () => {
+test('an at-line tiered reading journals no arm and queues nothing', async () => {
   const env = await manualEnv({ id: 's-manual-at-line', tiered: MANUAL_LEGACY_TIERED,
     window: 20_000, bar: 10_000 });
   try {
@@ -2266,7 +2266,7 @@ test('ISSUE-1392, ADR-0129 over ADR-0105: an at-line tiered reading journals no 
     const rows = env.records.records.filter(record => record['kind'] === 'prune-threshold');
     assert.equal(rows.length, 1, 'one boundary observes the line');
     const row = rows[0]!;
-    assert.equal(row['t2Armed'], undefined, 'the row names no arm (ADR-0129 retired it)');
+    assert.equal(row['t2Armed'], undefined, 'the row names no arm');
     assert.equal(row['tierReason'], 'stood-down');
     assert.equal(row['crossed'], false);
     assert.equal(row['t2Queued'], false, 'the reading queued nothing');
@@ -2293,7 +2293,7 @@ test('ISSUE-1392, ADR-0129 over ADR-0105: an at-line tiered reading journals no 
   }
 });
 
-test('ISSUE-1000 (b): a manual /cremate pass at or below 45% queues nothing', async () => {
+test('a manual /cremate pass at or below 45% queues nothing', async () => {
   const forgetAll = `{${Array.from({ length: 12 }, (_, index) =>
     `"${String(index + 1)}":{"forgetall":true,"summary":"old"}`).join(',')}}`;
   const env = await manualEnv({ id: 's-manual-under', tiered: MANUAL_LEGACY_TIERED,
@@ -2315,7 +2315,7 @@ test('ISSUE-1000 (b): a manual /cremate pass at or below 45% queues nothing', as
   }
 });
 
-test('ISSUE-1000 (c): single-tier mode keeps the old manual baseline rule', async () => {
+test('single-tier mode keeps the old manual baseline rule', async () => {
   const env = await manualEnv({ id: 's-manual-single', tiered: false,
     window: 20_000, bar: 10_000,
     answer: '{"1":{"forgetall":true,"summary":"an old read"}}' });
@@ -2337,7 +2337,7 @@ test('ISSUE-1000 (c): single-tier mode keeps the old manual baseline rule', asyn
   }
 });
 
-test('ISSUE-1000 (d): a manual pass with the ladder switch off keeps the old rule', async () => {
+test('a manual pass with the ladder switch off keeps the old rule', async () => {
   assert.equal(resolvePluginConfig({ tieredCompaction: { enabled: false } }).tieredCompaction,
     null);
   const env = await manualEnv({ id: 's-manual-off',
@@ -2358,7 +2358,7 @@ test('ISSUE-1000 (d): a manual pass with the ladder switch off keeps the old rul
   }
 });
 
-test('ISSUE-1000 (e): a manual pass that throws leaves the automatic baseline rule', async () => {
+test('a manual pass that throws leaves the automatic baseline rule', async () => {
   const env = await manualEnv({ id: 's-manual-throw', tiered: MANUAL_LEGACY_TIERED,
     window: 20_000, bar: 10_000,
     answer: '{"1":{"keepall":true}}' });
@@ -2388,7 +2388,7 @@ test('ISSUE-1000 (e): a manual pass that throws leaves the automatic baseline ru
   }
 });
 
-test('ISSUE-1000 (f): the host compaction point runs the hijack on the manual queue', async () => {
+test('the host compaction point runs the hijack on the manual queue', async () => {
   let hostReading = 500;
   const env = await manualEnv({ id: 's-manual-hijack',
     tiered: { ...MANUAL_LEGACY_TIERED, keepReasoningTurns: 2 },
@@ -2420,7 +2420,7 @@ test('ISSUE-1000 (f): the host compaction point runs the hijack on the manual qu
   }
 });
 
-test('ADR-0111: a manual /cremate pass is never replaced at a due host point', async () => {
+test('a manual /cremate pass is never replaced at a due host point', async () => {
   const env = await manualEnv({ id: 's-manual-not-hijacked',
     tiered: { ...MANUAL_LEGACY_TIERED, keepReasoningTurns: 2 },
     window: 20_000, bar: 10_000,
@@ -2441,7 +2441,7 @@ test('ADR-0111: a manual /cremate pass is never replaced at a due host point', a
   }
 });
 
-test('ADR-0111: a typed /cremate keepall pass is not hijacked either', async () => {
+test('a typed /cremate keepall pass is not hijacked either', async () => {
   const env = await manualEnv({ id: 's-manual-not-hijacked-typed',
     tiered: { ...MANUAL_LEGACY_TIERED, keepReasoningTurns: 2 },
     window: 20_000, bar: 10_000,
@@ -2464,9 +2464,9 @@ test('ADR-0111: a typed /cremate keepall pass is not hijacked either', async () 
   }
 });
 
-test('ADR-0104: a host compaction defers the rebuilt baseline to the first host-billed reading',
+test('a host compaction defers the rebuilt baseline to the first host-billed reading',
   async () => {
-    const env = await mounted({ id: 's-adr0104-deferred-baseline', window: 200_000,
+    const env = await mounted({ id: 's-deferred-baseline', window: 200_000,
       bar: 100_000, tiered: true, backstop: true, answer: '{"1":{"keepall":true}}' });
     try {
       const bill = (turn: number, inputTokens: number): void => {
@@ -2494,9 +2494,9 @@ test('ADR-0104: a host compaction defers the rebuilt baseline to the first host-
       env.entry.latchBaselineScale = 'host';
       env.entry.hostReadingSeen = true;
 
-      env.session.append('compaction/start', { turn: 21, compactionId: 'cmp-adr0104' });
+      env.session.append('compaction/start', { turn: 21, compactionId: 'cmp-deferred' });
       env.mount.observe(env.session,
-        env.session.append('compaction/end', { turn: 21, compactionId: 'cmp-adr0104' }));
+        env.session.append('compaction/end', { turn: 21, compactionId: 'cmp-deferred' }));
       assert.equal(env.entry.pruneTrigger.snapshot().lastFireUsage, null,
         'the pre-compaction baseline is gone');
       assert.equal(env.entry.pruneTrigger.snapshot().baselinePending, true,

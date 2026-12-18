@@ -83,7 +83,7 @@ function resolvedRows(records: readonly { kind: string }[]): number {
   return records.filter(row => row.kind === 'window-resolved').length;
 }
 
-test('ISSUE-1196 / ADR-0139: an existing session asks the host once for its pair and every later read answers from the store',
+test('an existing session asks the host once for its pair and every later read answers from the store',
   async () => {
     const held = heldLlm({ context: { contextWindow: 128_000 } });
     const mount = mountOf(held.llm);
@@ -110,7 +110,7 @@ test('ISSUE-1196 / ADR-0139: an existing session asks the host once for its pair
     }
   });
 
-test('ISSUE-1196: absent session, absent header, a half route, no seam and an answer with no window all stay null',
+test('absent session, absent header, a half route, no seam and an answer with no window all stay null',
   async () => {
     const records: { kind: string }[] = [];
     const llm = llmOf((_provider, model) => model === 'zero-model'
@@ -148,7 +148,7 @@ test('ISSUE-1196: absent session, absent header, a half route, no seam and an an
     }
   });
 
-test('ISSUE-1196 / ADR-0139: a resolver with no answer in the store answers unknown', async () => {
+test('a resolver with no answer in the store answers unknown', async () => {
   let asked = 0;
   const llm = llmOf(() => ({ context: { contextWindow: 128_000 } }), () => { asked += 1; });
   const resolve = createExistingSessionWindowResolver(contextOf([
@@ -159,7 +159,7 @@ test('ISSUE-1196 / ADR-0139: a resolver with no answer in the store answers unkn
   assert.equal(asked, 0, 'the resolver does not ask the host itself');
 });
 
-test('ISSUE-1377: a restored baseline is revalidated against the window and the model it was stamped with', () => {
+test('a restored baseline is revalidated against the window and the model it was stamped with', () => {
   const stamp = { windowTokens: 500_000, model: 'glm-5.4' };
   assert.equal(baselineStampChanged(stamp, 500_000, 'glm-5.4'), false,
     'the same window and model: the baseline stands');
@@ -171,7 +171,7 @@ test('ISSUE-1377: a restored baseline is revalidated against the window and the 
     'a file written before the stamp carries no claim to judge');
 });
 
-test('ADR-0139: the step probe with a host that never answers settles at once, prices nothing, and reads the answer once stored',
+test('the step probe with a host that never answers settles at once, prices nothing, and reads the answer once stored',
   { timeout: 15_000 }, async () => {
     const records: { kind: string }[] = [];
     const held = heldLlm({ context: { contextWindow: 128_000 }, defaultMaxTokens: 8_192 });
@@ -212,7 +212,7 @@ test('ADR-0139: the step probe with a host that never answers settles at once, p
     }
   });
 
-test('ADR-0139: the existing-session resolver with a host that never answers settles at once, answers unknown, and reads the answer once stored',
+test('the existing-session resolver with a host that never answers settles at once, answers unknown, and reads the answer once stored',
   { timeout: 15_000 }, async () => {
     const held = heldLlm({ context: { contextWindow: 128_000 } });
     const mount = mountOf(held.llm);
@@ -268,7 +268,7 @@ test("the probe reads the session's preset-scoped compaction when the root has n
     'the scoped thresholdRatio, headroom and matching model policy set the point');
 });
 
-test('ISSUE-1461: a missing compactor keeps the output reserve on the local reading', async () => {
+test('a missing compactor keeps the output reserve on the local reading', async () => {
   const config = { provider: 'sim-provider', model: 'sim-model', maxTokens: 256_000 as number | undefined };
   const session = { id: 'fallback', requestHeader: () => ({ config }) } as unknown as DshMountSession;
   const ctx = { get: (name: string) => name === 'tokenMeter'

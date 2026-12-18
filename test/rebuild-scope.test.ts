@@ -304,7 +304,7 @@ test('rebuild-scope: single-tier results scope hands nothing to the listener', {
     }
   });
 
-test('ISSUE-1246: a reasoning verdict is applied on the base profile\'s default route', {
+test('a reasoning verdict is applied on the base profile\'s default route', {
     timeout: 30_000,
   },
   async () => {
@@ -353,7 +353,7 @@ test('ISSUE-1246: a reasoning verdict is applied on the base profile\'s default 
 const FINAL_REASONS: readonly string[] =
   ['unsupported-node', 'boundary-is-node-0', 'boundary-unbalanced'];
 
-test('ISSUE-843: a verdict refused for good is journaled once and leaves the batch', {
+test('a verdict refused for good is journaled once and leaves the batch', {
     timeout: 30_000,
   },
   async () => {
@@ -410,7 +410,7 @@ test('ISSUE-843: a verdict refused for good is journaled once and leaves the bat
     }
   });
 
-test('ISSUE-843: a refusal that can clear keeps the batch', {
+test('a refusal that can clear keeps the batch', {
     timeout: 30_000,
   },
   async () => {
@@ -448,7 +448,7 @@ test('ISSUE-843: a refusal that can clear keeps the batch', {
     }
   });
 
-test('ISSUE-858: a precheck refusal that cannot clear spends the batch instead of re-planning it', {
+test('a precheck refusal that cannot clear spends the batch instead of re-planning it', {
     timeout: 30_000,
   },
   async () => {
@@ -499,7 +499,7 @@ test('ISSUE-858: a precheck refusal that cannot clear spends the batch instead o
     }
   });
 
-test('ISSUE-1066: a row type the host vocabulary lacks spends the batch and does not re-refuse', {
+test('a row type the host vocabulary lacks spends the batch and does not re-refuse', {
     timeout: 30_000,
   },
   async () => {
@@ -551,7 +551,7 @@ test('ISSUE-1066: a row type the host vocabulary lacks spends the batch and does
     }
   });
 
-test('ISSUE-1282: a pass whose answers all keep writes rebuild-no-plan and no applied row', {
+test('a pass whose answers all keep writes rebuild-no-plan and no applied row', {
     timeout: 30_000,
   },
   async () => {

@@ -589,7 +589,7 @@ test('rebuild-hook: a copied /cremate message is not a new ask', async () => {
   }
 });
 
-test('ISSUE-1109: a retried rebuild block drops the parked billed row', async () => {
+test('a retried rebuild block drops the parked billed row', async () => {
   const tree = installedDshTree();
   const load = (path: string): Promise<unknown> =>
     import(pathToFileURL(join(tree.packages, path)).href);
@@ -652,8 +652,8 @@ test('ISSUE-1109: a retried rebuild block drops the parked billed row', async ()
         callId: 'call_1', callOrdinal: 1, toolName: 'read_file' },
     });
 
-    const main = await open('issue-1109-main');
-    const control = await open('issue-1109-control');
+    const main = await open('main');
+    const control = await open('control');
     const mainA1 = seedTurnOne(main);
     const controlA1 = seedTurnOne(control);
 
@@ -738,7 +738,7 @@ test('ISSUE-1109: a retried rebuild block drops the parked billed row', async ()
     const mainThreshold = forSession(sink, 'prune-threshold', main.id).at(-1);
     assert.ok(mainThreshold !== undefined);
     assert.equal(mainThreshold['billedPromptTokens'], null,
-      'the landed block dropped the parked row (ISSUE-816 at the request hook)');
+      'the landed block dropped the parked row');
     assert.equal(mainThreshold['barReading'], 'local-estimate');
     assert.equal(mainThreshold['crossed'], false, 'the post-removal estimate fires nothing');
     assert.equal(forSession(sink, 'prune-recorded', main.id).length, 0,
@@ -761,10 +761,10 @@ test('ISSUE-1109: a retried rebuild block drops the parked billed row', async ()
     const controlThreshold = forSession(sink, 'prune-threshold', control.id).at(-1);
     assert.ok(controlThreshold !== undefined);
     assert.equal(controlThreshold['billedPromptTokens'], 50_000,
-      'a block that landed nothing keeps the parked row (ISSUE-092)');
+      'a block that landed nothing keeps the parked row');
     assert.equal(controlThreshold['barReading'], 'host-billed-prompt');
     assert.equal(controlThreshold['crossed'], false, 'the un-removed surface fires nothing');
-    console.log('[ISSUE-1109] the retried apply dropped the row; the refused control kept it');
+    console.log('the retried apply dropped the row; the refused control kept it');
     await store.flush(main);
     await store.flush(control);
   } finally {

@@ -13,7 +13,7 @@ import { ESTIMATE_MESSAGE, fakeSession } from './support/fake-session.js';
 import { cleanup, kinds } from './support/fake-mount.js';
 import { ledgerRows, preparableApplication } from './support/prepared-ledger.js';
 
-test('ISSUE-956: an unresolvable prepared row is abandoned once at open', async () => {
+test('an unresolvable prepared row is abandoned once at open', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-settle-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-956-crash';
@@ -44,7 +44,7 @@ test('ISSUE-956: an unresolvable prepared row is abandoned once at open', async 
     assert.equal(off.some(line => line['reason'] === 'recovery-pending'), false,
       'the settled row no longer stands every pass down');
     assert.equal(off.some(line => line['reason'] === 'no-window'), false,
-      'an unknown window stands no pass down (ADR-0130)');
+      'an unknown window stands no pass down');
     assert.equal(journal.some(line => line['kind'] === 'prune-window-fallback'), true,
       'the pass names the fallback numbers it measured against instead');
 
@@ -82,7 +82,7 @@ test('ISSUE-956: an unresolvable prepared row is abandoned once at open', async 
   }
 });
 
-test('ISSUE-956: a prepared row its seeded receipt answers is not abandoned', async () => {
+test('a prepared row its seeded receipt answers is not abandoned', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-settle-seeded-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-956-seeded';
@@ -116,7 +116,7 @@ test('ISSUE-956: a prepared row its seeded receipt answers is not abandoned', as
   }
 });
 
-test('ISSUE-956: an open rebuild begin row keeps its prepared intent from the settle',
+test('an open rebuild begin row keeps its prepared intent from the settle',
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'racoons-settle-rebuild-'));
     const root = join(dir, 'racoons');
@@ -165,7 +165,7 @@ test('ISSUE-956: an open rebuild begin row keeps its prepared intent from the se
     }
   });
 
-test('ISSUE-956: a row the running process writes is not settled in-process', async () => {
+test('a row the running process writes is not settled in-process', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-settle-live-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-956-live';
@@ -197,7 +197,7 @@ test('ISSUE-956: a row the running process writes is not settled in-process', as
   }
 });
 
-test('ISSUE-956: a failed settle append is journaled and retried at the next open', async () => {
+test('a failed settle append is journaled and retried at the next open', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-settle-fail-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-956-refused';

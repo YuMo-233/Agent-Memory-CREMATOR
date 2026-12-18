@@ -34,7 +34,7 @@ for (const bad of [-1]) {
     });
 }
 
-test('timeoutMs 0 keeps the documented deadline-off switch (ISSUE-088): the outer abort still fires',
+test('timeoutMs 0 keeps the documented deadline-off switch: the outer abort still fires',
   { timeout: 2_000 }, async () => {
     const outer = new AbortController();
     const pending = ask({ ...route, timeoutMs: 0, signal: outer.signal });
@@ -101,7 +101,7 @@ function deadlineAnsweringService(finish: string): DshLlmService {
   };
 }
 
-test('ISSUE-1083: the deadline wins over a landed aborted finish', { timeout: 2_000 }, async () => {
+test('the deadline wins over a landed aborted finish', { timeout: 2_000 }, async () => {
   const outcome = await askWire(deadlineAnsweringService('aborted'),
     { system: '', tools: [], messages: [] }, { ...route, timeoutMs: 10 });
   assert.equal(outcome.status, 'refused', 'a fired deadline is a refusal');
@@ -110,7 +110,7 @@ test('ISSUE-1083: the deadline wins over a landed aborted finish', { timeout: 2_
   assert.match(outcome.message, /10 ms/u, 'the refusal states the deadline it waited');
 });
 
-test('ISSUE-1083: the deadline wins over a landed stop finish', { timeout: 2_000 }, async () => {
+test('the deadline wins over a landed stop finish', { timeout: 2_000 }, async () => {
   const outcome = await askWire(deadlineAnsweringService('stop'),
     { system: '', tools: [], messages: [] }, { ...route, timeoutMs: 10 });
   assert.equal(outcome.status, 'refused', 'a stop after the deadline is not a full answer');
@@ -119,7 +119,7 @@ test('ISSUE-1083: the deadline wins over a landed stop finish', { timeout: 2_000
   assert.match(outcome.message, /10 ms/u, 'the refusal states the deadline it waited');
 });
 
-test('the ask sends the host session id verbatim, and sends none when absent or empty (ISSUE-891)',
+test('the ask sends the host session id verbatim, and sends none when absent or empty',
   async () => {
     const seam = recordingService('stop');
     const wireAsk = (options: StreamAskOptions) => askWire(seam.llm,
@@ -136,7 +136,7 @@ test('the ask sends the host session id verbatim, and sends none when absent or 
       'an empty id is no claim and sends none');
   });
 
-test('a finish failure names itself, and a bare error keeps the generic line (ISSUE-891)',
+test('a finish failure names itself, and a bare error keeps the generic line',
   async () => {
     const askOn = (finish: unknown) => askWire(recordingService(finish).llm,
       { system: '', tools: [], messages: [] }, route);
@@ -167,7 +167,7 @@ test('a finish failure names itself, and a bare error keeps the generic line (IS
     }
   });
 
-test('an early finish closes the upstream stream, so its finally runs (ISSUE-1329)',
+test('an early finish closes the upstream stream, so its finally runs',
   { timeout: 2_000 }, async () => {
     let closed = 0;
     const seam: DshLlmService = {
@@ -188,7 +188,7 @@ test('an early finish closes the upstream stream, so its finally runs (ISSUE-132
     assert.equal(closed, 1, 'the stream was closed once after its finish');
   });
 
-test('the ask lane attempts a close that never settles without waiting for it (ISSUE-1329)',
+test('the ask lane attempts a close that never settles without waiting for it',
   { timeout: 2_000 }, async () => {
     let returnCalls = 0;
     const seam: DshLlmService = {
@@ -223,7 +223,7 @@ test('the ask lane attempts a close that never settles without waiting for it (I
     assert.equal(outcome.status, 'answered', 'the finish is still the answer');
   });
 
-test('the ask lane attempts the close once on abort, and a parked stream does not run its finally (ISSUE-1329)',
+test('the ask lane attempts the close once on abort, and a parked stream does not run its finally',
   { timeout: 2_000 }, async () => {
     let returnCalls = 0;
     let closed = 0;

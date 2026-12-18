@@ -71,7 +71,7 @@ function openRebuildRow(root: string, sessionId: string): void {
     () => {}), 'the open rebuild row stands before the marker step');
 }
 
-test('ISSUE-535: a user message claimed with the marker runs after the reject', async () => {
+test('a user message claimed with the marker runs after the reject', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-restore-claimed-'));
   const root = join(dir, 'racoons');
   const host = listenerHost();
@@ -119,7 +119,7 @@ test('ISSUE-535: a user message claimed with the marker runs after the reject', 
   }
 });
 
-test('ISSUE-535: a step that claims only the marker restores nothing', async () => {
+test('a step that claims only the marker restores nothing', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-restore-marker-only-'));
   const root = join(dir, 'racoons');
   const host = listenerHost();
@@ -151,7 +151,7 @@ test('ISSUE-535: a step that claims only the marker restores nothing', async () 
   }
 });
 
-test('ISSUE-535: a host without a quiescence seam keeps the plain queue insert', async () => {
+test('a host without a quiescence seam keeps the plain queue insert', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-dsh-restore-fallback-'));
   const root = join(dir, 'racoons');
   const host = listenerHost();

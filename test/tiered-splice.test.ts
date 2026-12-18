@@ -397,7 +397,7 @@ test('flush error does not turn an already-appended splice into a failure', asyn
   assert.equal(appended.length, 6);
 });
 
-test('ADR-0099: the dry quote prices the span the write would shadow and appends nothing', async () => {
+test('the dry quote prices the span the write would shadow and appends nothing', async () => {
   const events = new Map<number, unknown>([
     [2, { type: 'user/message', seq: 2, message: { role: 'user', text: 'x'.repeat(600) } }],
     [3, { type: 'assistant/message', seq: 3, message: { role: 'assistant', text: 'y'.repeat(600) } }],

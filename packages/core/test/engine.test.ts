@@ -129,7 +129,7 @@ test('not-applied leaves the transcript untouched and is not replayed after reop
   assert.equal(f.port.requests.length, 1);
 });
 
-test('ISSUE-1454: a controlled pass keeps the port refusal code and detail', async () => {
+test('a controlled pass keeps the port refusal code and detail', async () => {
   const f = await fixture();
   const port: ApplicationPort = {
     snapshot: () => f.port.snapshot(),
@@ -151,7 +151,7 @@ test('ISSUE-1454: a controlled pass keeps the port refusal code and detail', asy
   assert.equal(abandoned.event.detail, 'no meter');
 });
 
-test('ISSUE-824: a refused apply names its reason on the result; nothing to remove names none', async () => {
+test('a refused apply names its reason on the result; nothing to remove names none', async () => {
   const f = await fixture();
   const engine = await RacoonsEngine.open(f.options);
   const idle = await engine.process(f.present);

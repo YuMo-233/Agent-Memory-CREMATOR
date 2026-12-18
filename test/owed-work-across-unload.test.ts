@@ -53,7 +53,7 @@ test('a scheduled forget is durable before the answer and replayed after a remou
   }
 });
 
-test('ISSUE-436: a durable receipt is collected once its applied row is durable', async () => {
+test('a durable receipt is collected once its applied row is durable', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-receipts-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-receipts';
@@ -92,7 +92,7 @@ test('ISSUE-436: a durable receipt is collected once its applied row is durable'
   }
 });
 
-test('ISSUE-417: the mount keeps a crash-window receipt with no applied row', async () => {
+test('the mount keeps a crash-window receipt with no applied row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-crash-window-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-crash-window';

@@ -327,10 +327,8 @@ test("a verdict carrying a reason field is refused as an unknown field", () => {
   for (const raw of withReason) assert.equal(readVerdict(raw), null, JSON.stringify(raw));
 
   const typed = (verdict: Verdict): Verdict => verdict;
-  // @ts-expect-error `reason` was dropped from every verdict variant.
-  const keep = typed({ unitId: "unit:sha256:x", action: "keepall", answeredInRound: 1, reason: null });
-  // @ts-expect-error `reason` was dropped from every verdict variant.
-  const forget = typed({ unitId: "unit:sha256:x", action: "forgetall", summary: null, answeredInRound: 1, reason: "why" });
+  const keep = typed({ unitId: "unit:sha256:x", action: "keepall", answeredInRound: 1, reason: null } as Verdict);
+  const forget = typed({ unitId: "unit:sha256:x", action: "forgetall", summary: null, answeredInRound: 1, reason: "why" } as Verdict);
   assert.equal(readVerdict(keep), null);
   assert.equal(readVerdict(forget), null);
 });

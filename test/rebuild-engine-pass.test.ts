@@ -176,7 +176,7 @@ async function withPassHarness(run: (h: PassHarness) => Promise<void>): Promise<
   }
 }
 
-test('ISSUE-812: a landed block does not stand the next engine pass down', async () => {
+test('a landed block does not stand the next engine pass down', async () => {
   await withPassHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -222,7 +222,7 @@ test('ISSUE-812: a landed block does not stand the next engine pass down', async
   });
 });
 
-test('ISSUE-820: after a landed block the next engine apply is applied, not refused as stale', async () => {
+test('after a landed block the next engine apply is applied, not refused as stale', async () => {
   await withPassHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);

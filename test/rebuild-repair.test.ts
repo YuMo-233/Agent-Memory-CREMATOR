@@ -477,7 +477,7 @@ test('the cut before the price row is abandoned: landed 0, the ledger writes aba
     });
   });
 
-test('ISSUE-1065: a repair the readers cannot pre-check closes a row with no landed replacement',
+test('a repair the readers cannot pre-check closes a row with no landed replacement',
   async () => {
     await withRoot(async root => {
       const cut = await runCut(root, 1, [], null);
@@ -504,7 +504,7 @@ test('ISSUE-1065: a repair the readers cannot pre-check closes a row with no lan
     });
   });
 
-test('ISSUE-1065: a repair the readers cannot pre-check keeps a landed replacement open',
+test('a repair the readers cannot pre-check keeps a landed replacement open',
   async () => {
     await withRoot(async root => {
       const cut = await runCut(root, 2, [], null);
@@ -706,7 +706,7 @@ test('a repeat crash leaves a seed between the block rows: the next repair passe
     });
   });
 
-test('ISSUE-1064: a repair cut after its content fix still completes on the next request',
+test('a repair cut after its content fix still completes on the next request',
   async () => {
     await withRoot(async root => {
       const whole = await wholeBlockSurface();

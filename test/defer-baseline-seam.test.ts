@@ -27,7 +27,7 @@ function bodyAfter(text: string, opener: string): string {
   assert.fail(`${opener} body is closed`);
 }
 
-test('ISSUE-1405: deferBaseline names its one change and never calls restore', () => {
+test('deferBaseline names its one change and never calls restore', () => {
   const latch = source('packages/core/src/prune/window-trigger.ts');
   const body = bodyAfter(latch, 'deferBaseline(): void');
   assert.doesNotMatch(body, /\.restore\s*\(/,
@@ -39,7 +39,7 @@ test('ISSUE-1405: deferBaseline names its one change and never calls restore', (
     'the latch never rehydrates itself');
 });
 
-test('ISSUE-1405: both dsh live writers defer and the mount keeps its restore', () => {
+test('both dsh live writers defer and the mount keeps its restore', () => {
   const plugin = source('src/plugin.ts');
   const latch = source('src/mount-latch.ts');
   for (const [text, opener] of [
@@ -59,7 +59,7 @@ test('ISSUE-1405: both dsh live writers defer and the mount keeps its restore', 
     'the adopted fork latch restores the stored latch');
 });
 
-test('ISSUE-1405: the opencode re-base stays a pass result, and its mount keeps its restore', () => {
+test('the opencode re-base stays a pass result, and its mount keeps its restore', () => {
   const ladder = source('packages/adapters/opencode/src/tier-ladder.ts');
   assert.match(ladder, /if \(rebased\) pruneTrigger\.notePassCompleted\(\);/,
     'the first-host re-base names its pass result');

@@ -69,7 +69,7 @@ function options(snapshot: SessionSnapshot, ledger: Ledger, node: ToolResultNode
   };
 }
 
-test('a transient ledger-io refusal keeps its event retryable (ISSUE-488)', async () => {
+test('a transient ledger-io refusal keeps its event retryable', async () => {
   const { snapshot, node, recall } = sealSnapshot();
   const ledger = new LockedBlobLedger();
   ledger.recalls.set(recall.id, recall);

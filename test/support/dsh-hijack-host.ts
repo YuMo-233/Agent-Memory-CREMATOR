@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installedDshTree } from '../dsh-tree.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
 export interface CaseContext {
   after(dispose: () => void | Promise<void>): void;

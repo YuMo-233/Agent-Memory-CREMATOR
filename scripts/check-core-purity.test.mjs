@@ -83,7 +83,7 @@ test('allow/deny semantics are unchanged', () => {
   assert.deepEqual(
     judge(OUTSIDE, 'import { h } from "../../up.js";\n'),
     ['not-ledger/probe.ts: relative import "../../up.js" leaves packages/core/src'],
-    'a relative specifier that climbs out of the tree is reported, not skipped (ISSUE-593)',
+    'a relative specifier that climbs out of the tree is reported, not skipped',
   );
   assert.deepEqual(judge('ledger/rows.ts', 'import { DatabaseSync } from "node:sqlite";\n'), []);
   assert.deepEqual(judge('ledger/rows.ts', 'import { readFile } from "node:fs/promises";\n'), []);

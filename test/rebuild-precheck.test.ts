@@ -185,7 +185,7 @@ test('without readers every plan is refused as precheck-unavailable', () => {
     false, 'a refusal a later append can clear stays outside the class');
 });
 
-test('ISSUE-1066: a row type outside the host vocabulary is refused by name and classed final', () => {
+test('a row type outside the host vocabulary is refused by name and classed final', () => {
   const { rows } = shapeCase();
   const first = rows[0];
   assert.ok(first !== undefined);

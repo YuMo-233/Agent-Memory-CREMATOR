@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { win32 } from 'node:path';
 import { runSuite, test } from './support/cases.mjs';
 import { classifyDshTool, deriveToolEvidence } from '../src/evidence.js';
 import type { DshEvidenceInput, DshResultFacts } from '../src/evidence.js';
@@ -117,12 +118,13 @@ const ROWS: readonly Row[] = [
       assert.equal(evidence.paths[0]?.pathKey, 'src/app.ts', at('the path key survives'));
       assert.equal(evidence.paths[0]?.outcome, 'hit', at('a covered span is a hit'));
       assert.equal(evidence.paths[0]?.lineCount, 130, at('the covered span is the reported one'));
+      const displayPath = win32.join('C:', 'work', 'src', 'app.ts');
       const spelled = deriveToolEvidence({ toolName: 'read',
         input: { file_path: 'src/app.ts' },
         result: { failed: false, paths: [{
           path: 'src/app.ts', pathKey: 'src/app.ts',
-          displayPath: 'C:\\work\\src\\app.ts', lineCount: 4 }] } }, source);
-      assert.equal(spelled.paths[0]?.displayPath, 'C:\\work\\src\\app.ts',
+          displayPath, lineCount: 4 }] } }, source);
+      assert.equal(spelled.paths[0]?.displayPath, displayPath,
         at('the display path is carried'));
       assert.equal(spelled.paths[0]?.outcome, 'hit', at('the span still proves a hit'));
       const unknown: readonly { readonly name: string; readonly item: DshEvidenceInput }[] = [

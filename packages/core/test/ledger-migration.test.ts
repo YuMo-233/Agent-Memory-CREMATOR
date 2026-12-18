@@ -919,7 +919,7 @@ async function releaseOwnerGuard(): Promise<void> {
     assert.equal(outcome.status, "migrated",
       "row: release guard — the migration itself completes");
     assert.equal(existsSync(lockPath), true,
-      "row: release guard — an unreadable owner record leaves the lock for stale recovery (ISSUE-320)");
+      "row: release guard — an unreadable owner record leaves the lock for stale recovery");
   });
   await withTemp(async root => {
     const databasePath = join(root, "ledger.sqlite");
@@ -964,7 +964,7 @@ async function ownerlessLockRecovery(): Promise<void> {
       writeFileSync(lockPath, content);
       const outcome = prepareLedgerFile({ databasePath });
       assert.equal(outcome.status, "migrated",
-        `row: ownerless lock (${label}) — the crash-window lock is recovered, not waited out (ISSUE-321)`);
+        `row: ownerless lock (${label}) — the crash-window lock is recovered, not waited out`);
       assert.equal(existsSync(lockPath), false,
         `row: ownerless lock (${label}) — the recovered lock is released`);
       const ledger = await SqliteLedger.open({ databasePath, blobStore, clock });
@@ -988,7 +988,7 @@ function restoreNoClobber(): void {
         JSON.stringify({ pid: process.pid, atMs: Date.now(), token: "successor" }));
     });
     assert.equal(JSON.parse(readFileSync(lockPath, "utf8")).token, "successor",
-      "row: restore — the successor's lock survives the restore (ISSUE-365)");
+      "row: restore — the successor's lock survives the restore");
     assert.deepEqual(tombstones(root), [], "row: restore — no tombstone remains");
   });
   withTemp(root => {

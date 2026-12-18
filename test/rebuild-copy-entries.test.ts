@@ -325,7 +325,7 @@ function argsBatch(a1: number): RebuildHandoff {
   return { verdicts: [verdict], removedUnits: new Map([['unit-args-0', unit]]) };
 }
 
-test('ISSUE-822: a block the abort stops leaves no copy entry — the user\'s next /cremate is still read', async () => {
+test('a block the abort stops leaves no copy entry — the user\'s next /cremate is still read', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const a1 = seedTwoCalls(h);
@@ -354,7 +354,7 @@ test('ISSUE-822: a block the abort stops leaves no copy entry — the user\'s ne
   });
 });
 
-test('ISSUE-822: a block refused before its first row leaves no copy entry — the next engine pass still applies', async () => {
+test('a block refused before its first row leaves no copy entry — the next engine pass still applies', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const a1 = seedTwoCalls(h);
@@ -390,7 +390,7 @@ test('ISSUE-822: a block refused before its first row leaves no copy entry — t
   });
 });
 
-test('ISSUE-822: a block with no plan leaves no copy entry — the user\'s next /cremate is still read', async () => {
+test('a block with no plan leaves no copy entry — the user\'s next /cremate is still read', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -439,7 +439,7 @@ test('ISSUE-822: a block with no plan leaves no copy entry — the user\'s next 
   });
 });
 
-test('ISSUE-822: a block a thrown append cuts leaves no copy entry for a row that never landed — the typed ask is still read', async () => {
+test('a block a thrown append cuts leaves no copy entry for a row that never landed — the typed ask is still read', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const a1 = seedTwoCalls(h, false);
@@ -488,7 +488,7 @@ function twoArgsBatch(liveId: string, a1: number): RebuildHandoff {
   };
 }
 
-test('ISSUE-866: the rebuild-applied line names every recall id the block banked', async () => {
+test('the rebuild-applied line names every recall id the block banked', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const a1 = seedTwoCalls(h);
@@ -536,7 +536,7 @@ function mixedBatch(liveId: string, a1: number, a2: number): RebuildHandoff {
   };
 }
 
-test('ISSUE-825: a mixed batch lands the commit\'s copies — each keeps the origin the commit planned', async () => {
+test('a mixed batch lands the commit\'s copies — each keeps the origin the commit planned', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const ARGS_B = '{"path":"src/b.ts"}';
@@ -624,7 +624,7 @@ function trailingReasoningBatch(liveId: string, a1: number, a2: number): Rebuild
   };
 }
 
-test('ISSUE-854: a block that withholds a reasoning verdict still registers the /cremate copy, it is not read as a new ask', async () => {
+test('a block that withholds a reasoning verdict still registers the /cremate copy, it is not read as a new ask', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -660,7 +660,7 @@ test('ISSUE-854: a block that withholds a reasoning verdict still registers the 
   });
 });
 
-test('ISSUE-854: a block whose first append throws forgets every predicted copy', async () => {
+test('a block whose first append throws forgets every predicted copy', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -703,7 +703,7 @@ test('ISSUE-854: a block whose first append throws forgets every predicted copy'
   });
 });
 
-test('ISSUE-826: the content-fixed result of a repaired block keeps its origin — the copy after it does not send the pass backwards', async () => {
+test('the content-fixed result of a repaired block keeps its origin — the copy after it does not send the pass backwards', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     const a1 = seedTwoCalls(h, false);
@@ -750,7 +750,7 @@ test('ISSUE-826: the content-fixed result of a repaired block keeps its origin �
   });
 });
 
-test('ISSUE-861: a repaired block registers its copies before the append — a copied /cremate is not read as a new ask', async () => {
+test('a repaired block registers its copies before the append — a copied /cremate is not read as a new ask', async () => {
   await withBlockHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -807,7 +807,7 @@ async function landWithheldBlock(h: BlockHarness): Promise<void> {
   assert.equal(h.lines('rebuild-applied').length, 1, `the block landed (journal: ${h.trace()})`);
 }
 
-test('ISSUE-865: a rebuild copy writes no usage-missing line', async () => {
+test('a rebuild copy writes no usage-missing line', async () => {
   await withBlockHarness(async (h) => {
     await landWithheldBlock(h);
     const copySeqs = new Set<unknown>(h.finishLanded()
@@ -820,7 +820,7 @@ test('ISSUE-865: a rebuild copy writes no usage-missing line', async () => {
   });
 });
 
-test('ISSUE-865: a real turn without usage still writes usage-missing', async () => {
+test('a real turn without usage still writes usage-missing', async () => {
   await withBlockHarness(async (h) => {
     await landWithheldBlock(h);
     const real = h.assistant(2, 1, [{ type: 'text', text: 'It exports one constant.' }]);

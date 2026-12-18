@@ -143,7 +143,7 @@ async function withHost(t: CaseContext, body: (host: Host, journal: Row[], home:
 
 const kinds = (journal: Row[], kind: string): Row[] => journal.filter((row) => row['kind'] === kind);
 
-test('ISSUE-1461: the preset host point takes the jump before native compaction', async (t) => {
+test('the preset host point takes the jump before native compaction', async (t) => {
   await withHost(t, async (host, journal) => {
     assert.equal(host.ctx.get('compaction'), undefined);
     assert.equal(host.ctx.get('toolResultPruner'), undefined);
@@ -175,7 +175,7 @@ test('ISSUE-1461: the preset host point takes the jump before native compaction'
   }, true, undefined, HOST_WINDOW, 'present', true);
 });
 
-test('ISSUE-1466: a lower reply limit takes effect at the next header in a resumed session', async (t) => {
+test('a lower reply limit takes effect at the next header in a resumed session', async (t) => {
   await withHost(t, async (host, journal) => {
     await preStep(host, 1, 2);
     for (const [index, totalTokens] of [78_974, 79_130, 78_603, 78_469, 81_478].entries()) {
@@ -238,7 +238,7 @@ test('the boundary before the request: the product prunes the oversized result a
   });
 });
 
-test('ISSUE-1457: a pruner published after the mount is used at the qualifying hijack', async (t) => {
+test('a pruner published after the mount is used at the qualifying hijack', async (t) => {
   await withHost(t, async (host, journal) => {
     await host.publishPruner();
     const before = host.meter();
@@ -255,7 +255,7 @@ test('ISSUE-1457: a pruner published after the mount is used at the qualifying h
   }, true, undefined, PLUGIN_CONFIG, 'late');
 });
 
-test('ISSUE-1457: a host with no pruner proceeds at the depth reading', async (t) => {
+test('a host with no pruner proceeds at the depth reading', async (t) => {
   await withHost(t, async (host, journal) => {
     await preStep(host, 1, 2);
     assert.equal(kinds(journal, 'tier-hijack-prune').length, 0,
@@ -458,7 +458,7 @@ test('the default plugin writes its journal into the session folder', async (t) 
     'no session row is in the mount journal');
 });
 
-test('ISSUE-1372: the point is priced from the surface the host is about to send', () => {
+test('the point is priced from the surface the host is about to send', () => {
   assert.equal(pointReadingOf(398_865, 2_380, 164_537), 401_245,
     'the billed prompt plus the output that request produced');
   assert.equal(pointReadingOf(null, 2_380, 164_537), 164_537,

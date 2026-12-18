@@ -36,8 +36,8 @@ function conversation(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'),
-      toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'),
+      toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(LARGE_BODY))]),
     assistantMessage('msg_a2', [text('The note says body.')]),
@@ -59,7 +59,7 @@ function syntheticBatch(lines: number): OpencodeAskBatch {
         },
         byteLength: 1,
       },
-      anchor: { kind: 'read', path: 'NOTES.md', callOrdinal: 1, anchors: ['line one'] },
+      anchor: { kind: 'read', path: 'NOTES.txt', callOrdinal: 1, anchors: ['line one'] },
     }],
     indices: [1],
     stamps: new Map([[1, { unitId: 'unit:synthetic', answeredInRound: ROUND }]]),
@@ -108,18 +108,18 @@ function syntheticRow(
       byteLength: 1,
     },
     anchor: shape.refusal === undefined
-      ? { kind: 'read', path: 'NOTES.md', callOrdinal: 1, anchors: ['line one'] }
-      : { kind: 'read', path: 'NOTES.md', callOrdinal: 1, refusal: shape.refusal },
+      ? { kind: 'read', path: 'NOTES.txt', callOrdinal: 1, anchors: ['line one'] }
+      : { kind: 'read', path: 'NOTES.txt', callOrdinal: 1, refusal: shape.refusal },
   };
 }
 
 function twoIdenticalCallConversation(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read the note twice.')]),
-    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_1', 'read',
       textResult(`# One\n\n${'alpha-'.repeat(120)}\n`))]),
-    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t2', [toolResult('call_2', 'read',
       textResult(`# Two\n\n${'bravo-'.repeat(120)}\n`))]),
     assistantMessage('msg_a3', [text('Both read.')]),
@@ -136,7 +136,7 @@ const ROWS: readonly Row[] = [
     assert.ok(batch !== null, at('one result node is tabled'));
     assert.equal(batch.rows.length, 1, at('one row per tool result'));
     assert.deepEqual(batch.indices, [1], at('indices are assigned from 1'));
-    assert.equal(batch.rows[0]?.anchor.path, 'NOTES.md',
+    assert.equal(batch.rows[0]?.anchor.path, 'NOTES.txt',
       at('the row names the call target'));
     assert.equal(batch.rows[0]?.anchor.callOrdinal, 1, at('the call ordinal is numbered'));
     const anchor = batch.rows[0]?.anchor;
@@ -159,13 +159,13 @@ const ROWS: readonly Row[] = [
       at('the session\'s first table ask states the 70 percent share'));
     assert.doesNotMatch(prompt, /keep at most 40 percent/u,
       at('the first ask never mixes in the later share'));
-    assert.match(prompt, /^1\. \[read\] NOTES\.md \(call #1\)/mu,
+    assert.match(prompt, /^1\. \[read\] NOTES\.txt \(call #1\)/mu,
       at('the table carries the row address'));
     const lines = lineCountOf(batch.rows[0] as PruneAskRow);
     assert.ok(lines > 0, at('the row proves a positive line count'));
     const label = `[${String(lines)} line${lines === 1 ? '' : 's'}]`;
     assert.match(prompt,
-      new RegExp(`^1\\. \\[read\\] NOTES\\.md \\(call #1\\).* ${label.replace('[', '\\[').replace(']', '\\]')}$`, 'mu'),
+      new RegExp(`^1\\. \\[read\\] NOTES\\.txt \\(call #1\\).* ${label.replace('[', '\\[').replace(']', '\\]')}$`, 'mu'),
       at('every row ends with its [L line(s)] count'));
     assert.ok(prompt.trimEnd().endsWith(ENTRY_ASK_END_ANCHOR),
       at('the post-table repeat closes on the end anchor'));
@@ -261,7 +261,7 @@ const ROWS: readonly Row[] = [
     assert.deepEqual(parsed.map(row => [row.index, row.status,
       row.status === 'answered' ? row.answer.verdict.action : null]),
     [[1, 'answered', 'keepall']],
-    at('a span past the row\'s own L keeps the whole row (ADR-0127)'));
+    at('a span past the row\'s own L keeps the whole row'));
   } },
   { name: 'forgetlines-is-refused-not-in-grammar', run(at) {
     const messages = conversation();
@@ -308,7 +308,7 @@ const ROWS: readonly Row[] = [
   { name: 'a-zero-line-row-states-zero-lines-and-the-same-bytes', run(at) {
     const rows = [syntheticRow({ lineRange: null })];
     const prompt = askPromptOf(rows, true);
-    assert.match(prompt, /^1\. \[read\] NOTES\.md \(call #1\).* \[0 lines\]$/mu,
+    assert.match(prompt, /^1\. \[read\] NOTES\.txt \(call #1\).* \[0 lines\]$/mu,
       at('a zero-line unit states its own count, never a blank suffix'));
     assert.equal(prompt,
       bulkTableAskMessage(parityRows(rows), true),
@@ -356,7 +356,7 @@ const ROWS: readonly Row[] = [
     assert.equal(second.rows[0]?.anchor.callOrdinal, 2,
       at('the tabled row keeps the pass ordinal'));
     assert.match(second.prompt ?? '',
-      /^2\. \[read\] NOTES\.md \(call #2\)/mu,
+      /^2\. \[read\] NOTES\.txt \(call #2\)/mu,
       at('the table prints the pass ordinal, never a recount of the tabled subset'));
     assert.equal(second.prompt,
       bulkTableAskMessage(parityRows(second.rows), true),
@@ -430,7 +430,7 @@ test('a skill result is exempt from the T1 table', () => {
     assistantMessage('msg_a_skill', [toolCall('call_skill', 'skill', { name: 'zebra-skill' })]),
     toolMessage('msg_t_skill', [toolResult('call_skill', 'skill',
       textResult(`# Skill\n\n${'skill-'.repeat(120)}`))]),
-    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t_read', [toolResult('call_read', 'read', textResult(LARGE_BODY))]),
   ];
   const batch = buildOpencodeAskBatch({
@@ -460,7 +460,7 @@ test('an orphan result is skipped with its own bucket, a paired one is tabled', 
     userMessage('msg_u1', [text('read the notes')]),
     toolMessage('msg_t_orphan', [toolResult('call_orphan', 'read',
       textResult(`# Orphan\n\n${'orphan-'.repeat(90)}\n`))]),
-    assistantMessage('msg_a1', [toolCall('call_ok', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_ok', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_ok', 'read', textResult(LARGE_BODY))]),
   ];
   const batch = buildOpencodeAskBatch({
@@ -469,7 +469,7 @@ test('an orphan result is skipped with its own bucket, a paired one is tabled', 
   assert.ok(batch !== null, 'the paired result is still tableable');
   assert.equal(batch.rows.length, 1, 'the orphan result is never a row');
   assert.equal(batch.dropped.orphan, 1, 'the orphan result has its own named counter');
-  assert.ok((batch.prompt ?? '').includes('NOTES.md'),
+  assert.ok((batch.prompt ?? '').includes('NOTES.txt'),
     'the paired result reaches the table');
   assert.doesNotMatch(batch.prompt ?? '', /orphan-/u,
     'no bytes of the orphan result are quoted in the table');
@@ -478,17 +478,17 @@ test('an orphan result is skipped with its own bucket, a paired one is tabled', 
 test('an error result is its own drop bucket beside a normal result', () => {
   const messages: OpencodeMessage[] = [
     userMessage('msg_u1', [text('read both')]),
-    assistantMessage('msg_a1', [toolCall('call_err', 'read', { filePath: 'GONE.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_err', 'read', { filePath: 'GONE.txt' })]),
     toolMessage('msg_te', [toolResult('call_err', 'read',
       errorResult(`ENOENT: ${'missing-'.repeat(90)}`))]),
-    assistantMessage('msg_a2', [toolCall('call_ok', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_ok', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_ok', 'read', textResult(LARGE_BODY))]),
   ];
   const batch = buildOpencodeAskBatch({
     sessionId, messages, port: portFor(messages), round: ROUND,
   });
   assert.ok(batch !== null, 'the normal result is tableable');
-  assert.deepEqual(batch.rows.map(row => row.anchor.path), ['NOTES.md'],
+  assert.deepEqual(batch.rows.map(row => row.anchor.path), ['NOTES.txt'],
     'only the normal result reaches the table');
   assert.equal(batch.dropped.errorResult, 1,
     'the error result is counted in its own bucket');
@@ -554,7 +554,7 @@ test('a receipt marker in call arguments is not tabled', () => {
     userMessage('msg_u', [text('read both')]),
     assistantMessage('msg_a_receipt', [toolCall('call_receipt', 'read', { racoonsReceipt: receipt })]),
     toolMessage('msg_t_receipt', [toolResult('call_receipt', 'read', textResult('tiny\n'))]),
-    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a_read', [toolCall('call_read', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t_read', [toolResult('call_read', 'read', textResult(LARGE_BODY))]),
   ];
   const batch = buildOpencodeAskBatch({

@@ -186,7 +186,7 @@ const FAMILY_ROWS: readonly FamilyRow[] = [
     },
   },
   {
-    name: "duplicates: interleaved classes each keep their own earliest head (ISSUE-383)",
+    name: "duplicates: interleaved classes each keep their own earliest head",
     build: () => {
       const read = (id: string, step: number, target: string, text: string): ToolResultNode =>
         nodeOf(id, text, evidenceOf("read", target, [path(target, "hit")]), step);

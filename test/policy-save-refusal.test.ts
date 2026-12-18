@@ -56,7 +56,7 @@ function unreadableCopies(path: string): string[] {
     .sort();
 }
 
-test('ISSUE-1428: an unreadable policy file refuses the save and keeps a timestamped copy',
+test('an unreadable policy file refuses the save and keeps a timestamped copy',
   async (t) => {
     const root = makeRoot(t);
     const path = sessionPolicyPath(root, SESSION);
@@ -78,7 +78,7 @@ test('ISSUE-1428: an unreadable policy file refuses the save and keeps a timesta
     assert.match(warnings[0] ?? '', /unreadable policy\.json/u);
   });
 
-test('ISSUE-1428: a readable policy file still merges and saves', async (t) => {
+test('a readable policy file still merges and saves', async (t) => {
   const root = makeRoot(t);
   const path = sessionPolicyPath(root, SESSION);
   mkdirSync(dirname(path), { recursive: true });
@@ -92,7 +92,7 @@ test('ISSUE-1428: a readable policy file still merges and saves', async (t) => {
   assert.deepEqual(unreadableCopies(path), [], 'a valid save copies nothing aside');
 });
 
-test('ISSUE-1428: a missing policy file still initialises normally', async (t) => {
+test('a missing policy file still initialises normally', async (t) => {
   const root = makeRoot(t);
   const path = sessionPolicyPath(root, SESSION);
   const response = await handlePolicyRequest(makeHost(root),

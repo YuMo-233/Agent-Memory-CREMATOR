@@ -361,7 +361,7 @@ const IN_FORCE = {
 
 const OLD_RECORD = { enabled: false, t1Percent: 60, t2Percent: 55, t3Percent: 70 };
 
-test('ISSUE-1264: a reset answer is what the page shows, not the row it was handed', async (t) => {
+test('a reset answer is what the page shows, not the row it was handed', async (t) => {
   const client = loadClient({
     seeds: [null, { values: { enabled: false, t1: 60, t2: 55, t3: 70 } }],
     fetch: async (_url, init) => {
@@ -398,7 +398,7 @@ test('ISSUE-1264: a reset answer is what the page shows, not the row it was hand
   assert.equal(box?.props?.['checked'], true, 'the switch is the value in force, not the old row');
 });
 
-test('ISSUE-1264: a second defaults write is refused while the first is open', async (t) => {
+test('a second defaults write is refused while the first is open', async (t) => {
   const calls: string[] = [];
   const answer = deferred<{ ok: boolean; status: number; json(): Promise<unknown> }>();
   const client = loadClient({
@@ -441,7 +441,7 @@ test('ISSUE-1264: a second defaults write is refused while the first is open', a
   assert.equal(landed.includes('60%'), false, 'the pre-click percent is gone');
 });
 
-test('ISSUE-1269: the refusal sentence ends the gate, so no second reset starts behind it', async (t) => {
+test('the refusal sentence ends the gate, so no second reset starts behind it', async (t) => {
   const calls: string[] = [];
   type Answer = { ok: boolean; status: number; json(): Promise<unknown> };
   const firstPut = deferred<Answer>();

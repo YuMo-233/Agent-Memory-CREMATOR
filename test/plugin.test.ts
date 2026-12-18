@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { runSuite, test } from './support/cases.mjs';
 import {
@@ -368,7 +368,7 @@ const PUBLISH_ROWS: readonly {
 
 const DEFAULT_WINDOW = 200_000;
 
-test('ADR-0139: a NEW pair whose ask never settles returns at once under the default window', { timeout: 15_000 }, async () => {
+test('a NEW pair whose ask never settles returns at once under the default window', { timeout: 15_000 }, async () => {
   const session = fakeSession('s-window-newpair');
   session.setRoute('p', 'm1');
   const calls: string[] = [];
@@ -403,7 +403,7 @@ test('ADR-0139: a NEW pair whose ask never settles returns at once under the def
   }
 });
 
-test('ADR-0139: an ask that settles after the first boundary is used by the next one', { timeout: 15_000 }, async () => {
+test('an ask that settles after the first boundary is used by the next one', { timeout: 15_000 }, async () => {
   const session = fakeSession('s-window-late');
   session.setRoute('p', 'm');
   const settle: { release: (() => void) | null } = { release: null };
@@ -436,7 +436,7 @@ test('ADR-0139: an ask that settles after the first boundary is used by the next
   }
 });
 
-test('ADR-0139: an unchanged pair is asked once more on the next turn', { timeout: 15_000 }, async () => {
+test('an unchanged pair is asked once more on the next turn', { timeout: 15_000 }, async () => {
   const session = fakeSession('s-window-samepair');
   session.setRoute('p', 'm');
   const { llm, calls } = windowLlm(() => DEFAULT_WINDOW);
@@ -460,7 +460,7 @@ test('ADR-0139: an unchanged pair is asked once more on the next turn', { timeou
   }
 });
 
-test('ADR-0139: a rejected ask is journaled once, the default stays, the next boundary asks again', { timeout: 15_000 }, async () => {
+test('a rejected ask is journaled once, the default stays, the next boundary asks again', { timeout: 15_000 }, async () => {
   const session = fakeSession('s-window-reject');
   session.setRoute('p', 'm');
   let calls = 0;
@@ -489,7 +489,7 @@ test('ADR-0139: a rejected ask is journaled once, the default stays, the next bo
 });
 
 
-test('ADR-0071: the routed model window arms the latch when none is configured', async () => {
+test('the routed model window arms the latch when none is configured', async () => {
   const session = fakeSession('s-window-resolve');
   session.setRoute('p', 'm');
   const { llm, calls } = windowLlm(() => 200_000);
@@ -523,7 +523,7 @@ test('ADR-0071: the routed model window arms the latch when none is configured',
   }
 });
 
-test('ADR-0071 / ADR-0104: a configured window is authoritative and the host is asked once for the completion default',
+test('a configured window is authoritative and the host is asked once for the completion default',
   async () => {
     const session = fakeSession('s-window-config');
     session.setRoute('p', 'm');
@@ -549,7 +549,7 @@ test('ADR-0071 / ADR-0104: a configured window is authoritative and the host is 
     }
   });
 
-test('ADR-0104: a host abort releases the configured-window open instead of hanging on the model-info seam',
+test('a host abort releases the configured-window open instead of hanging on the model-info seam',
   { timeout: 5_000 }, async () => {
     const session = fakeSession('s-window-open-abort');
     session.setRoute('p', 'm');
@@ -613,7 +613,7 @@ test('ADR-0104: a host abort releases the configured-window open instead of hang
     }
   });
 
-test('ADR-0071: an unresolved window writes one line per route and leaves the latch off',
+test('an unresolved window writes one line per route and leaves the latch off',
   async () => {
     const session = fakeSession('s-window-unresolved');
     session.setRoute('p', 'm');
@@ -639,7 +639,7 @@ test('ADR-0071: an unresolved window writes one line per route and leaves the la
     }
   });
 
-test('ADR-0072: a route change re-arms and journals model-switch without a pass', async () => {
+test('a route change re-arms and journals model-switch without a pass', async () => {
   const session = fakeSession('s-window-switch');
   session.setRoute('p', 'm1');
   const { llm, calls } = windowLlm((_provider, model) =>
@@ -681,7 +681,7 @@ test('ADR-0072: a route change re-arms and journals model-switch without a pass'
   }
 });
 
-test('ISSUE-1379: a valid policy value survives a model switch and an out-of-window bar resets alone',
+test('a valid policy value survives a model switch and an out-of-window bar resets alone',
   async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-policy-switch-'));
   const store = new SessionPolicyStore();
@@ -720,7 +720,7 @@ test('ISSUE-1379: a valid policy value survives a model switch and an out-of-win
   }
 });
 
-test('ADR-0072 / ADR-0104: a route change re-arms and re-resolves the default even when the window is configured',
+test('a route change re-arms and re-resolves the default even when the window is configured',
   async () => {
   const session = fakeSession('s-window-config-switch');
   session.setRoute('p', 'm1');
@@ -756,7 +756,7 @@ test('ADR-0072 / ADR-0104: a route change re-arms and re-resolves the default ev
   }
 });
 
-test('ISSUE-1095: a routed model switch does not carry the old model\'s billed row into the new reading',
+test('a routed model switch does not carry the old model\'s billed row into the new reading',
   async () => {
     const session = fakeSession('s-1095-switch-billed');
     session.setRoute('p', 'm1');
@@ -835,7 +835,7 @@ test('a failed result is never queued, and a sealed episode publishes one fact',
   })));
 });
 
-test('a publishAppend that throws mid-list recovers its records on the next pass (ISSUE-342)', async () => {
+test('a publishAppend that throws mid-list recovers its records on the next pass', async () => {
   const dir = scratch();
   journalLines.length = 0;
   let mount: ReturnType<typeof createRacoonsMount> | undefined;
@@ -891,7 +891,7 @@ test('a publishAppend that throws mid-list recovers its records on the next pass
   }
 });
 
-test('a committed append survives death before the flush and replays exactly once (ISSUE-374)', async () => {
+test('a committed append survives death before the flush and replays exactly once', async () => {
   const root = scratch();
   journalLines.length = 0;
   let mount: ReturnType<typeof createRacoonsMount> | undefined;
@@ -942,7 +942,7 @@ test('a committed append survives death before the flush and replays exactly onc
   }
 });
 
-test('ISSUE-350: ending or releasing a session evicts its capture and call facts', async () => {
+test('ending or releasing a session evicts its capture and call facts', async () => {
   const dir = scratch();
   journalLines.length = 0;
   const mainWire = createMainWireCapture();
@@ -1024,7 +1024,7 @@ test('G8: a reconciled usage reading reaches telemetry and the meter', async () 
   }
 });
 
-test('ISSUE-909: a zero or non-finite host usage row is never a depth reading', async () => {
+test('a zero or non-finite host usage row is never a depth reading', async () => {
   const dir = scratch();
   journalLines.length = 0;
   let mount: ReturnType<typeof createRacoonsMount> | undefined;
@@ -1318,11 +1318,11 @@ const ORDINAL_ROWS: readonly Row[] = [
 ];
 
 test('the ordinal projection holds for an append, a global walk, a late replacement '
-  + 'and a compacted transcript (ISSUE-064, ISSUE-608, ISSUE-883)', async () => {
+  + 'and a compacted transcript', async () => {
   await runRows(ORDINAL_ROWS);
 });
 
-test('the tool result carries the call\'s declared argument payload (ISSUE-151)', () => {
+test('the tool result carries the call\'s declared argument payload', () => {
   const session = fakeSession('session-call-echo');
   const input = { todos: [{ content: 'one', status: 'pending' }] };
   step(session, { turn: 1, step: 1,
@@ -1396,7 +1396,7 @@ function appendReasoningMessage(session: FakeSession, params: {
   { surfaceOp: 'append' }).seq;
 }
 
-test('the expanded scope keeps only resendable reasoning, one row per case (ADR-0079)', () => {
+test('the expanded scope keeps only resendable reasoning, one row per case', () => {
   for (const row of REASONING_ROWS) {
     const session = fakeSession(`session-reasoning-${row.name.replace(/\W+/gu, '-')}`);
     session.append('turn/start', { turn: 1 });
@@ -1430,7 +1430,7 @@ test('the expanded scope keeps only resendable reasoning, one row per case (ADR-
   }
 });
 
-test('the expanded scope harvests a call\'s argument string verbatim (ADR-0079)', () => {
+test('the expanded scope harvests a call\'s argument string verbatim', () => {
   const session = fakeSession('session-argument-scope');
   const input = { path: 'src/a.ts', limit: 40 };
   step(session, { turn: 1, step: 1,
@@ -1475,7 +1475,7 @@ test('the expanded scope harvests a call\'s argument string verbatim (ADR-0079)'
   }
 });
 
-test('a call with no string argument payload is skipped by name, never guessed (ADR-0079)', () => {
+test('a call with no string argument payload is skipped by name, never guessed', () => {
   const session = fakeSession('session-argument-skip');
   session.append('tool/call', { turn: 1, step: 1, callId: 'edit-1', name: 'edit',
     arguments: { file_path: 'src/a.ts' } });
@@ -1498,7 +1498,7 @@ test('a call with no string argument payload is skipped by name, never guessed (
     'neither a structured nor an empty payload becomes an arguments item');
 });
 
-test('the port snapshot carries scopeNodes beside the surface-aligned nodes (ADR-0079)', async () => {
+test('the port snapshot carries scopeNodes beside the surface-aligned nodes', async () => {
   const dir = scratch();
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: () => {} });
@@ -1540,7 +1540,7 @@ function readMeta(path: string, lines: readonly string[]): Record<string, unknow
     lines: lines.map((text, number) => ({ number: number + 1, text })) };
 }
 
-test('G3: a synced transcript carries per-path byte rows on the snapshot (ISSUE-053)', async () => {
+test('G3: a synced transcript carries per-path byte rows on the snapshot', async () => {
   const dir = scratch();
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: () => {} });
@@ -1559,7 +1559,7 @@ test('G3: a synced transcript carries per-path byte rows on the snapshot (ISSUE-
     assert.deepEqual(snapshot.pathCoverage, [{ pathKey: 'big.txt',
       bytes: SOURCE_BODY.length + shell.length, hitBytes: SOURCE_BODY.length,
       missBytes: 0, unknownBytes: shell.length, observations: 2 }],
-    'one row per path: byte facts only, no threshold, bar or score (ADR-0006)');
+    'one row per path: byte facts only, no threshold, bar or score');
   } finally {
     await mount.close();
     cleanup(dir);
@@ -1690,7 +1690,7 @@ const SOURCE_LANE_ROWS: readonly {
 ];
 
 test('G5: a live recall after a ledger miss answers from the source, or keeps the miss '
-  + '(ISSUE-053)', async () => {
+  + '', async () => {
   await runRows(SOURCE_LANE_ROWS.map((scenario): Row => ({
     name: scenario.name,
     async run(at) {
@@ -1734,7 +1734,7 @@ const PROJECTION_ROWS: readonly Row[] = [
         { shape: 'matches', files: [], truncated: true, total: 0 },
         { shape: 'matches', files: [{ path: 'a' }], truncated: true, total: 1 },
         { shape: 'paths', paths: [], truncated: true, total: 0 },
-        { cwd: 'C:/work' },
+        { cwd: process.cwd() },
         null,
       ]) {
         assert.notEqual(resultFactsFromMeta('grep', { pattern: 'N' }, meta).paths?.[0]?.matchCount,
@@ -1753,11 +1753,12 @@ const PROJECTION_ROWS: readonly Row[] = [
       assert.deepEqual(partial.paths,
         [{ path: 'src/app.ts', pathKey: 'src/app.ts', lineCount: 130 }],
         at('the span it covered, never the file total'));
+      const metaPath = win32.join('C:', 'work', 'a.ts');
       const renamed = resultFactsFromMeta('read', { file_path: 'a.ts' },
-        { path: 'C:\\work\\a.ts', offset: 1, totalLines: 2,
+        { path: metaPath, offset: 1, totalLines: 2,
           lines: [{ number: 1, text: 'a' }, { number: 2, text: 'b' }] });
       assert.equal(renamed.paths?.[0]?.pathKey, 'a.ts', at('the call spelling is the key'));
-      assert.equal(renamed.paths?.[0]?.displayPath, 'C:\\work\\a.ts',
+      assert.equal(renamed.paths?.[0]?.displayPath, metaPath,
         at('the meta spelling is the display path'));
       for (const meta of [
         { path: 'a.ts', totalLines: 3 },
@@ -1840,7 +1841,7 @@ test('the turn-stopping seam seals only for exactly one live session', async () 
   const plugin = createRacoonsPlugin({ storage: { databasePath: ':memory:' } });
   try {
     const session = fakeSession('session-turn-hook');
-    await plugin.apply(ctx, { crematorStoragRoot: 'C:/x' } as never);
+    await plugin.apply(ctx, { crematorStoragRoot: 'ignored' } as never);
     assert.deepEqual(warns, ['racoons: unknown config key ignored: crematorStoragRoot'],
       at('one startup warn names the misspelled key'));
     session.on((s, event) => {
@@ -1957,11 +1958,11 @@ const RECALL_ROWS: readonly Row[] = [
   },
 ];
 
-test('the necromancy tool projects plain JSON and renders every part (ISSUE-062)', async () => {
+test('the necromancy tool projects plain JSON and renders every part', async () => {
   await runRows(RECALL_ROWS);
 });
 
-test('ISSUE-893: agent/disposed flushes owed records, then releases the session', async () => {
+test('agent/disposed flushes owed records, then releases the session', async () => {
   journalLines.length = 0;
   const listeners = new Map<string, (...args: never[]) => unknown>();
   const plugin = createRacoonsPlugin({ storage: { databasePath: ':memory:' },
@@ -2017,7 +2018,7 @@ test('ISSUE-893: agent/disposed flushes owed records, then releases the session'
   }
 });
 
-test('ISSUE-901: close waits for the rebuild listener open it tracked', async () => {
+test('close waits for the rebuild listener open it tracked', async () => {
   const listeners = new Map<string, (...args: never[]) => unknown>();
   const cleanups: (() => unknown)[] = [];
   let entered!: () => void;
@@ -2076,7 +2077,7 @@ test('ISSUE-901: close waits for the rebuild listener open it tracked', async ()
   }
 });
 
-test('ISSUE-903: an open rebuild row rejects the /cremate marker by name', async () => {
+test('an open rebuild row rejects the /cremate marker by name', async () => {
   const dir = scratch();
   const root = join(dir, 'racoons');
   journalLines.length = 0;
@@ -2147,7 +2148,7 @@ test('ISSUE-903: an open rebuild row rejects the /cremate marker by name', async
   }
 });
 
-test('ISSUE-899: a field cannot rename the journal record kind or restamp it', async () => {
+test('a field cannot rename the journal record kind or restamp it', async () => {
   const records: { kind: string; atMs: unknown; [field: string]: unknown }[] = [];
   const mount = createRacoonsMount({
     config: resolvePluginConfig({}), storage: resolveStorage(undefined),
@@ -2164,7 +2165,7 @@ test('ISSUE-899: a field cannot rename the journal record kind or restamp it', a
     await mount.close();
   }
 });
-test('ISSUE-1405: a drop boundary defers the next baseline and keeps the stored facts',
+test('a drop boundary defers the next baseline and keeps the stored facts',
   async () => {
     const dir = scratch();
     const session = fakeSession('session-1405-drop');
@@ -2218,7 +2219,7 @@ test('ISSUE-1405: a drop boundary defers the next baseline and keeps the stored 
       const after = entry.pruneTrigger.snapshot();
       assert.equal(after.baselinePending, false, 'the next reading consumes the deferral');
       assert.equal(after.lastFireUsage, stored.lastFireUsage,
-        'a local estimate may not lower a host baseline (ADR-0121)');
+        'a local estimate may not lower a host baseline');
       assert.equal(after.t1Count, 0, 'and nothing fires from the removed depth');
       assert.equal(entry.latchBaselineScale, 'local',
         'the reading that consumed the deferral is a local estimate');

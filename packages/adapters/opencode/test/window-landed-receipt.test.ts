@@ -64,7 +64,7 @@ async function seededMount(records: unknown[]) {
   return { mount, entry };
 }
 
-test('ISSUE-1325: a generate request rebuilt from raw rows keeps the removal and its receipt',
+test('a generate request rebuilt from raw rows keeps the removal and its receipt',
   async () => {
     const records: unknown[] = [];
     const { mount, entry } = await seededMount(records);
@@ -96,7 +96,7 @@ test('ISSUE-1325: a generate request rebuilt from raw rows keeps the removal and
     }
   });
 
-test('ISSUE-1325: repeated main requests rebuilt from raw rows keep the removal and its receipt',
+test('repeated main requests rebuilt from raw rows keep the removal and its receipt',
   async () => {
     const records: unknown[] = [];
     const { mount, entry } = await seededMount(records);

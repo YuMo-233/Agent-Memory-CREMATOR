@@ -64,7 +64,7 @@ const REASON_ROWS: readonly (readonly [string, DetailCode, string])[] = [
   ["answer-not-an-object", "answer-not-an-object", "the answer was not one JSON object"],
 ];
 
-test("a verbatim echo of the correction example never answers a refused row (ISSUE-326)", () => {
+test("a verbatim echo of the correction example never answers a refused row", () => {
   const message = pruneCorrectionMessage({
     refused: [ROW_3, ROW_5], totalRows: 5,
     reasons: [{ index: 3, code: "duplicate-index" }, { index: 5, code: "missing-index" }],
@@ -86,7 +86,7 @@ test("a verbatim echo of the correction example never answers a refused row (ISS
     "the static example ships when no refused row carries its indices");
 });
 
-test("the nokeepall correction speaks the table's line-per-row grammar (ISSUE-508 F3)", () => {
+test("the nokeepall correction speaks the table's line-per-row grammar", () => {
   const message = pruneCorrectionMessage({
     refused: [ROW_3, ROW_5], totalRows: 5,
     reasons: [{ index: 3, code: "missing-index" }, { index: 5, code: "duplicate-index" }],
@@ -106,7 +106,7 @@ test("the nokeepall correction speaks the table's line-per-row grammar (ISSUE-50
   assert.equal(message.includes(PRUNE_ASK_NOKEEPALL_FINAL_LINE), false);
 });
 
-test("the finer line codes reach the correction's reason clause (ISSUE-508 F4)", () => {
+test("the finer line codes reach the correction's reason clause", () => {
   const message = pruneCorrectionMessage({
     refused: [ROW_3], totalRows: 5,
     reasons: [{ index: 3, code: "malformed-row", detail: "summary-too-long" }],

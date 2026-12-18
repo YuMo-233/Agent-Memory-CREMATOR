@@ -187,7 +187,7 @@ test('effective numbers follow policy > config > defaults', () => {
   assert.equal(disabled.enabled, false);
 });
 
-test('ISSUE-998: the effective T2/T3 readouts are the latch lines for a stored share', () => {
+test('the effective T2/T3 readouts are the latch lines for a stored share', () => {
   const policy = { t2PostPassRatio: 0.58, tierLineRatio: 0.28 };
   const effective = effectiveSessionPolicy(policy, 200_000, TIERED);
   const latch = new PruneWindowTrigger(200_000, 100_000,
@@ -206,17 +206,17 @@ test('ISSUE-998: the effective T2/T3 readouts are the latch lines for a stored s
   assert.equal(stored.t3Tokens, 134_464, '0.67232 of 200,000 is exactly 134,464');
 });
 
-test('the tier-1 bar stands on a small window; the line does not clamp it (ADR-0112)', () => {
+test('the tier-1 bar stands on a small window; the line does not clamp it', () => {
   const small = effectiveSessionPolicy({}, 128_000, TIERED);
   assert.equal(small.t1Tokens, 100_000, 'the configured 100,000 bar stands');
   assert.equal(small.t1TriggerRatio, 0.78125);
 
   const highPolicy = effectiveSessionPolicy({ t1TriggerRatio: 0.9 }, 128_000, TIERED);
-  assert.equal(highPolicy.t1Tokens, 115_200, 'ADR-0112: a policy ratio above the line stands');
+  assert.equal(highPolicy.t1Tokens, 115_200, 'a policy ratio above the line stands');
   assert.equal(highPolicy.t1TriggerRatio, 0.9);
 
   const highBar = effectiveSessionPolicy({ pruneThresholdTokens: 150_000 }, 128_000, TIERED);
-  assert.equal(highBar.t1Tokens, 150_000, 'ADR-0112: a policy bar above the line stands');
+  assert.equal(highBar.t1Tokens, 150_000, 'a policy bar above the line stands');
   assert.equal(highBar.t1TriggerRatio, 1.171875);
 
   const large = effectiveSessionPolicy({}, 400_000, TIERED);
@@ -312,7 +312,7 @@ test('applying a policy changes the bar but never the latch counters', () => {
   assert.equal(trigger.autoEnabled, true);
 });
 
-test('policy ratios move the 45% queue line and the ADR-0097 tier-1 bar', () => {
+test('policy ratios move the 45% queue line and the tier-1 bar', () => {
   const under = new PruneWindowTrigger(100_000, 10_000, DEFAULT_TIERED_COMPACTION);
   under.applySessionPolicy({
     enabled: true, t1Tokens: 10_000, t2PostPassRatio: 0.2, tierLineRatio: 0.9,
@@ -348,7 +348,7 @@ test('policy ratios move the 45% queue line and the ADR-0097 tier-1 bar', () => 
 
 });
 
-test('ADR-0129: a reading at the 50% tier line arms no queue; a pass result over the line does', () => {
+test('a reading at the 50% tier line arms no queue; a pass result over the line does', () => {
   const small = new PruneWindowTrigger(128_000, 100_000, DEFAULT_TIERED_COMPACTION);
   small.applySessionPolicy({
     enabled: true, t1Tokens: null, t2PostPassRatio: null, tierLineRatio: 0.5,
@@ -371,7 +371,7 @@ test('ADR-0129: a reading at the 50% tier line arms no queue; a pass result over
   assert.equal(armed.tierTwoQueued, true, 'the pass result over the line arms the fold');
 });
 
-test('ADR-0129: a reading at the 70% tier line under the bar arms no queue', () => {
+test('a reading at the 70% tier line under the bar arms no queue', () => {
   const defaultLine = new PruneWindowTrigger(128_000, 100_000, DEFAULT_TIERED_COMPACTION);
   defaultLine.applySessionPolicy({
     enabled: true, t1Tokens: null, t2PostPassRatio: null, tierLineRatio: 0.7,
@@ -395,7 +395,7 @@ test('a window change recomputes a ratio bar without wiping counters', () => {
   assert.deepEqual(trigger.snapshot(), before);
 });
 
-test('ADR-0111 / ISSUE-1379: stored policy ratios floor at 10 percent, and a stale one resets alone', (t) => {
+test('stored policy ratios floor at 10 percent, and a stale one resets alone', (t) => {
   assert.deepEqual(validateSessionPolicy({ t2PostPassRatio: 0.4, tierLineRatio: 0.4 }),
     { t2PostPassRatio: 0.4, tierLineRatio: 0.4 });
   assert.deepEqual(validateSessionPolicy({ t2PostPassRatio: 0.1, tierLineRatio: 0.1 }),
@@ -420,7 +420,7 @@ test('ADR-0111 / ISSUE-1379: stored policy ratios floor at 10 percent, and a sta
   assert.match(stale.resets[0]?.message ?? '', /below 10%/u);
 });
 
-test('ISSUE-1379 / S-4: a window change resets only the values that no longer fit', () => {
+test('a window change resets only the values that no longer fit', () => {
   const kept = repairSessionPolicyForWindow({
     t1TriggerRatio: 0.35, t2PostPassRatio: 0.4, tierLineRatio: 0.6,
     stopAutoTriggerNearCompaction: false, pruneThresholdTokens: 300_000,
@@ -445,7 +445,7 @@ test('ISSUE-1379 / S-4: a window change resets only the values that no longer fi
 });
 
 
-test('ISSUE-1399: a session bar above the window is refused at the boundary too', () => {
+test('a session bar above the window is refused at the boundary too', () => {
   const refused: Array<{ source: string; message: string }> = [];
   const overrides = triggerOverridesOf({ pruneThresholdTokens: 300_000 }, 200_000,
     { t1TriggerRatio: 0.25 }, null,

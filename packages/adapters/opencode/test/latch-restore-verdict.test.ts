@@ -24,7 +24,7 @@ function cleanup(dir: string): void {
   }
 }
 
-test('ISSUE-1424: a durable record keeps the reason a tier-1 pass is pending', () => {
+test('a durable record keeps the reason a tier-1 pass is pending', () => {
   const dir = scratch();
   const root = join(dir, 'store');
   try {
@@ -137,7 +137,7 @@ async function readRestart(
   }
 }
 
-test('ISSUE-1441: a restarted baseline whose window changed is re-armed', async () => {
+test('a restarted baseline whose window changed is re-armed', async () => {
   const dir = scratch();
   try {
     const run = await readRestart(join(dir, 'changed'), 'ses_restart_1441_changed',
@@ -164,7 +164,7 @@ test('ISSUE-1441: a restarted baseline whose window changed is re-armed', async 
   }
 });
 
-test('ISSUE-1441: an unchanged-window restart keeps the baseline and fires', async () => {
+test('an unchanged-window restart keeps the baseline and fires', async () => {
   const dir = scratch();
   try {
     const run = await readRestart(join(dir, 'same'), 'ses_restart_1441_same',
@@ -178,7 +178,7 @@ test('ISSUE-1441: an unchanged-window restart keeps the baseline and fires', asy
   }
 });
 
-test('ISSUE-1441: a record written before the window pair still restores', () => {
+test('a record written before the window pair still restores', () => {
   const dir = scratch();
   try {
     const target = sessionStorage(resolveStorage({ crematorStorageRoot: dir }), 'ses_legacy_1441');
@@ -199,7 +199,7 @@ test('ISSUE-1441: a record written before the window pair still restores', () =>
   }
 });
 
-test('ISSUE-1441: a windowless boundary keeps the stamp for the first windowed one', async () => {
+test('a windowless boundary keeps the stamp for the first windowed one', async () => {
   const dir = scratch();
   try {
     const id = 'ses_restart_1441_windowless';
@@ -251,7 +251,7 @@ test('ISSUE-1441: a windowless boundary keeps the stamp for the first windowed o
   }
 });
 
-test('ISSUE-1441: a trigger the latch refuses seeds no stamp', async (t) => {
+test('a trigger the latch refuses seeds no stamp', async (t) => {
   const dir = scratch();
   try {
     const id = 'ses_restart_1441_refused';

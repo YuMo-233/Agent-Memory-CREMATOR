@@ -13,10 +13,10 @@ import { dispatchOrdered, emitIssueUsage, follow, issueOversizedTieredLlm, order
   from './support/ordered-mount.js';
 
 async function issue1174CCase(): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1174-c-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-t3-retained-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1174-c', ROUTE);
+  const session = fakeSession('session-t3-retained', ROUTE);
   const target = resolveSessionStorage(root, session.id);
   const trace = (): string => journal.map(record => record.kind).join(',');
   writePruneRound(target, 1, () => {}, session.id, withTriggerScale({
@@ -141,9 +141,9 @@ async function issue1174CCase(): Promise<void> {
       `the host point is behind, so the stop line does not stand the fire down `
       + `(journal: ${trace()})`);
     assert.equal(boundary['t2Queued'], false,
-      `the 190,000 reading arms no queue (ADR-0129 decision 3, journal: ${trace()})`);
+      `the 190,000 reading arms no queue (journal: ${trace()})`);
     assert.equal(boundary['t2Armed'], undefined,
-      'the row names no arm: ADR-0129 retired the at-line arm');
+      'the row names no arm: the at-line arm was retired');
     const hijack = beforeBase.filter(record => record.kind === 'tier-hijack');
     assert.equal(hijack.length, 2,
       `the point runs the fold and then the tier 3 (journal: ${trace()})`);
@@ -155,7 +155,7 @@ async function issue1174CCase(): Promise<void> {
       'the fold row prices the kept surface at 135,683 tokens');
     assert.ok(Number(hijack[0]?.['postFoldTokens']) > 80_001,
       'the priced projection is over the 40% line (80,001): the retired dry test '
-      + 'would have skipped the fold, and ADR-0129 writes it');
+      + 'would have skipped the fold, and writes it');
     const fold = beforeBase.filter(record => record.kind === 't2-folded').at(-1);
     assert.ok(fold !== undefined, `the fold row is journaled (journal: ${trace()})`);
     assert.equal(fold['foldCount'], 729_818,
@@ -163,7 +163,7 @@ async function issue1174CCase(): Promise<void> {
     assert.equal(fold['foldCountVerdict'], 'over',
       'the count is over the 160,001 line by more than the 16,000 band');
     assert.equal(fold['tier3Decision'], 'runs-in-hijack',
-      'ADR-0129 decision 5: the count buys the tier 3 in the same hijack');
+      'the count buys the tier 3 in the same hijack');
     assert.equal(hijack[1]?.['reading'], 729_818,
       'the tier-3 hijack reads the count, not the priced projection');
     assert.equal(hijack[1]?.['decision'], 'run-t3',
@@ -216,7 +216,7 @@ async function issue1174CCase(): Promise<void> {
       `the splice prices the post reading at ${String(post)} tokens`);
     assert.ok(post >= 160_001,
       `the post-T3 reading ${String(post)} is still over the tier-3 share (160,001), `
-      + 'which is what arms the host compaction (ADR-0126 decision 3)');
+      + 'which is what arms the host compaction');
     const replacementEvent = session.eventAt?.(replacementSeq);
     assert.ok(replacementEvent !== undefined, 'the replacement row is on the session log');
     const replacementData = replacementEvent.data as Record<string, unknown>;
@@ -311,7 +311,7 @@ async function issue1174CCase(): Promise<void> {
   }
 }
 
-test('ISSUE-1174 C: an oversized T3 retained prefix allows exactly one native compaction after the ladder',
+test('C: an oversized T3 retained prefix allows exactly one native compaction after the ladder',
   async () => {
     await issue1174CCase();
   });

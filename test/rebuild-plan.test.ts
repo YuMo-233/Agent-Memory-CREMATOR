@@ -377,7 +377,7 @@ test('a visible node the surface does not show refuses as unsupported-node', () 
   assert.equal(outcome.reason, 'unsupported-node');
 });
 
-test('ISSUE-845: a message whose every block is the forgotten reasoning gets no copy', () => {
+test('a message whose every block is the forgotten reasoning gets no copy', () => {
   const nodes: RebuildNode[] = [
     { type: 'system/message', seq: 1, visible: true, contentBlocks: 1 },
     { type: 'user/message', seq: 2, visible: true, contentBlocks: 1 },

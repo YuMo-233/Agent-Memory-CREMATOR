@@ -545,7 +545,7 @@ test('evaluateAndApplyTierBoundary is inert when windowTokens is null and refuse
   }
 });
 
-test('the tier-1 bar is not clamped to the 70% line on a small window (ADR-0112)', async () => {
+test('the tier-1 bar is not clamped to the 70% line on a small window', async () => {
   const messages = makeShrinkableConversation(4, 2);
   const tiers: DurableTierState = { ...emptyTierState(), liveRevision: 'rev_1' };
   const trigger = new PruneWindowTrigger(128_000, 100_000, TEST_TIERED);
@@ -842,7 +842,7 @@ test('at the 70% line with a bar below it the ladder stands down while the host 
 });
 
 
-test('ADR-0129: an at-line reading with no queue arms nothing and writes nothing',
+test('an at-line reading with no queue arms nothing and writes nothing',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const localEstimate = estimateMessagesTokens(messages);
@@ -893,7 +893,7 @@ test('ADR-0129: an at-line reading with no queue arms nothing and writes nothing
     assert.equal(row.fields['estimatedTokens'], reading);
   });
 
-test('ADR-0129: a repeat at the same depth writes nothing and arms no queue', async () => {
+test('a repeat at the same depth writes nothing and arms no queue', async () => {
   const messages = makeShrinkableConversation(4, 2);
   const trigger = new PruneWindowTrigger(
     WINDOW_TOKENS, TEST_TIERED.pruneThresholdTokens, TEST_TIERED,
@@ -936,7 +936,7 @@ test('ADR-0129: a repeat at the same depth writes nothing and arms no queue', as
   assert.equal(trigger.tierTwoQueued, false, 'and the fire arms nothing by itself');
 });
 
-test('ADR-0129: a restart restores the stored queue without re-arming it', async () => {
+test('a restart restores the stored queue without re-arming it', async () => {
   const messages = makeShrinkableConversation(4, 2);
   const stored: DurableTierState = {
     ...emptyTierState(),
@@ -983,7 +983,7 @@ test('ADR-0129: a restart restores the stored queue without re-arming it', async
     'the restored queue is spendable by the compaction hook');
 });
 
-test('ISSUE-1358: a held reading under the tier line journals the hold, not stood-down',
+test('a held reading under the tier line journals the hold, not stood-down',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = primedTrigger({
@@ -1019,7 +1019,7 @@ test('ISSUE-1358: a held reading under the tier line journals the hold, not stoo
     assert.equal(persisted.length, 0, 'a stand-down under the hold writes nothing');
   });
 
-test('ISSUE-1171: a restart keeps the below-bar excursion that arms the next at-line reading',
+test('a restart keeps the below-bar excursion that arms the next at-line reading',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = primedTrigger({
@@ -1057,7 +1057,7 @@ test('ISSUE-1171: a restart keeps the below-bar excursion that arms the next at-
     const excursion = persisted[0];
     assert.equal(excursion?.trigger.belowSinceFire, true, 'the excursion is stored');
     assert.equal(excursion?.trigger.lastFireUsage, 100,
-      'ADR-0121: the below-bar reading is the low point, so it is the baseline now');
+      'the below-bar reading is the low point, so it is the baseline now');
     assert.equal(excursion?.trigger.t2Queued, false, 'the excursion arms nothing yet');
     await observe(100);
     assert.equal(persisted.length, 1, 'a repeated below-bar reading writes nothing');
@@ -1129,7 +1129,7 @@ function assertWireRow(row: JournalRecord | undefined, reading: number): void {
     'the local estimate differs from the host count, so the wire scale is load-bearing');
 }
 
-test('ISSUE-1436: a 200k 65% -> 80% jump fires at the host point',
+test('a 200k 65% -> 80% jump fires at the host point',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = primedTrigger({
@@ -1185,7 +1185,7 @@ test('ISSUE-1436: a 200k 65% -> 80% jump fires at the host point',
     assert.equal(persisted.length, 1, 'the fire is persisted');
   });
 
-test('ISSUE-1436: a 400k 320,000 reading at the host point queues for the armed fold',
+test('a 400k 320,000 reading at the host point queues for the armed fold',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = new PruneWindowTrigger(
@@ -1223,19 +1223,19 @@ test('ISSUE-1436: a 400k 320,000 reading at the host point queues for the armed 
     assert.equal(row?.fields['tierReason'], 'queued-tier-2',
       'the host point is behind, so the queue holds the fire');
     assert.equal(row?.fields['t2Queued'], true,
-      'the fold\'s own result at 218,080 is over the 45% line, so the queue stands (ADR-0129 decision 5)');
+      'the fold\'s own result at 218,080 is over the 45% line, so the queue stands');
     assert.equal(trigger.tierTwoQueued, true);
     assert.equal(trigger.snapshot().lastFireUsage, 218_080,
       'the fold\'s result is the baseline; the 320,000 reading is not consumed');
     assert.equal(trigger.tierState.t1Count, 0);
     assert.equal(trigger.tierState.t1Failed45, false);
     assert.equal(persisted.length, 1,
-      'the owed summary and the consumed baseline are durable (ISSUE-336)');
+      'the owed summary and the consumed baseline are durable');
     assert.equal(persisted[0]?.trigger.t3Pending, true,
       'a restart still owes the summary the fold bought');
   });
 
-test('ISSUE-1355: a fold at or under the line owes no summary', async () => {
+test('a fold at or under the line owes no summary', async () => {
   const messages = makeShrinkableConversation(4, 2);
   const trigger = new PruneWindowTrigger(
     400_000, TEST_TIERED.pruneThresholdTokens, TEST_TIERED);
@@ -1261,7 +1261,7 @@ test('ISSUE-1355: a fold at or under the line owes no summary', async () => {
   }
 });
 
-test('ISSUE-1355: the summary a fold owes is spent once', async () => {
+test('the summary a fold owes is spent once', async () => {
   const messages = makeShrinkableConversation(4, 2);
   const trigger = new PruneWindowTrigger(
     400_000, TEST_TIERED.pruneThresholdTokens, TEST_TIERED);
@@ -1280,7 +1280,7 @@ test('ISSUE-1355: the summary a fold owes is spent once', async () => {
     'and the ordinary growth fire runs free of a debt that was already spent');
 });
 
-test('ADR-0129: a cold or pass pending baseline at 140,000 arms nothing and writes nothing',
+test('a cold or pass pending baseline at 140,000 arms nothing and writes nothing',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     for (const seam of ['cold', 'pass'] as const) {
@@ -1317,7 +1317,7 @@ test('ADR-0129: a cold or pass pending baseline at 140,000 arms nothing and writ
       assert.equal(trigger.snapshot().baselinePending, false,
         `${seam}: the pending baseline is consumed by this observation`);
       assert.equal(persisted.length, 1,
-        `${seam}: the consumed pending baseline is durable (ISSUE-336)`);
+        `${seam}: the consumed pending baseline is durable`);
       assert.equal(persisted[0]?.trigger.t2Queued, false,
         `${seam}: and it arms no queue`);
       assert.equal(persisted[0]?.trigger.lastFireUsage, 140_000);
@@ -1342,7 +1342,7 @@ test('ADR-0129: a cold or pass pending baseline at 140,000 arms nothing and writ
     }
   });
 
-test('ISSUE-1436: a fire over the stop line re-arms only on a bar of new growth',
+test('a fire over the stop line re-arms only on a bar of new growth',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = primedTrigger({
@@ -1391,7 +1391,7 @@ test('ISSUE-1436: a fire over the stop line re-arms only on a bar of new growth'
     assert.equal(persisted.length, 1, 'a same-depth retry writes nothing');
   });
 
-test('ADR-0126: a bar-is-line tier-1 fire needs one bar of growth above the baseline',
+test('a bar-is-line tier-1 fire needs one bar of growth above the baseline',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const barAtLine: TieredCompactionConfig = {
@@ -1462,7 +1462,7 @@ test('ADR-0126: a bar-is-line tier-1 fire needs one bar of growth above the base
   });
 
 
-test('ADR-0104: a 200k host row re-bases a locally tagged baseline instead of firing',
+test('a 200k host row re-bases a locally tagged baseline instead of firing',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const localEstimate = estimateMessagesTokens(messages);
@@ -1523,7 +1523,7 @@ test('ADR-0104: a 200k host row re-bases a locally tagged baseline instead of fi
     assert.equal(persisted[0]?.trigger.lastFireUsage, 144_000);
   });
 
-test('ADR-0104: a 400k host row re-bases a locally tagged baseline instead of firing',
+test('a 400k host row re-bases a locally tagged baseline instead of firing',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const localEstimate = estimateMessagesTokens(messages);
@@ -1584,7 +1584,7 @@ test('ADR-0104: a 400k host row re-bases a locally tagged baseline instead of fi
     assert.equal(persisted[0]?.baselineScale, 'host');
   });
 
-test('ISSUE-1351: a host row re-bases a local baseline upward below the line',
+test('a host row re-bases a local baseline upward below the line',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const localEstimate = estimateMessagesTokens(messages);
@@ -1632,7 +1632,7 @@ test('ISSUE-1351: a host row re-bases a local baseline upward below the line',
     assert.equal(persisted[0]?.baselineScale, 'host');
   });
 
-test('ISSUE-1436: an untagged or host-tagged baseline fires at the 144,000 host row',
+test('an untagged or host-tagged baseline fires at the 144,000 host row',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const { baselineScale: _absent, ...untagged } = emptyTierState();
@@ -1751,7 +1751,7 @@ test('Stale-row guard: a stale wire row is a local reading and teaches no ratio'
     assert.equal(row.fields['rebased'], false);
   });
 
-test('ADR-0104: a local reading after a host baseline is still observed',
+test('a local reading after a host baseline is still observed',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const localEstimate = estimateMessagesTokens(messages);
@@ -1804,7 +1804,7 @@ test('ADR-0104: a local reading after a host baseline is still observed',
     assert.equal(persisted[0]?.baselineScale, 'host', 'the persisted tag is unchanged');
   });
 
-test('ISSUE-1407: the menu draws the stand-down instead of a fire number', () => {
+test('the menu draws the stand-down instead of a fire number', () => {
   const mount = Object.freeze({
     enabled: true, pruneThresholdTokens: 40_000, t2PostPassRatio: 0.4, tierLineRatio: 0.4,
   });
@@ -1841,7 +1841,7 @@ test('ISSUE-1407: the menu draws the stand-down instead of a fire number', () =>
   assert.equal(armed.foldAtTokens, 160_000, 'and names that point');
 });
 
-test('ISSUE-1419: the menu names the fire core will make, capped under the stop line', () => {
+test('the menu names the fire core will make, capped under the stop line', () => {
   const mount = Object.freeze({
     enabled: true, pruneThresholdTokens: 40_000, t2PostPassRatio: 0.4, tierLineRatio: 0.4,
   });
@@ -1876,7 +1876,7 @@ test('ISSUE-1419: the menu names the fire core will make, capped under the stop 
     }
   }
 });
-test('ISSUE-1407: the re-base pends a baseline without releasing the fold a pass armed', async () => {
+test('the re-base pends a baseline without releasing the fold a pass armed', async () => {
   const ladder = Object.freeze({
     ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.4, tierLineRatio: 0.4, keepReasoningTurns: 2,
   });
@@ -1909,7 +1909,7 @@ test('ISSUE-1407: the re-base pends a baseline without releasing the fold a pass
 
 
 test(
-  'ISSUE-1426: the row that follows a pass through a stale wire row arms no hold',
+  'the row that follows a pass through a stale wire row arms no hold',
   async () => {
     const messages = makeShrinkableConversation(4, 2);
     const trigger = new PruneWindowTrigger(
@@ -1966,7 +1966,7 @@ test(
 
 runSuite('packages/adapters/opencode/test/tier-ladder.test.ts');
 
-test('ADR-0129: the armed fold holds the request-time tier-1 crossing, and off fires it', async () => {
+test('the armed fold holds the request-time tier-1 crossing, and off fires it', async () => {
   const ladder = Object.freeze({
     ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.4, tierLineRatio: 0.4, keepReasoningTurns: 2,
   });
@@ -2027,7 +2027,7 @@ test('ADR-0129: the armed fold holds the request-time tier-1 crossing, and off f
   assert.equal(free.tierTwoQueued, false, 'and no fold is queued');
 });
 
-test('ADR-0129: the view names the fold and the point it runs at, on and off', () => {
+test('the view names the fold and the point it runs at, on and off', () => {
   const mount = Object.freeze({
     enabled: true, pruneThresholdTokens: 40_000, t2PostPassRatio: 0.4, tierLineRatio: 0.4,
   });
@@ -2059,7 +2059,7 @@ test('ADR-0129: the view names the fold and the point it runs at, on and off', (
   assert.equal(idle.foldAtTokens, undefined);
 });
 
-test('ISSUE-1339: stored tier shares land on their exact token in the opencode mirror', () => {
+test('stored tier shares land on their exact token in the opencode mirror', () => {
   const mount = Object.freeze({
     enabled: true, pruneThresholdTokens: 40_000, t2PostPassRatio: 0.4, tierLineRatio: 0.4,
   });

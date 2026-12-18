@@ -250,7 +250,7 @@ const PARITY_ROWS: readonly { readonly name: string; readonly body: unknown;
   { name: "a trailer with no pairs", body: ["only a summary"], code: "empty-ranges" },
 ];
 
-test("a partial wire verdict reads forgotten canonically and summary as its alias (ISSUE-525)", () => {
+test("a partial wire verdict reads forgotten canonically and summary as its alias", () => {
   const canonical = parseWireVerdict(
     { keeplines: [[1, 2]], forgotten: "the stale log lines" }, stamp);
   assert.deepEqual(canonical, {

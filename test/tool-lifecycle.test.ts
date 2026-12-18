@@ -56,7 +56,7 @@ function tick(ms = 25): Promise<void> {
 
 type Line = { kind: string; [field: string]: unknown };
 
-test('ISSUE-454: a mount with no tools service names the absent outcome', async () => {
+test('a mount with no tools service names the absent outcome', async () => {
   const lines: Line[] = [];
   const plugin = createRacoonsPlugin({ journal: (record) => lines.push(record),
     storage: { databasePath: ':memory:' } });
@@ -77,7 +77,7 @@ test('ISSUE-454: a mount with no tools service names the absent outcome', async 
     'the apply completed and journaled its mounted line');
 });
 
-test('ISSUE-454: a successful registration is distinguishable from an absent service', async () => {
+test('a successful registration is distinguishable from an absent service', async () => {
   const lines: Line[] = [];
   const registered: string[] = [];
   const injected: string[][] = [];
@@ -112,7 +112,7 @@ test('ISSUE-454: a successful registration is distinguishable from an absent ser
     'a successful registration writes no error line');
 });
 
-test('ISSUE-1450: tools register when the optional service becomes available', async () => {
+test('tools register when the optional service becomes available', async () => {
   const lines: Line[] = [];
   const toolCallbacks: ((ctx: DshMountContext) => unknown)[] = [];
   const registered: string[] = [];
@@ -163,7 +163,7 @@ test('ISSUE-1450: tools register when the optional service becomes available', a
     'Cordis removes the registrations in reverse order');
 });
 
-test('ISSUE-443: a refusing tool host is a named, fail-open mount', async () => {
+test('a refusing tool host is a named, fail-open mount', async () => {
   const lines: Line[] = [];
   const warnings: string[] = [];
   const registered: string[] = [];
@@ -199,7 +199,7 @@ test('ISSUE-443: a refusing tool host is a named, fail-open mount', async () => 
     'the apply completed and journaled its mounted line');
 });
 
-test('ISSUE-435: endSession drains an in-flight recall before closing the ledger', async () => {
+test('endSession drains an in-flight recall before closing the ledger', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -245,7 +245,7 @@ test('ISSUE-435: endSession drains an in-flight recall before closing the ledger
   }
 });
 
-test('ISSUE-435: close() drains an in-flight forget before closing the ledger', async () => {
+test('close drains an in-flight forget before closing the ledger', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -284,7 +284,7 @@ test('ISSUE-435: close() drains an in-flight forget before closing the ledger', 
     'close() is a shutdown: no end-of-session eviction is claimed before the tool settled');
 });
 
-test('ISSUE-435: a tool call after release refuses by name', async () => {
+test('a tool call after release refuses by name', async () => {
   const lines: Line[] = [];
   const tools = new Map<string, { execute(args: unknown): Promise<unknown> }>();
   const toolHost = {
@@ -338,7 +338,7 @@ test('ISSUE-435: a tool call after release refuses by name', async () => {
   }
 });
 
-test('ISSUE-984: a detached end whose release throws is logged, not left unhandled', async () => {
+test('a detached end whose release throws is logged, not left unhandled', async () => {
   const warnings: string[] = [];
   const mount = createRacoonsMount({
     config: resolvePluginConfig({}), storage: resolveStorage(undefined),

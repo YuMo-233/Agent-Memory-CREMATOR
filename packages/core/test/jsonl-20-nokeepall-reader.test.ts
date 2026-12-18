@@ -124,7 +124,7 @@ test("the action key reads in any case or number; keepall and forgetlines stay o
   { action: "keepall" });
 });
 
-test("forgotten reads canonically and summary is its alias (ISSUE-525)", () => {
+test("forgotten reads canonically and summary is its alias", () => {
   const counts = new Map([[1, 4]]);
   const canonical = rowOf('{"1":{"keeplines":[[2,3]],"forgotten":"the stale log lines"}}', counts);
   assert.deepEqual(answerOf(canonical), {

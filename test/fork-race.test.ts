@@ -125,7 +125,7 @@ async function flush(): Promise<void> {
   }
 }
 
-test('ISSUE-1263: a boundary overlapping a running pass starts none', async () => {
+test('a boundary overlapping a running pass starts none', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-race-'));
   const journal: JournalLine[] = [];
   const session = fakeSession(SESSION);
@@ -193,7 +193,7 @@ async function busyRefusalJournaled(journal: JournalLine[], ms = 10_000): Promis
   }
 }
 
-test('ISSUE-1266: a command reaching a skipped boundary is answered busy at once', async () => {
+test('a command reaching a skipped boundary is answered busy at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-command-busy-'));
   const journal: JournalLine[] = [];
   const session = fakeSession(SESSION);

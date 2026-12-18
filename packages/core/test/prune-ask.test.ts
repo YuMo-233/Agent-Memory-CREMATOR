@@ -74,7 +74,7 @@ function eachRow(cases: readonly RowCase[]): void {
 }
 
 
-test("an inverted lineRange is fail-open under nokeepall: [0 lines] and the row keeps (ISSUE-334)", () => {
+test("an inverted lineRange is fail-open under nokeepall: [0 lines] and the row keeps", () => {
   const rows = rowsOf([nodeOf("a", "one\ntwo\nthree\n")]);
   const base = rows[0]!;
   const inverted = [{
@@ -207,8 +207,8 @@ test("the builder asks the whole queue: past twelve rows in one table, a huge ro
 });
 
 
-test("a one-line body's row ships two quotes of line 1 and [1 line] (ADR-0080)", () => {
-  const json = '{"id":41,"path":"/var/log/app/ingest.jsonl","bytes":148000,"status":"ok"}';
+test("a one-line body's row ships two quotes of line 1 and [1 line]", () => {
+  const json = JSON.stringify({ id: 41, path: 'var/log/app/ingest.jsonl', bytes: 148000, status: 'ok' });
   const node = nodeOf("args", json, evidenceOf("other", null));
   const unit = new UnitTracker({ sessionId: SESSION, barBytes: 1 }).unitsFor(node)[0]!;
   const item = [{ node, unit, callFacts: { toolName: "arguments" } }];
@@ -217,7 +217,7 @@ test("a one-line body's row ships two quotes of line 1 and [1 line] (ADR-0080)",
   assert.equal(shipped, [
     PRUNE_ASK_TABLE_HEADING,
     "",
-    '1. [arguments] (call #1) — line 1 of 1 ends with "{"id":41,"path":"/var/"'
+    '1. [arguments] (call #1) — line 1 of 1 ends with "{"id":41,"path":"var/l"'
       + ' · line 1 of 1 ends with "log/app/ingest.jsonl","bytes":"',
   ].join("\n"), "row: the one-line row's bytes");
   const anchor = rows[0]!.anchor;
@@ -283,7 +283,7 @@ function reasoningNodeOf(
   };
 }
 
-test("a one-line body with fewer than two quotable shares is not tabled (ADR-0080, ADR-0042 D5)", () => {
+test("a one-line body with fewer than two quotable shares is not tabled", () => {
   const args = argumentsNodeOf("{}");
   const rows = buildPruneAskRows([{
     unit: new UnitTracker({ sessionId: SESSION, barBytes: 1 }).unitsFor(args)[0]!,

@@ -231,7 +231,7 @@ function tierLlm(answer: 'keepall' | 'empty'): {
 }
 
 
-test('ADR-0099/0129: a pass-armed tier 2 waits for the host hijack and is written there (R1, R2, R5)', async () => {
+test('a pass-armed tier 2 waits for the host hijack and is written there (R1, R2, R5)', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-queue-'));
   const records: RacoonsJournalRecord[] = [];
   let compactionCalls = 0;
@@ -347,7 +347,7 @@ test('ADR-0099/0129: a pass-armed tier 2 waits for the host hijack and is writte
   }
 });
 
-test('ISSUE-1038: a fallback hijack reading with no billed row keeps the local tag', async () => {
+test('a fallback hijack reading with no billed row keeps the local tag', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-splice-scale-local-'));
   const records: RacoonsJournalRecord[] = [];
   const llm: DshLlmService = {
@@ -403,7 +403,7 @@ test('ISSUE-1038: a fallback hijack reading with no billed row keeps the local t
   }
 });
 
-test('ISSUE-1177: a stale billed row does not suppress the fallback probe reading', async () => {
+test('a stale billed row does not suppress the fallback probe reading', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-stale-billed-'));
   const records: RacoonsJournalRecord[] = [];
   const probeReadings: number[] = [];
@@ -475,7 +475,7 @@ test('ISSUE-1177: a stale billed row does not suppress the fallback probe readin
     assert.equal(row?.['crossed'], false, 'the 80% estimate fires no tier 1');
     assert.equal(row?.['tierReason'], 'stood-down');
     assert.equal(row?.['t2Queued'], false,
-      'ADR-0129: the reading arms nothing; the stale 130,000 row decides nothing either');
+      'the reading arms nothing; the stale 130,000 row decides nothing either');
     assert.equal(entry.latchBaselineScale, 'host',
       'no arm consumed a baseline, so the scale the fixture set stands');
   } finally {
@@ -484,7 +484,7 @@ test('ISSUE-1177: a stale billed row does not suppress the fallback probe readin
   }
 });
 
-test('ISSUE-1181 D2: a thrown host probe is journaled on the boundary even when no hijack runs', async () => {
+test('D2: a thrown host probe is journaled on the boundary even when no hijack runs', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-probe-threw-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -552,7 +552,7 @@ test('ISSUE-1181 D2: a thrown host probe is journaled on the boundary even when 
   }
 });
 
-test('ISSUE-1181 minor4: a probe-raised observation is labeled by its probe source', async () => {
+test('minor4: a probe-raised observation is labeled by its probe source', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-probe-label-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -609,7 +609,7 @@ test('ISSUE-1181 minor4: a probe-raised observation is labeled by its probe sour
   }
 });
 
-test('ISSUE-1181 minor5: an odd window still draws an integer next-fire line', async () => {
+test('minor5: an odd window still draws an integer next-fire line', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-odd-window-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -643,7 +643,7 @@ test('ISSUE-1181 minor5: an odd window still draws an integer next-fire line', a
   }
 });
 
-test('ISSUE-1175: a DSH cold boundary consumes a below-bar first reading as its baseline', async () => {
+test('a DSH cold boundary consumes a below-bar first reading as its baseline', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-cold-baseline-'));
   const kit = tierLlm('keepall');
   kit.llm.resolveModelInfo = async () => ({
@@ -722,7 +722,7 @@ test('ISSUE-1175: a DSH cold boundary consumes a below-bar first reading as its 
   }
 });
 
-test('ISSUE-816: a completed pass drops its pre-pass billed row so the next boundary baselines the reduced surface',
+test('a completed pass drops its pre-pass billed row so the next boundary baselines the reduced surface',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-816-'));
     const records: RacoonsJournalRecord[] = [];
@@ -785,7 +785,7 @@ test('ISSUE-816: a completed pass drops its pre-pass billed row so the next boun
     }
   });
 
-test('ADR-0099/0129: the fold is written at the point, its count says under, and the reading billed after it buys tier 3 (R3)',
+test('the fold is written at the point, its count says under, and the reading billed after it buys tier 3 (R3)',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-drymiss-'));
     const records: RacoonsJournalRecord[] = [];
@@ -880,7 +880,7 @@ test('ADR-0099/0129: the fold is written at the point, its count says under, and
     }
   });
 
-test('ISSUE-997: a refused replacement names the landed summary row in the skip line', async () => {
+test('a refused replacement names the landed summary row in the skip line', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-orphan-'));
   const records: RacoonsJournalRecord[] = [];
   const config = resolvePluginConfig({
@@ -939,7 +939,7 @@ test('ISSUE-997: a refused replacement names the landed summary row in the skip 
   }
 });
 
-test('ADR-0129: the chain runs at the host compaction point with no queued tier 2', async () => {
+test('the chain runs at the host compaction point with no queued tier 2', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-r4-'));
   const records: RacoonsJournalRecord[] = [];
   let probeCalls = 0;
@@ -965,7 +965,7 @@ test('ADR-0129: the chain runs at the host compaction point with no queued tier 
     const entry = initial.entry;
     assert.equal(entry.pruneTrigger.tierTwoQueued, false, 'no hold stands: nothing armed it');
     assert.equal(probeCalls, 2,
-      'the pre-step probes once; the fold asks once more for its cross-check (ADR-0129 decision 5)');
+      'the pre-step probes once; the fold asks once more for its cross-check');
     const forced = records.find(r => r.kind === 'tier-hijack-t1');
     assert.ok(forced !== undefined, 'the forced tier-1 pass runs first');
     const hijack = records.find(r => r.kind === 'tier-hijack');
@@ -989,7 +989,7 @@ test('ADR-0129: the chain runs at the host compaction point with no queued tier 
   }
 });
 
-test('ADR-0129 decision 5: a fold whose count is over the tier-3 line by more than the band runs tier 3 inside the hijack', async () => {
+test('a fold whose count is over the tier-3 line by more than the band runs tier 3 inside the hijack', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-count-over-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -1044,7 +1044,7 @@ test('ADR-0129 decision 5: a fold whose count is over the tier-3 line by more th
   }
 });
 
-test('ADR-0099: an undetectable hijack point journals once and leaves the host to compact (R7)', async () => {
+test('an undetectable hijack point journals once and leaves the host to compact (R7)', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-r7-'));
   const records: RacoonsJournalRecord[] = [];
   const config = resolvePluginConfig({
@@ -1084,7 +1084,7 @@ test('ADR-0099: an undetectable hijack point journals once and leaves the host t
   }
 });
 
-test('ISSUE-895: an abort in the middle of the T3 stream stops the read', { timeout: 2_000 },
+test('an abort in the middle of the T3 stream stops the read', { timeout: 2_000 },
   async () => {
     let firstChunk!: () => void;
     const seen = new Promise<void>((resolve) => { firstChunk = resolve; });
@@ -1177,7 +1177,7 @@ async function hijackT3ThroughMount(options: {
   return records;
 }
 
-test('ISSUE-1327: tier 3 refuses a prefix whose rows it cannot project', { timeout: 3_000 }, async () => {
+test('tier 3 refuses a prefix whose rows it cannot project', { timeout: 3_000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-t3-missing-projection-'));
   try {
     const kit = tierLlm('keepall');
@@ -1206,7 +1206,7 @@ test('ISSUE-1327: tier 3 refuses a prefix whose rows it cannot project', { timeo
   }
 });
 
-test('ISSUE-1327: a missing request header is the existing no-fork-request skip', { timeout: 3_000 }, async () => {
+test('a missing request header is the existing no-fork-request skip', { timeout: 3_000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-t3-no-header-'));
   try {
     const kit = tierLlm('keepall');
@@ -1231,7 +1231,7 @@ test('ISSUE-1327: a missing request header is the existing no-fork-request skip'
   }
 });
 
-test('ISSUE-895: the mount\'s judgeTimeoutMs is the T3 deadline and fails the stream closed',
+test('the mount\'s judgeTimeoutMs is the T3 deadline and fails the stream closed',
   { timeout: 3_000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-t3-mount-deadline-'));
     try {
@@ -1252,7 +1252,7 @@ test('ISSUE-895: the mount\'s judgeTimeoutMs is the T3 deadline and fails the st
     }
   });
 
-test('ISSUE-895: the mount\'s judgeTimeoutMs 0 builds no T3 timer, so a slow stream completes',
+test('the mount\'s judgeTimeoutMs 0 builds no T3 timer, so a slow stream completes',
   { timeout: 3_000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-t3-mount-deadline-off-'));
     try {
@@ -1409,7 +1409,7 @@ test('a model switch recomputes a ratio bar against the new window', async () =>
   }
 });
 
-test('ISSUE-1120: a stored absolute bar arms the latch but is unread without a window',
+test('a stored absolute bar arms the latch but is unread without a window',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-policy-bar-no-window-'));
     const records: RacoonsJournalRecord[] = [];
@@ -1450,7 +1450,7 @@ test('ISSUE-1120: a stored absolute bar arms the latch but is unread without a w
     }
   });
 
-test('ISSUE-898: a T1 fire is on disk before the pass, so a restart does not fire it again',
+test('a T1 fire is on disk before the pass, so a restart does not fire it again',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-save-'));
     const records: RacoonsJournalRecord[] = [];
@@ -1517,7 +1517,7 @@ test('ISSUE-898: a T1 fire is on disk before the pass, so a restart does not fir
     }
   });
 
-test('ISSUE-1136: a below-bar excursion is on disk, so a restart fires the next crossing',
+test('a below-bar excursion is on disk, so a restart fires the next crossing',
   async () => {
     const seed = (session: MockSession) => {
       for (let t = 1; t <= 3; t += 1) session.appendTurn(t, 1, 'seed');
@@ -1607,7 +1607,7 @@ test('ISSUE-1136: a below-bar excursion is on disk, so a restart fires the next 
     }
   });
 
-test('ISSUE-1137: a resumed host-scale latch holds its queued tier 2 for the host row',
+test('a resumed host-scale latch holds its queued tier 2 for the host row',
   async () => {
     const seed = (session: MockSession) => {
       for (let t = 1; t <= 8; t += 1) session.appendTurn(t, 1, `seed${t}`, 80_000);
@@ -1708,7 +1708,7 @@ function hijackPointAt(reading: number): {
   return { found: true, reading, thresholdTokens: 100_000, windowTokens: 200_000, source: 'host' };
 }
 
-test('ADR-0100: the hijack runs a forced tier-1 pass first and folds on its post-pass reading (R1)',
+test('the hijack runs a forced tier-1 pass first and folds on its post-pass reading (R1)',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-first-'));
     const records: RacoonsJournalRecord[] = [];
@@ -1776,7 +1776,7 @@ test('ADR-0100: the hijack runs a forced tier-1 pass first and folds on its post
     }
   });
 
-test('ISSUE-1030: a `/cremate` marker step never runs the queued tier 2', async () => {
+test('a `/cremate` marker step never runs the queued tier 2', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-marker-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -1843,7 +1843,7 @@ test('ISSUE-1030: a `/cremate` marker step never runs the queued tier 2', async 
   }
 });
 
-test('ADR-0100: a forced tier-1 pass precedes tier 3 too, and tier 3 prices on its post-pass surface (R2)',
+test('a forced tier-1 pass precedes tier 3 too, and tier 3 prices on its post-pass surface (R2)',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-t3-'));
     const records: RacoonsJournalRecord[] = [];
@@ -1894,7 +1894,7 @@ test('ADR-0100: a forced tier-1 pass precedes tier 3 too, and tier 3 prices on i
       assert.equal(hijack['forcedT1'], true);
       assert.equal(hijack['reading'], 120_000, 'the fold prices the post-pass reading');
       assert.equal(hijack['decision'], 'write-t2',
-        'ADR-0129 decision 4: the fold is written at the point');
+        'the fold is written at the point');
       assert.equal(records.filter(r => r.kind === 't2-folded').length, 1,
         'the tier-2 replacement lands');
       assert.equal(kit.compactionAsks(), 0, 'tier 2 costs no model call');
@@ -1917,7 +1917,7 @@ test('ADR-0100: a forced tier-1 pass precedes tier 3 too, and tier 3 prices on i
     }
   });
 
-test('ADR-0100: a failed forced tier-1 pass leaves the hijack on the unpruned surface with the pre-pass reading (R3)',
+test('a failed forced tier-1 pass leaves the hijack on the unpruned surface with the pre-pass reading (R3)',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-failed-'));
     const records: RacoonsJournalRecord[] = [];
@@ -1978,7 +1978,7 @@ test('ADR-0100: a failed forced tier-1 pass leaves the hijack on the unpruned su
       assert.ok(hijack !== undefined, 'the hijack survives the failed pass');
       assert.equal(hijack['forcedT1'], true);
       assert.equal(hijack['reading'], 110_000,
-        'the pre-pass reading stands exactly as ADR-0099 decision 3 states');
+        'the pre-pass reading stands exactly as states');
       assert.equal(hijack['decision'], 'write-t2');
       assert.ok(records.some(r => r.kind === 't2-folded'));
       assert.equal(kit.compactionAsks(), 0);
@@ -1990,7 +1990,7 @@ test('ADR-0100: a failed forced tier-1 pass leaves the hijack on the unpruned su
     }
   });
 
-test('ADR-0129: a boundary under the host point runs no chain', async () => {
+test('a boundary under the host point runs no chain', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-none-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -2035,7 +2035,7 @@ test('ADR-0129: a boundary under the host point runs no chain', async () => {
   }
 });
 
-test('ADR-0100: T1 alone reaches 45% or less: no fold row, no T3, queue stays armed', async () => {
+test('T1 alone reaches 45% or less: no fold row, no T3, queue stays armed', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-t1-enough-'));
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
@@ -2157,7 +2157,7 @@ function journalSink(records: RacoonsJournalRecord[]) {
   };
 }
 
-test('ADR-0099 R-A: a hijack that returns at an unknown soft line leaves the spent queue durable',
+test('R-A: a hijack that returns at an unknown soft line leaves the spent queue durable',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-spent-early-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2216,7 +2216,7 @@ test('ADR-0099 R-A: a hijack that returns at an unknown soft line leaves the spe
     }
   });
 
-test('ADR-0099 R-A: a crash after the tier-3 rows land cannot re-hijack or pay again',
+test('R-A: a crash after the tier-3 rows land cannot re-hijack or pay again',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-spent-t3-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2310,7 +2310,7 @@ test('ADR-0099 R-A: a crash after the tier-3 rows land cannot re-hijack or pay a
     }
   });
 
-test('ADR-0099 R-A: an old stored file without the explicit field still restores the queue',
+test('R-A: an old stored file without the explicit field still restores the queue',
   () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-old-file-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2355,7 +2355,7 @@ test('ADR-0099 R-A: an old stored file without the explicit field still restores
     }
   });
 
-test('ISSUE-1390: every latch a write site can produce survives the round store', () => {
+test('every latch a write site can produce survives the round store', () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-roundtrip-'));
   const records: RacoonsJournalRecord[] = [];
   try {
@@ -2413,7 +2413,7 @@ test('ISSUE-1390: every latch a write site can produce survives the round store'
   }
 });
 
-test('ISSUE-1061: sameTriggerState tells a latch written at the other scale', () => {
+test('sameTriggerState tells a latch written at the other scale', () => {
   const state: PruneWindowTriggerState = {
     lastFireUsage: 95_000,
     belowSinceFire: false,
@@ -2472,7 +2472,7 @@ function lockTestMount(root: string, records: RacoonsJournalRecord[], probing:
   });
 }
 
-test('ADR-0099 R-B: a held host compaction lock stands the hijack down, and its end frees it',
+test('R-B: a held host compaction lock stands the hijack down, and its end frees it',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-lock-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2537,7 +2537,7 @@ function prunerTestMount(root: string, records: RacoonsJournalRecord[],
   });
 }
 
-test('ADR-0099 R-C: a host prune that reaches under the threshold stands the hijack down',
+test('R-C: a host prune that reaches under the threshold stands the hijack down',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-pruned-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2565,7 +2565,7 @@ test('ADR-0099 R-C: a host prune that reaches under the threshold stands the hij
     }
   });
 
-test('ADR-0099 R-C: a host prune that stays over the threshold lets the hijack proceed',
+test('R-C: a host prune that stays over the threshold lets the hijack proceed',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-pruned-over-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2589,7 +2589,7 @@ test('ADR-0099 R-C: a host prune that stays over the threshold lets the hijack p
     }
   });
 
-test('ISSUE-1457: a host pruner published after the mount is used at the hijack', async () => {
+test('a host pruner published after the mount is used at the hijack', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-pruner-late-'));
   const records: RacoonsJournalRecord[] = [];
   const pruned: string[] = [];
@@ -2633,7 +2633,7 @@ test('ISSUE-1457: a host pruner published after the mount is used at the hijack'
   }
 });
 
-test('ADR-0099 R3/R-D: the write rule admits floor(0.45 × W) and rejects one token more',
+test('R3/R-D: the write rule admits floor(0.45 × W) and rejects one token more',
   () => {
   const softLine = new PruneWindowTrigger(200_000, 100_000, HISTORIC_TIERED)
       .t2SoftLine;
@@ -2644,9 +2644,9 @@ test('ADR-0099 R3/R-D: the write rule admits floor(0.45 × W) and rejects one to
       'one token over the line writes no tier-2 row and runs tier 3');
   });
 
-test('ADR-0104/0126: the 200,000 host point caps nothing; the 134,464 row waits for growth and the pre-step arm at the line runs the pass and T3',
+test('the 200,000 host point caps nothing; the 134,464 row waits for growth and the pre-step arm at the line runs the pass and T3',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-adr0104-cap-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-cap-'));
     const records: RacoonsJournalRecord[] = [];
     const kit = tierLlm('keepall');
     let probeCalls = 0;
@@ -2671,7 +2671,7 @@ test('ADR-0104/0126: the 200,000 host point caps nothing; the 134,464 row waits 
       },
     });
     try {
-      const session = makeMockSession('sess-adr0104-cap');
+      const session = makeMockSession('sess-cap');
       for (let t = 1; t <= 20; t += 1) session.appendTurn(t, 1, `seed${t}`, 10_000);
       const initial = await mount.runStep(session, { turn: 21, step: 1 });
       const entry = initial.entry;
@@ -2719,7 +2719,7 @@ test('ADR-0104/0126: the 200,000 host point caps nothing; the 134,464 row waits 
         'a reading under baseline + bar waits, whatever the point says');
       assert.equal(row['t2Queued'], false, 'no tier-1 pass ran, so nothing is queued');
       assert.equal(kit.pruneAsks(), 1,
-        'ADR-0129 decision 4: the point runs the chain, one forced tier-1 pass');
+        'the point runs the chain, one forced tier-1 pass');
       const pointHijack = records.find(record => record['kind'] === 'tier-hijack');
       assert.ok(pointHijack !== undefined,
         'the point runs the chain whether or not a hold stands');
@@ -2754,7 +2754,7 @@ test('ADR-0104/0126: the 200,000 host point caps nothing; the 134,464 row waits 
   }
 );
 
-test('ADR-0105/0129: a first host row at the 134,464 point fires tier 1 and the point writes the fold',
+test('a first host row at the 134,464 point fires tier 1 and the point writes the fold',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-first-host-200k-'));
     const records: RacoonsJournalRecord[] = [];
@@ -2806,7 +2806,7 @@ test('ADR-0105/0129: a first host row at the 134,464 point fires tier 1 and the 
       const hijack = records.find(record => record['kind'] === 'tier-hijack');
       assert.ok(hijack !== undefined, 'the point runs the chain in this same step');
       assert.equal(hijack['decision'], 'write-t2',
-        'the fold is written at the point (ADR-0129 decision 4)');
+        'the fold is written at the point');
       assert.ok(records.indexOf(hostRow) < records.indexOf(hijack),
         'the boundary row, then the fold');
       assert.equal(records.filter(record => record['kind'] === 't2-fold-skipped').length, 0);
@@ -2852,9 +2852,9 @@ async function adr0104Policy(sessions: ReadonlyMap<string, RacoonsSessionEntry>,
   return await response.json() as Record<string, unknown>;
 }
 
-test('ADR-0104: a header maxTokens overrides the model default at a configured window',
+test('a header maxTokens overrides the model default at a configured window',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-adr0104-header-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-header-'));
     const kit = tierLlm('keepall');
     let modelInfoCalls = 0;
     kit.llm.resolveModelInfo = async () => {
@@ -2874,13 +2874,13 @@ test('ADR-0104: a header maxTokens overrides the model default at a configured w
       estimateMessage: hostEstimateMessage,
     });
     try {
-      const session = makeMockSession('sess-adr0104-header');
+      const session = makeMockSession('sess-header');
       session.requestHeader = () => ({
         config: { provider: 'mock', model: 'mock-model', maxTokens: 44_000 },
         tools: [{ name: 'read', description: 'Read a file' }],
       });
       for (let t = 1; t <= 20; t += 1) session.appendTurn(t, 1, `seed${t}`, 10_000);
-      const opened = await mount.sessionFor('sess-adr0104-header', session);
+      const opened = await mount.sessionFor('sess-header', session);
       assert.equal(modelInfoCalls, 1, 'the default ask goes out once at the open');
       assert.equal(opened.hostDefaultMaxTokens, 0, 'no value is invented at the open');
       await new Promise((done) => setTimeout(done, 20));
@@ -2897,7 +2897,7 @@ test('ADR-0104: a header maxTokens overrides the model default at a configured w
         'the panel receives the actual reply reserve behind the earlier dsh point');
       const effective = policy['effective'] as Record<string, unknown>;
       assert.equal(effective['t3Tokens'], 140_000,
-        'ADR-0112: the reported T3 is the 70% tier line');
+        'the reported T3 is the 70% tier line');
       assert.equal(effective['t3MaxPercent'], 99,
         'the reported ceiling is the range ceiling');
 
@@ -2918,9 +2918,9 @@ test('ADR-0104: a header maxTokens overrides the model default at a configured w
     }
   });
 
-test('ADR-0139: at a configured window the open, the step and the probe share one ask for the pair',
+test('at a configured window the open, the step and the probe share one ask for the pair',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-adr0139-one-ask-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-one-ask-'));
     const kit = tierLlm('keepall');
     let asks = 0;
     const held: { land: () => void } = { land: () => {} };
@@ -2943,7 +2943,7 @@ test('ADR-0139: at a configured window the open, the step and the probe share on
       estimateMessage: hostEstimateMessage,
     });
     try {
-      const session = makeMockSession('sess-adr0139-one-ask');
+      const session = makeMockSession('sess-one-ask');
       session.requestHeader = () => ({
         config: { provider: 'mock', model: 'mock-model' },
         tools: [{ name: 'read', description: 'Read a file' }],
@@ -2982,9 +2982,9 @@ test('ADR-0139: at a configured window the open, the step and the probe share on
     }
   });
 
-test('ADR-0104: a model switch re-resolves the default once and recomputes the cap',
+test('a model switch re-resolves the default once and recomputes the cap',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-adr0104-switch-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-switch-'));
     const kit = tierLlm('keepall');
     let currentModel = 'mock-model';
     let currentDefault = 8_192;
@@ -3006,13 +3006,13 @@ test('ADR-0104: a model switch re-resolves the default once and recomputes the c
       estimateMessage: hostEstimateMessage,
     });
     try {
-      const session = makeMockSession('sess-adr0104-switch');
+      const session = makeMockSession('sess-switch');
       session.requestHeader = () => ({
         config: { provider: 'mock', model: currentModel },
         tools: [{ name: 'read', description: 'Read a file' }],
       });
       for (let t = 1; t <= 20; t += 1) session.appendTurn(t, 1, `seed${t}`, 10_000);
-      const opened = await mount.sessionFor('sess-adr0104-switch', session);
+      const opened = await mount.sessionFor('sess-switch', session);
       assert.deepEqual(lookups, ['mock-model']);
       assert.equal(opened.triggerView().hostPointTokens, null,
         'no host point at the open, before the answer');
@@ -3039,7 +3039,7 @@ test('ADR-0104: a model switch re-resolves the default once and recomputes the c
       const policy = await adr0104Policy(mount.sessions, session.id, 200_000);
       const effective = policy['effective'] as Record<string, unknown>;
       assert.equal(effective['t3Tokens'], 140_000,
-        'ADR-0112: the T3 line is the 70% tier line in every model switch');
+        'the T3 line is the 70% tier line in every model switch');
       assert.equal(effective['t3MaxPercent'], 99,
         'the reported ceiling is the range ceiling');
 
@@ -3055,7 +3055,7 @@ test('ADR-0104: a model switch re-resolves the default once and recomputes the c
     }
   });
 
-test('ISSUE-1170: the cremated carrier adds raw tier sums, survives unrelated writes, and drops the fork copy', () => {
+test('the cremated carrier adds raw tier sums, survives unrelated writes, and drops the fork copy', () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-cremated-store-'));
   try {
     const sessionId = 'sess-carrier';
@@ -3124,7 +3124,7 @@ test('ISSUE-1170: the cremated carrier adds raw tier sums, survives unrelated wr
   }
 });
 
-test('ISSUE-1170: a malformed cremated carrier is carried, never zeroed, and refuses an add', () => {
+test('a malformed cremated carrier is carried, never zeroed, and refuses an add', () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-cremated-partial-'));
   try {
     const sessionId = 'sess-partial-carrier';
@@ -3181,7 +3181,7 @@ test('ISSUE-1170: a malformed cremated carrier is carried, never zeroed, and ref
   }
 });
 
-test('ISSUE-1170: a landed tier 2 fold carries its exact raw byte sums', async () => {
+test('a landed tier 2 fold carries its exact raw byte sums', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-cremated-t2-'));
   const records: RacoonsJournalRecord[] = [];
   const llm: DshLlmService = {
@@ -3214,7 +3214,7 @@ test('ISSUE-1170: a landed tier 2 fold carries its exact raw byte sums', async (
     for (let t = 1; t <= 25; t += 1) session.appendTurn(t, 1, `seed${t}`, 20_000);
     const initial = await mount.runStep(session, { turn: 26, step: 1 });
     assert.equal(initial.entry.pruneTrigger.tierState.t2Queued, false,
-      'ADR-0129: a bare reading arms nothing');
+      'a bare reading arms nothing');
     mount.observe(session, session.emitUsage(120_000, 26, 1));
     await mount.runStep(session, { turn: 26, step: 2 });
     await mount.runStep(session, { turn: 26, step: 3 });
@@ -3276,7 +3276,7 @@ test('ISSUE-1170: a landed tier 2 fold carries its exact raw byte sums', async (
   }
 });
 
-test('ISSUE-1170: a refused tier 2 fold adds nothing and a landed tier 3 keeps separate sums', async () => {
+test('a refused tier 2 fold adds nothing and a landed tier 3 keeps separate sums', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-cremated-t3-'));
   const records: RacoonsJournalRecord[] = [];
   const llm: DshLlmService = {
@@ -3310,7 +3310,7 @@ test('ISSUE-1170: a refused tier 2 fold adds nothing and a landed tier 3 keeps s
     for (let t = 1; t <= 25; t += 1) session.appendTurn(t, 1, `seed${t}`, 20_000);
     const initial = await mount.runStep(session, { turn: 26, step: 1 });
     assert.equal(initial.entry.pruneTrigger.tierState.t2Queued, false,
-      'ADR-0129: a bare reading arms nothing');
+      'a bare reading arms nothing');
     mount.observe(session, session.emitUsage(120_000, 26, 1));
     await mount.runStep(session, { turn: 26, step: 2 });
     await mount.runStep(session, { turn: 26, step: 3 });
@@ -3376,9 +3376,9 @@ test('ISSUE-1170: a refused tier 2 fold adds nothing and a landed tier 3 keeps s
   }
 });
 
-test('ISSUE-1200: a provider-error resume does not re-fire the applied cap', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cremator-issue1200-resume-'));
-  const sessionId = 'sess-issue1200-resume';
+test('a provider-error resume does not re-fire the applied cap', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cremator-resume-'));
+  const sessionId = 'sess-resume';
   const records: RacoonsJournalRecord[] = [];
   const kit = tierLlm('keepall');
 
@@ -3389,7 +3389,7 @@ test('ISSUE-1200: a provider-error resume does not re-fire the applied cap', asy
     { fired: false, tier: null, reason: 'baseline' });
   const latch = fired.snapshot();
   assert.equal(latch.pointFireConsumed, undefined,
-    'ADR-0126: the retired cap mark is not written into the latch');
+    'the retired cap mark is not written into the latch');
   const target = resolveSessionStorage(root, sessionId);
   writePruneRound(target, 2, journalSink(records), sessionId,
     withTriggerScale(latch, 'host'));
@@ -3429,7 +3429,7 @@ test('ISSUE-1200: a provider-error resume does not re-fire the applied cap', asy
   }
 });
 
-test('ADR-0126: the next-fire display is baseline + bar under the stop line; the host point caps nothing', () => {
+test('the next-fire display is baseline + bar under the stop line; the host point caps nothing', () => {
   const open = t1TargetOf(40_000, 100_000, 200_000);
   assert.deepEqual(open, { rearmAt: 139_999, capped: true },
     'the point moves nothing; the stop line bounds the target to one under it');
@@ -3438,7 +3438,7 @@ test('ADR-0126: the next-fire display is baseline + bar under the stop line; the
     'the 70% stop line bounds the target to one under it, and it is the only bound left');
 });
 
-test('ISSUE-1351: the first host-billed row re-bases a local baseline upward', async () => {
+test('the first host-billed row re-bases a local baseline upward', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-rebase-up-'));
   const records: RacoonsJournalRecord[] = [];
   const config = resolvePluginConfig({
@@ -3482,9 +3482,9 @@ test('ISSUE-1351: the first host-billed row re-bases a local baseline upward', a
   }
 });
 
-test('ISSUE-1438: an exact-on-line growth point moves one token over the tier line',
+test('an exact-on-line growth point moves one token over the tier line',
   { timeout: 15_000 }, async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1438-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-fold-'));
     const config = resolvePluginConfig({
       crematorStorageRoot: root,
       contextWindowTokens: 200_000,
@@ -3502,7 +3502,7 @@ test('ISSUE-1438: an exact-on-line growth point moves one token over the tier li
       assert.deepEqual(t1TargetOf(20_000, 40_000, 200_000, 100_000),
         { rearmAt: 60_000, capped: false }, 'a growth point off the line is unchanged');
 
-      const session = makeMockSession('sess-issue-1438');
+      const session = makeMockSession('sess-fold');
       const entry = await mount.sessionFor(session.id, session);
       entry.pruneTrigger.restore({
         ...entry.pruneTrigger.snapshot(),
@@ -3537,9 +3537,9 @@ test('ISSUE-1438: an exact-on-line growth point moves one token over the tier li
     }
   });
 
-test('ISSUE-1438: a single-tier latch draws no tier-line target',
+test('a single-tier latch draws no tier-line target',
   { timeout: 15_000 }, async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1438-single-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-fold-single-'));
     const config = resolvePluginConfig({
       crematorStorageRoot: root,
       contextWindowTokens: 200_000,
@@ -3551,7 +3551,7 @@ test('ISSUE-1438: a single-tier latch draws no tier-line target',
       storage: resolveStorage(undefined, config.crematorStorageRoot),
     });
     try {
-      const session = makeMockSession('sess-issue-1438-single');
+      const session = makeMockSession('sess-fold-single');
       const entry = await mount.sessionFor(session.id, session);
       entry.pruneTrigger.applySessionPolicy({
         enabled: true, t1Tokens: null, t2PostPassRatio: null, tierLineRatio: 0.5,
@@ -3576,7 +3576,7 @@ test('ISSUE-1438: a single-tier latch draws no tier-line target',
     }
   });
 
-test('ADR-0139: the popover view says when the window is not known and names the default window', { timeout: 15_000 }, async () => {
+test('the popover view says when the window is not known and names the default window', { timeout: 15_000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-view-window-known-'));
   const settle: { release: (() => void) | null } = { release: null };
   const llm: DshLlmService = {
@@ -3649,7 +3649,7 @@ test('ADR-0139: the popover view says when the window is not known and names the
   }
 });
 
-test('ISSUE-1395: a changed window reaches a live latch and re-arms it', async () => {
+test('a changed window reaches a live latch and re-arms it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-window-adopt-'));
   const records: RacoonsJournalRecord[] = [];
   const config = resolvePluginConfig({
@@ -3698,7 +3698,7 @@ test('ISSUE-1395: a changed window reaches a live latch and re-arms it', async (
   }
 });
 
-test('ISSUE-1395: a cleared window reaches a live latch and takes the host\'s answer',
+test('a cleared window reaches a live latch and takes the host\'s answer',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-window-adopt-clear-'));
     const records: RacoonsJournalRecord[] = [];
@@ -3752,7 +3752,7 @@ test('ISSUE-1395: a cleared window reaches a live latch and takes the host\'s an
     }
   });
 
-test('ISSUE-1395: a cleared window with no model-info seam leaves the entry windowless',
+test('a cleared window with no model-info seam leaves the entry windowless',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-window-adopt-clear-noseam-'));
     const records: RacoonsJournalRecord[] = [];
@@ -3792,7 +3792,7 @@ test('ISSUE-1395: a cleared window with no model-info seam leaves the entry wind
     }
   });
 
-test('ISSUE-1394: the popover reads the latch verdict, not the compaction option', async () => {
+test('the popover reads the latch verdict, not the compaction option', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-verdict-option-'));
   const config = resolvePluginConfig({
     crematorStorageRoot: root,
@@ -3820,7 +3820,7 @@ test('ISSUE-1394: the popover reads the latch verdict, not the compaction option
     assert.equal(on.rearmAt, 180_000, 'the number the trigger refuses is 120,000 + 60,000');
     assert.deepEqual(entry.pruneTrigger.observeTier(180_000),
       { fired: false, tier: null, reason: 'queued-tier-2' },
-      'ISSUE-1358: the trigger names the queued fold that refuses the drawn number');
+      'the trigger names the queued fold that refuses the drawn number');
 
     entry.pruneTrigger.applySessionPolicy({ enabled: true, t1Tokens: null,
       t2PostPassRatio: null, tierLineRatio: null, stopAutoTriggerNearCompaction: false });
@@ -3836,7 +3836,7 @@ test('ISSUE-1394: the popover reads the latch verdict, not the compaction option
   }
 });
 
-test('ISSUE-1396: the dock draws the host point the boundary handed the latch', async () => {
+test('the dock draws the host point the boundary handed the latch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-host-point-view-'));
   const config = resolvePluginConfig({
     crematorStorageRoot: root,
@@ -3867,7 +3867,7 @@ test('ISSUE-1396: the dock draws the host point the boundary handed the latch', 
   }
 });
 
-test('ISSUE-1444, ADR-0129: a pre-0129 decision row still reads and changes no decision',
+test('a legacy decision row still reads and changes no decision',
   async () => {
     const oldRow: TierDecision = {
       fired: false, tier: null, reason: 'stood-down', t2Armed: 'tier-line',
@@ -3920,7 +3920,7 @@ test('ISSUE-1444, ADR-0129: a pre-0129 decision row still reads and changes no d
     }
   });
 
-test('ISSUE-1395 face 2: a changed host answer for one pair reaches every running session', async () => {
+test('face 2: a changed host answer for one pair reaches every running session', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-window-face2-'));
   const records: RacoonsJournalRecord[] = [];
   let answer = 320_000;
@@ -4000,7 +4000,7 @@ async function flushAsync(): Promise<void> {
   }
 }
 
-test('ISSUE-1320: a boundary rechecks the pass flag after the host probe', async () => {
+test('a boundary rechecks the pass flag after the host probe', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-tiered-race-1320-'));
   const records: RacoonsJournalRecord[] = [];
   let pruneAsks = 0;
@@ -4120,7 +4120,7 @@ test('ISSUE-1320: a boundary rechecks the pass flag after the host probe', async
   }
 });
 
-test('ISSUE-1399: a saved bar above the window is refused again at the boundary', async () => {
+test('a saved bar above the window is refused again at the boundary', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-bar-above-window-'));
   const sessionId = 'sess-bar-above';
   new SessionPolicyStore().write(root, sessionId, { pruneThresholdTokens: 300_000 });

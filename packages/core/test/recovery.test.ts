@@ -79,7 +79,7 @@ const MISMATCH_ROWS: readonly { readonly name: string; readonly receipt: ApplyRe
   { name: 'a fractional timestamp', receipt: { ...receipt, appliedAtMs: 20.5 }, field: 'appliedAtMs' },
 ];
 
-test('a mismatching host receipt journals a conflict naming the field (ISSUE-913)', async () => {
+test('a mismatching host receipt journals a conflict naming the field', async () => {
   for (const row of MISMATCH_ROWS) {
     const f = await fixture();
     await f.ledger.append(prepared);

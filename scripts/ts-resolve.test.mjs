@@ -39,7 +39,7 @@ function drive(root, specifiers) {
   return JSON.parse(run.stdout);
 }
 
-test('ISSUE-999: a mapped name whose source exists resolves to that source', () => {
+test('a mapped name whose source exists resolves to that source', () => {
   const root = fixtureRoot({ 'fake-pkg': ['./src/fake.ts'] });
   try {
     mkdirSync(join(root, 'src'), { recursive: true });
@@ -52,7 +52,7 @@ test('ISSUE-999: a mapped name whose source exists resolves to that source', () 
   }
 });
 
-test('ISSUE-999: a mapped name whose source is missing throws instead of using dist', () => {
+test('a mapped name whose source is missing throws instead of using dist', () => {
   const root = fixtureRoot({ 'fake-pkg': ['./src/missing.ts'] });
   try {
     const [result] = drive(root, ['fake-pkg']);
@@ -66,7 +66,7 @@ test('ISSUE-999: a mapped name whose source is missing throws instead of using d
   }
 });
 
-test('ISSUE-999: an unmapped name still falls through to the next resolver', () => {
+test('an unmapped name still falls through to the next resolver', () => {
   const root = fixtureRoot({ 'fake-pkg': ['./src/fake.ts'] });
   try {
     const [result] = drive(root, ['other-pkg']);
@@ -76,7 +76,7 @@ test('ISSUE-999: an unmapped name still falls through to the next resolver', () 
   }
 });
 
-test('ISSUE-999: a tsconfig without a paths table still resolves normally', () => {
+test('a tsconfig without a paths table still resolves normally', () => {
   const root = fixtureRoot(undefined);
   try {
     const [result] = drive(root, ['fake-pkg']);

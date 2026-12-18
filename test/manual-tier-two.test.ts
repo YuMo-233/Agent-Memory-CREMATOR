@@ -271,7 +271,7 @@ test('a press spends a queued tier 2 instead of folding twice', async () => {
   assert.equal(command?.['queued'], true, 'the row says a queue stood');
 });
 
-test('ISSUE-1310: a reading under the fold\'s own price leaves the saved number the fold\'s', async () => {
+test('a reading under the fold\'s own price leaves the saved number the fold\'s', async () => {
   const run = await runFold({ reading: 1_000, queued: false, tiered: ladderKeeping(4),
     manual: true });
   assert.equal(run.written, true, 'the fold is written whatever the reading is');
@@ -287,7 +287,7 @@ test('ISSUE-1310: a reading under the fold\'s own price leaves the saved number 
     'the card\'s number is the count, not the projection');
 });
 
-test('ISSUE-1310: the whole chat is counted when the fold is priced, against a hand-computed kept tail', async () => {
+test('the whole chat is counted when the fold is priced, against a hand-computed kept tail', async () => {
   const run = await runFold({ reading: 150_000, queued: false, tiered: ladderKeeping(1),
     manual: true, turns: 4 });
   assert.equal(run.written, true, 'the fold is written');
@@ -304,7 +304,7 @@ test('ISSUE-1310: the whole chat is counted when the fold is priced, against a h
   assert.equal(command?.['wholeChatTokens'], foldText + 7_695, 'the row carries the card number');
 });
 
-test('ISSUE-1301: a press and the host point leave the same latch and the same rows',
+test('a press and the host point leave the same latch and the same rows',
   async () => {
     const surface = { reading: 150_000, queued: true, tiered: ladderKeeping(4),
       forcedReading: 120_000 };
@@ -324,7 +324,7 @@ test('ISSUE-1301: a press and the host point leave the same latch and the same r
       0, 'the host point adds none');
   });
 
-test('ADR-0132: a press the tier-2 line refuses still folds; the host point writes its fold too',
+test('a press the tier-2 line refuses still folds; the host point writes its fold too',
   async () => {
     const surface = { reading: 195_000, queued: true, tiered: ladderKeeping(12),
       forcedReading: 195_000 };
@@ -354,7 +354,7 @@ test('ADR-0132: a press the tier-2 line refuses still folds; the host point writ
       'write-t2', 'the press\'s own row names the write');
   });
 
-test('ADR-0132: a press whose tier-1 pass alone sufficed folds anyway', async () => {
+test('a press whose tier-1 pass alone sufficed folds anyway', async () => {
   const surface = { reading: 150_000, queued: true, tiered: ladderKeeping(4),
     forcedReading: 50_000 };
   const automatic = await runFold({ ...surface, manual: false });
@@ -373,7 +373,7 @@ test('ADR-0132: a press whose tier-1 pass alone sufficed folds anyway', async ()
   assert.equal(press.summaries, 0, 'the fold buys no model call');
 });
 
-test('ADR-0132: a fold the tier-3 share reaches is written by the host point and by a press', async () => {
+test('a fold the tier-3 share reaches is written by the host point and by a press', async () => {
   const tiered = { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.6,
     tierLineRatio: 0.2, keepReasoningTurns: 4 };
   const surface = { reading: 150_000, queued: false, tiered, forcedReading: 150_000 };
@@ -396,7 +396,7 @@ test('ADR-0132: a fold the tier-3 share reaches is written by the host point and
     'no skipped fold is journaled');
 });
 
-test('ADR-0129: the host point runs the chain with no queue, whatever the last pass left', async () => {
+test('the host point runs the chain with no queue, whatever the last pass left', async () => {
   const records: RacoonsJournalRecord[] = [];
   const tiered = DEFAULT_TIERED_COMPACTION;
   const trigger = new PruneWindowTrigger(WINDOW, 100_000, tiered);
@@ -422,7 +422,7 @@ test('ADR-0129: the host point runs the chain with no queue, whatever the last p
   assert.ok(records.length > 0, 'the chain journals its own rows');
 });
 
-test('ISSUE-1301 D1: a press step writes no crossing and runs its own tier-1 pass',
+test('D1: a press step writes no crossing and runs its own tier-1 pass',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-manual-t2-d1-'));
     const records: { kind: string; [field: string]: unknown }[] = [];

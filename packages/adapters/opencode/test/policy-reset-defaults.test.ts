@@ -28,7 +28,7 @@ function fakeHost(options: Readonly<Record<string, unknown>>): {
   const handlers = new Map<string, RpcHandler>();
   const context = {
     options,
-    location: { directory: 'C:/work/cremator' },
+    location: { directory: process.cwd() },
     session: {
       hook: async () => ({}),
       get: async () => ({}),

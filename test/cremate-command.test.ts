@@ -241,7 +241,7 @@ test('a busy begin returns the busy card and opens no turn', async () => {
   assert.equal(cancels.length, 0, 'no request was recorded, so none is dropped');
 });
 
-  test('ISSUE-1087: a halted ask whose L1 removal landed does not card as nothing removed',
+  test('a halted ask whose L1 removal landed does not card as nothing removed',
     async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-card-1087-'));
     const records: { kind: string; [field: string]: unknown }[] = [];
@@ -388,7 +388,7 @@ function summaryCountBehind(session: ReturnType<typeof pruneSession>,
   return total;
 }
 
-test("ISSUE-1447: a summarized press prices the card on the fold card's population and meter",
+test("a summarized press prices the card on the fold card's population and meter",
   async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-card-1447-'));
   const records: { kind: string; [field: string]: unknown }[] = [];
@@ -440,7 +440,7 @@ test("ISSUE-1447: a summarized press prices the card on the fold card's populati
   }
 });
 
-test("ISSUE-1447: a summarized press with no host reading states the deferral",
+test("a summarized press with no host reading states the deferral",
   async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-card-1447-deferred-'));
   const records: { kind: string; [field: string]: unknown }[] = [];
@@ -689,7 +689,7 @@ test('the tier-2 command opens a fold marker turn and returns the queued card at
     'the fold itself runs in the marker turn, not in the command handler');
 });
 
-test('ISSUE-1310: a fold card prints the depth counted when the fold was written, no wait and never 0', () => {
+test('a fold card prints the depth counted when the fold was written, no wait and never 0', () => {
   const card = cremateCardFor({ status: 'folded', postTokens: 61_000, savedTokens: 202_000,
     countSource: 'host-meter' });
   assert.equal(card.kind, 'success');
@@ -701,7 +701,7 @@ test('ISSUE-1310: a fold card prints the depth counted when the fold was written
   assert.match(card.text, /202000 tokens saved by the fold itself/u);
 });
 
-test('ADR-0132: a busy press is one plain note, never the did-not-run sentence', async () => {
+test('a busy press is one plain note, never the did-not-run sentence', async () => {
   const command = createCremateCommand({ tier: 't2', begin: () => null, cancel: () => {} });
   let opened = 0;
   const card = await command.handler({

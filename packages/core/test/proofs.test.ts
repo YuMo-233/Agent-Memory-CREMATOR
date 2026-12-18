@@ -208,7 +208,7 @@ const NEGATIVE_ROWS: readonly { readonly name: string; readonly rule: Rule;
     control: [read("result-1", 1), read("result-2", 2)] },
 ];
 
-test("a proof plans nothing without the revert seam: the one flag ADR-0018 reads", () => {
+test("a proof plans nothing without the revert seam: the one flag reads", () => {
   for (const row of GUARD_ROWS) {
     const flags: readonly { readonly name: string; readonly capabilities: CapabilityFlags }[] = [
       { name: "revertHistory false", capabilities: capabilities(false) },

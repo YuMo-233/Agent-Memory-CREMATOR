@@ -50,7 +50,7 @@ function sessionOf(rows: readonly DshMountEvent[]): DshMountSession {
     eventAt: (seq: number) => bySeq.get(seq) } as unknown as DshMountSession;
 }
 
-test('ISSUE-1315: a covered recall names the fold and keeps its exact bytes', async () => {
+test('a covered recall names the fold and keeps its exact bytes', async () => {
   const bytes = encoder.encode('the archived read\n');
   const record = recordOf(bytes);
   const covered = recallText(record, record.id, { kind: 'tier-2 fold', recordId: 'cmp-7' });
@@ -64,7 +64,7 @@ test('ISSUE-1315: a covered recall names the fold and keeps its exact bytes', as
   assert.match(blocks[1]?.text ?? '', /cmp-7/u, 'and names the covering record');
 });
 
-test('ISSUE-1315: an uncovered recall answers exactly what it always answered', async () => {
+test('an uncovered recall answers exactly what it always answered', async () => {
   const record = recordOf(encoder.encode('the archived read\n'));
   const plain = recallText(record, record.id);
   assert.equal(plain.covering, undefined,
@@ -79,7 +79,7 @@ test('ISSUE-1315: an uncovered recall answers exactly what it always answered', 
   assert.equal(thrown.covering, undefined, 'and adds no field');
 });
 
-test('ISSUE-1315: the log names the fold that covers a receipt, after a restart', async () => {
+test('the log names the fold that covers a receipt, after a restart', async () => {
   const recallCoveringOf = await walkerOf();
   const record = recordOf(encoder.encode('the archived read\n'));
   const rows = [
@@ -120,7 +120,7 @@ test('ISSUE-1315: the log names the fold that covers a receipt, after a restart'
     'a removal marker is the unit\'s live form, so the fold that covers it is named');
 });
 
-test('ISSUE-1315: a tier-3 summary is named by the part it wrote', async () => {
+test('a tier-3 summary is named by the part it wrote', async () => {
   const recallCoveringOf = await walkerOf();
   const record = recordOf(encoder.encode('the archived read\n'));
   const rows = [
@@ -135,7 +135,7 @@ test('ISSUE-1315: a tier-3 summary is named by the part it wrote', async () => {
     'the summary record is named by its part');
 });
 
-test('ISSUE-1315: the tool answers the covering record its source proves', async () => {
+test('the tool answers the covering record its source proves', async () => {
   const record = recordOf(encoder.encode('the archived read\n'));
   const answer = await createDshRecallTool({ recall: async () => record,
     covering: () => ({ kind: 'tier-3 summary', recordId: 'cremator-summary:part:1' }),

@@ -205,7 +205,7 @@ async function forkedFixture(beforeCopy?: (root: string) => void): Promise<{
   return { dir, root, parent, child: inheritedSession('session-child', parent), body };
 }
 
-test('ISSUE-422: a forked child replays nothing and tables its inherited surface',
+test('a forked child replays nothing and tables its inherited surface',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture();
   const journal: JournalLine[] = [];
@@ -258,7 +258,7 @@ test('ISSUE-422: a forked child replays nothing and tables its inherited surface
   }
 });
 
-test('ISSUE-437: a fork drops the parent\'s owed forgets and appends',
+test('a fork drops the parent\'s owed forgets and appends',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture((root) => {
     const parentTarget = resolveSessionStorage(root, 'session-parent');
@@ -314,7 +314,7 @@ test('ISSUE-437: a fork drops the parent\'s owed forgets and appends',
   }
 });
 
-test('ISSUE-1027: a fork clears the parent\'s pending /cremate and never replays it',
+test('a fork clears the parent\'s pending /cremate and never replays it',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture((root) => {
     assert.equal(writeTypedPruneRequest(resolveSessionStorage(root, 'session-parent'),
@@ -352,7 +352,7 @@ test('ISSUE-1027: a fork clears the parent\'s pending /cremate and never replays
   }
 });
 
-test('ISSUE-1027: a failed typed-request clear keeps the fork identity withheld',
+test('a failed typed-request clear keeps the fork identity withheld',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture((root) => {
     writeTypedPruneRequest(resolveSessionStorage(root, 'session-parent'),
@@ -392,7 +392,7 @@ test('ISSUE-1027: a failed typed-request clear keeps the fork identity withheld'
   }
 });
 
-test('ISSUE-1037: a retry leaves the child\'s own typed request that shares the parent\'s seq',
+test('a retry leaves the child\'s own typed request that shares the parent\'s seq',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       assert.equal(writeTypedPruneRequest(resolveSessionStorage(root, 'session-parent'),
@@ -432,7 +432,7 @@ test('ISSUE-1037: a retry leaves the child\'s own typed request that shares the 
     }
   });
 
-test('ISSUE-1074: a fork keeps the typed /cremate the child wrote before its first mount',
+test('a fork keeps the typed /cremate the child wrote before its first mount',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       assert.equal(writeTypedPruneRequest(resolveSessionStorage(root, 'session-parent'),
@@ -474,7 +474,7 @@ test('ISSUE-1074: a fork keeps the typed /cremate the child wrote before its fir
     }
   });
 
-test('ISSUE-456: a failed append clear is never claimed dropped and a child never replays it',
+test('a failed append clear is never claimed dropped and a child never replays it',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       writePendingAppends(resolveSessionStorage(root, 'session-parent'),
@@ -520,7 +520,7 @@ test('ISSUE-456: a failed append clear is never claimed dropped and a child neve
     }
   });
 
-test('ISSUE-1058: a re-fork that still owes the clear replays none of the parent\'s appends',
+test('a re-fork that still owes the clear replays none of the parent\'s appends',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       writePendingAppends(resolveSessionStorage(root, 'session-parent'),
@@ -571,7 +571,7 @@ test('ISSUE-1058: a re-fork that still owes the clear replays none of the parent
     }
   });
 
-test('ISSUE-456: a failed forget clear is not applied to the child',
+test('a failed forget clear is not applied to the child',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture((root) => {
     writePendingForgets(resolveSessionStorage(root, 'session-parent'),
@@ -604,7 +604,7 @@ test('ISSUE-456: a failed forget clear is not applied to the child',
   }
 });
 
-test('ISSUE-457: a fork resets the parent round and first-ask flag and carries its latch',
+test('a fork resets the parent round and first-ask flag and carries its latch',
   { timeout: 20000 }, async () => {
   const fixture = await forkedFixture((root) => {
     const parentTarget = resolveSessionStorage(root, 'session-parent');
@@ -646,7 +646,7 @@ test('ISSUE-457: a fork resets the parent round and first-ask flag and carries i
       'the parent keeps its table-ask history');
     const dropped = kinds(journal, 'fork-state-dropped').at(-1);
     assert.equal(dropped?.['round'], 3, 'the drop line names the dropped round');
-    assert.notEqual(dropped?.['latch'], true, 'the latch is not a drop (ISSUE-1349)');
+    assert.notEqual(dropped?.['latch'], true, 'the latch is not a drop');
     assert.equal(dropped?.['latchCarried'], true, 'and the line says it was carried');
     assert.equal(dropped?.['tableAskFired'], true, 'and the table-ask flag');
 
@@ -673,7 +673,7 @@ test('ISSUE-457: a fork resets the parent round and first-ask flag and carries i
   }
 });
 
-test('ISSUE-994: a fork clears the parent\'s kept units from the copied file',
+test('a fork clears the parent\'s kept units from the copied file',
   { timeout: 20000 }, async () => {
   const keptRow = {
     unitId: 'unit:sha256:' + 'e'.repeat(64),
@@ -719,7 +719,7 @@ test('ISSUE-994: a fork clears the parent\'s kept units from the copied file',
   }
 });
 
-test('ISSUE-1349: a fork with no parent state notes its baseline at its first reading',
+test('a fork with no parent state notes its baseline at its first reading',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture();
     rmSync(dirname(resolveSessionStorage(fixture.root, 'session-child').databasePath),
@@ -744,7 +744,7 @@ test('ISSUE-1349: a fork with no parent state notes its baseline at its first re
     }
   });
 
-test('ISSUE-1349: a fork carries the parent\'s per-session policy',
+test('a fork carries the parent\'s per-session policy',
   { timeout: 20000 }, async () => {
   const store = new SessionPolicyStore();
   const parentPolicy = { t1TriggerRatio: 0.35, stopAutoTriggerNearCompaction: false };
@@ -770,7 +770,7 @@ test('ISSUE-1349: a fork carries the parent\'s per-session policy',
   }
 });
 
-test('S-4 / ISSUE-1379: a fork keeps the inherited values that fit the child window, resets only the rest',
+test('a fork keeps the inherited values that fit the child window, resets only the rest',
   { timeout: 20000 }, async () => {
   const store = new SessionPolicyStore();
   const parentPolicy = {
@@ -806,7 +806,7 @@ test('S-4 / ISSUE-1379: a fork keeps the inherited values that fit the child win
     cleanup(fixture.dir);
   }
 });
-test('ISSUE-994: a retried fork clear drops the parent keep and keeps the child\'s',
+test('a retried fork clear drops the parent keep and keeps the child\'s',
   { timeout: 20000 }, async () => {
     const parentKept = {
       unitId: 'unit:sha256:' + 'e'.repeat(64),
@@ -867,7 +867,7 @@ test('ISSUE-994: a retried fork clear drops the parent keep and keeps the child\
     }
   });
 
-test('ISSUE-459: a parent prepared row sits under the parent id and never blocks the child',
+test('a parent prepared row sits under the parent id and never blocks the child',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture(() => {  });
     const childTarget = resolveSessionStorage(fixture.root, 'session-child');
@@ -925,7 +925,7 @@ test('ISSUE-459: a parent prepared row sits under the parent id and never blocks
     }
   });
 
-test('ISSUE-475: a fork retry keeps the round and forget the child wrote',
+test('a fork retry keeps the round and forget the child wrote',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       const parentTarget = resolveSessionStorage(root, 'session-parent');
@@ -973,7 +973,7 @@ test('ISSUE-475: a fork retry keeps the round and forget the child wrote',
     }
   });
 
-test('ISSUE-475: a fork retry keeps a latch the child wrote over a bare parent round',
+test('a fork retry keeps a latch the child wrote over a bare parent round',
   { timeout: 20000 }, async () => {
     const fixture = await forkedFixture((root) => {
       const parentTarget = resolveSessionStorage(root, 'session-parent');
@@ -1015,7 +1015,7 @@ test('ISSUE-475: a fork retry keeps a latch the child wrote over a bare parent r
     }
   });
 
-test('ISSUE-1375: the subagent override reads the parent settings against the child window',
+test('the subagent override reads the parent settings against the child window',
   { timeout: 20000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cremator-subagent-settings-'));
     const root = join(dir, 'root');
@@ -1052,7 +1052,7 @@ test('ISSUE-1375: the subagent override reads the parent settings against the ch
       cleanup(dir);
     }
   });
-test('ISSUE-1375: a refused T1 size drops alone, the off switch stays in force and the row is named once',
+test('a refused T1 size drops alone, the off switch stays in force and the row is named once',
   { timeout: 20000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cremator-refused-size-'));
     const root = join(dir, 'root');
@@ -1088,7 +1088,7 @@ test('ISSUE-1375: a refused T1 size drops alone, the off switch stays in force a
     }
   });
 
-test('ISSUE-1375: a dsh fork is untouched by the subagent override',
+test('a dsh fork is untouched by the subagent override',
   { timeout: 20000 }, async () => {
     let settings = {
       differentiateModels: true, subagentsInheritParent: true,
@@ -1145,7 +1145,7 @@ test('ISSUE-1375: a dsh fork is untouched by the subagent override',
       cleanup(fixture.dir);
     }
   });
-test('ISSUE-1377: an adopted fork latch is revalidated against the child\'s window and model',
+test('an adopted fork latch is revalidated against the child\'s window and model',
   { timeout: 20000 }, async () => {
     const parentLatch: StoredTriggerState = { lastFireUsage: 50_000, belowSinceFire: true,
       baselinePending: false, windowTokens: 200_000, windowModel: 'm' };
@@ -1199,7 +1199,7 @@ test('ISSUE-1377: an adopted fork latch is revalidated against the child\'s wind
     }
   });
 
-test('ISSUE-1377: an adopted fork latch on the same window and model keeps the parent baseline',
+test('an adopted fork latch on the same window and model keeps the parent baseline',
   { timeout: 20000 }, async () => {
     const parentLatch: StoredTriggerState = { lastFireUsage: 50_000, belowSinceFire: true,
       baselinePending: false, windowTokens: 200_000, windowModel: 'm' };

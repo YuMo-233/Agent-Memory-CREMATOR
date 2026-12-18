@@ -147,7 +147,7 @@ function recordCases(): readonly RecordCase[] {
       plan: askedPlan,
       application: null,
       check: (a, record) => {
-        a.eq(askedPlan.l1.removals.length, 1, "an L1 proof exists and is counted (ADR-0020)");
+        a.eq(askedPlan.l1.removals.length, 1, "an L1 proof exists and is counted");
         a.deep(record.l1RemovalCount,
           { "stale-exact-reread": 1, "closed-episode": 0, "byte-identical-duplicates": 0 },
           "the L1 count");
@@ -229,7 +229,7 @@ function argumentsNodeOf(id: string, text: string): ToolCallArgumentsNode {
     turnOrdinal: 1, stepOrdinal: 1, bytes, sha256, byteLength: bytes.length };
 }
 
-test("ADR-0079: a withheld verdict is counted as neither a removal nor a refusal", () => {
+test("a withheld verdict is counted as neither a removal nor a refusal", () => {
   const all = nodes();
   const tracker = new UnitTracker({ sessionId: SESSION, barBytes: 1 });
   const args = argumentsNodeOf("args-record", '{"file_path":"src/a.ts"}\n');

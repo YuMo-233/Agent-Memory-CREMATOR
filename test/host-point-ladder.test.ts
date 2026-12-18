@@ -13,10 +13,10 @@ import { dispatchOrdered, emitIssueUsage, follow, issueTieredLlm, orderedMount }
   from './support/ordered-mount.js';
 
 async function issue1174Case(freshBilledRow: boolean): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1174-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-host-point-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1174', ROUTE);
+  const session = fakeSession('session-host-point', ROUTE);
   const trace = (): string => journal.map(record => record.kind).join(',');
   writePruneRound(resolveSessionStorage(root, session.id), 1, () => {}, session.id,
     withTriggerScale({
@@ -110,9 +110,9 @@ async function issue1174Case(freshBilledRow: boolean): Promise<void> {
       `the 80% reading fires tier 1 at the host point; the stale 65% row decides nothing `
       + `(hostStarts=${String(hostStarts)}, journal=${trace()})`);
     assert.equal(boundary['t2Queued'], false,
-      'the 80% reading arms no queue (ADR-0129 decision 3)');
+      'the 80% reading arms no queue');
     assert.equal(boundary['t2Armed'], undefined,
-      'the row names no arm: ADR-0129 retired the at-line arm');
+      'the row names no arm: the at-line arm was retired');
     assert.equal(boundary['hostPoint'], 134_464, 'the host point is the 80%/64KiB line');
     assert.equal(boundary['tierReason'], 't1',
       'the host point is behind, so the stop line does not stand the fire down');
@@ -132,7 +132,7 @@ async function issue1174Case(freshBilledRow: boolean): Promise<void> {
       'the boundary decides tier 1; the hijack runs the forced pass and the fold');
     assert.equal(kinds(journal, 't2-folded').length, 1, 'the fold is written on the surface');
     assert.equal(kinds(journal, 't3-summarized').length, 0,
-      'tier 3 is not paid: the count is inside the band (ADR-0129)');
+      'tier 3 is not paid: the count is inside the band');
     assert.equal(kinds(journal, 'native-compaction').length, 0,
       'no host compaction row: the ladder landed before the base listener');
     assert.equal(journal.filter(record =>
@@ -158,15 +158,15 @@ async function issue1174Case(freshBilledRow: boolean): Promise<void> {
   }
 }
 
-test('ISSUE-1174, ADR-0129 over ADR-0105: a one-step 65->80 jump runs the ladder at the point with no queue armed', async () => {
+test('a one-step 65->80 jump runs the ladder at the point with no queue armed', async () => {
   await issue1174Case(false);
 });
 
 async function issue1174A2Case(): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1174-a2-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-host-point-a2-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1174-a2', ROUTE);
+  const session = fakeSession('session-host-point-a2', ROUTE);
   const trace = (): string => journal.map(record => record.kind).join(',');
   writePruneRound(resolveSessionStorage(root, session.id), 1, () => {}, session.id,
     withTriggerScale({
@@ -275,9 +275,9 @@ async function issue1174A2Case(): Promise<void> {
       `the host point is behind, so the stop line does not stand the fire down `
       + `(journal: ${trace()})`);
     assert.equal(boundary['t2Queued'], false,
-      `the 140,000 reading arms no queue (ADR-0129 decision 3, journal: ${trace()})`);
+      `the 140,000 reading arms no queue (journal: ${trace()})`);
     assert.equal(boundary['t2Armed'], undefined,
-      'the row names no arm: ADR-0129 retired the at-line arm');
+      'the row names no arm: the at-line arm was retired');
     const forcedPass = beforeBase.find(record => record.kind === 'tier-hijack-t1');
     assert.ok(forcedPass !== undefined,
       `the point runs the forced tier-1 pass before next() (journal: ${trace()})`);
@@ -327,16 +327,16 @@ async function issue1174A2Case(): Promise<void> {
   }
 }
 
-test('ISSUE-1174 A2: the host resolved point, not the documented point, owns the pre-step',
+test('A2: the host resolved point, not the documented point, owns the pre-step',
   async () => {
     await issue1174A2Case();
   });
 
 async function issue1436LiveJumpCase(scoped = false): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1436-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-host-point-b-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1436', ROUTE);
+  const session = fakeSession('session-host-point-b', ROUTE);
   const agent = { session, ctx: {} };
   const point = scoped ? 100_000 : 134_464;
   const lowReading = scoped ? 90_000 : 128_028;
@@ -473,21 +473,21 @@ async function issue1436LiveJumpCase(scoped = false): Promise<void> {
   }
 }
 
-test('ISSUE-1436: a 128,028 -> 140,500 jump over the skip line takes the hijack turn',
+test('a 128,028 -> 140,500 jump over the skip line takes the hijack turn',
   async () => {
     await issue1436LiveJumpCase();
   });
 
-test('ISSUE-1461: auto-cremate starts the hijack when a step crosses the agent-preset host point',
+test('auto-cremate starts the hijack when a step crosses the agent-preset host point',
   async () => {
     await issue1436LiveJumpCase(true);
   });
 
-test('ISSUE-1470: a queued tier 2 runs before native compaction at the host point', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1470-'));
+test('a queued tier 2 runs before native compaction at the host point', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-host-point-c-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1470', ROUTE);
+  const session = fakeSession('session-host-point-c', ROUTE);
   writePruneRound(resolveSessionStorage(root, session.id), 1, () => {}, session.id,
     withTriggerScale({
       lastFireUsage: 95_000, belowSinceFire: false, baselinePending: false,

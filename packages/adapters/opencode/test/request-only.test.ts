@@ -35,11 +35,11 @@ function twoUnitMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read both notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'), toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'), toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(NOTE))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'), toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'), toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(OTHER))]),
     assistantMessage('msg_a3', [text('Both notes say body.')]),
@@ -141,7 +141,7 @@ function carriesResult(messages: readonly OpencodeMessage[], callId: string): bo
     part.type === 'tool-result' && part['id'] === callId));
 }
 
-test('ADR-0074: a compaction prefix gets the settled removal and its receipt', async () => {
+test('a compaction prefix gets the settled removal and its receipt', async () => {
   const seeded = await seedSettledVerdicts();
   const { mount, entry, lines } = seeded;
   try {
@@ -168,7 +168,7 @@ test('ADR-0074: a compaction prefix gets the settled removal and its receipt', a
   }
 });
 
-test('ADR-0074: a unit outside the compaction prefix keeps its stored verdict', async () => {
+test('a unit outside the compaction prefix keeps its stored verdict', async () => {
   const seeded = await seedSettledVerdicts();
   const { mount, entry } = seeded;
   const firstUnit = unitIdOf('call_1');
@@ -190,7 +190,7 @@ test('ADR-0074: a unit outside the compaction prefix keeps its stored verdict', 
   }
 });
 
-test('ADR-0074: a generate request gets the settled removals', async () => {
+test('a generate request gets the settled removals', async () => {
   const seeded = await seedSettledVerdicts();
   const { mount, entry, generateCalls } = seeded;
   try {
@@ -210,7 +210,7 @@ test('ADR-0074: a generate request gets the settled removals', async () => {
   }
 });
 
-test('ISSUE-929: an idle that fires inside a request-only apply waits for the gate',
+test('an idle that fires inside a request-only apply waits for the gate',
   async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry, lines } = seeded;
@@ -246,7 +246,7 @@ test('ISSUE-929: an idle that fires inside a request-only apply waits for the ga
     }
   });
 
-test('ADR-0074: no request-only call moves the latch, meter, idle fact or ask state',
+test('no request-only call moves the latch, meter, idle fact or ask state',
   async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry } = seeded;
@@ -297,7 +297,7 @@ test('ADR-0074: no request-only call moves the latch, meter, idle fact or ask st
     }
   });
 
-test('ISSUE-1430 / ADR-0141: a compaction point waits for the ask, then applies',
+test('a compaction point waits for the ask, then applies',
   async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry, lines, generateCalls } = seeded;
@@ -347,7 +347,7 @@ test('ISSUE-1430 / ADR-0141: a compaction point waits for the ask, then applies'
     }
   });
 
-test('ISSUE-1430 / ADR-0141: the wait covers the apply the ask starts', async () => {
+test('the wait covers the apply the ask starts', async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry, lines } = seeded;
     try {
@@ -387,7 +387,7 @@ test('ISSUE-1430 / ADR-0141: the wait covers the apply the ask starts', async ()
     }
   });
 
-test('ISSUE-934: a cold compaction applies the settled removals its durable state holds',
+test('a cold compaction applies the settled removals its durable state holds',
   { timeout: 20000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-oc-cold-settle-'));
   const root = join(dir, 'store');
@@ -441,7 +441,7 @@ const FOREIGN_TIERED = Object.freeze({ ...DEFAULT_TIERED_COMPACTION,
   pruneThresholdTokens: 500, keepReasoningTurns: 2 });
 const FOREIGN_FOLD_TEXT = '[cremator-folded v1]\n[user] an early read';
 
-test('ISSUE-934: a cold compaction replay of a foreign install names the fork and grafts nothing',
+test('a cold compaction replay of a foreign install names the fork and grafts nothing',
   { timeout: 20000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-oc-cold-foreign-'));
   const root = join(dir, 'store');
@@ -490,7 +490,7 @@ test('ISSUE-934: a cold compaction replay of a foreign install names the fork an
   } finally { await mount.close(); cleanupDir(dir); }
 });
 
-test('ISSUE-1430 / ADR-0141: an expired wait is refused retryable and keeps the queue',
+test('an expired wait is refused retryable and keeps the queue',
   async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry, lines } = seeded;
@@ -524,7 +524,7 @@ test('ISSUE-1430 / ADR-0141: an expired wait is refused retryable and keeps the 
     }
   });
 
-test('ADR-0074: a host compaction makes the stored verdicts stale for this lane too',
+test('a host compaction makes the stored verdicts stale for this lane too',
   async () => {
     const seeded = await seedSettledVerdicts();
     const { mount, entry, lines } = seeded;
@@ -545,7 +545,7 @@ test('ADR-0074: a host compaction makes the stored verdicts stale for this lane 
     }
   });
 
-test('ADR-0074: a second identical request is idempotent', async () => {
+test('a second identical request is idempotent', async () => {
   const seeded = await seedSettledVerdicts();
   const { mount } = seeded;
   try {
@@ -578,9 +578,9 @@ function shiftedAskMessages(sharedPrompt?: OpencodeMessage): OpencodeMessage[] {
   const prompt = sharedPrompt ?? message('user', undefined, [text('What do both notes say?')]);
   return [
     userMessage('msg_u1', [text('Read both notes.')]),
-    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(NOTE))]),
-    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'OTHER.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'OTHER.txt' })]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(OTHER))]),
     prompt,
     ...(sharedPrompt === undefined ? [] : [sharedPrompt]),
@@ -618,7 +618,7 @@ async function settledShiftedRequest(
   return { mount, entry };
 }
 
-test('ISSUE-638: a shifted id-less prompt keeps the settled removals applied', async () => {
+test('a shifted id-less prompt keeps the settled removals applied', async () => {
   const lines = journalLines();
   const messages = shiftedAskMessages();
   const prompt = messages.at(-1);
@@ -647,7 +647,7 @@ test('ISSUE-638: a shifted id-less prompt keeps the settled removals applied', a
   }
 });
 
-test('ISSUE-638: an id-less entry that is not exactly one retained message still refuses',
+test('an id-less entry that is not exactly one retained message still refuses',
   async () => {
     const lines = journalLines();
     const shared = message('user', undefined, [text('What do both notes say?')]);
@@ -683,9 +683,9 @@ function identicalRereadConversation(): OpencodeMessage[] {
   const body = `# Notes\n\nGENERATE_L1_SENTINEL_7b3\n${'same-'.repeat(200)}\n`;
   return [
     userMessage('msg_u1', [text('Read it twice.')]),
-    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_1', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(body))]),
-    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'NOTES.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_2', 'read', { filePath: 'NOTES.txt' })]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(body))]),
     assistantMessage('msg_a3', [text('The same note.')]),
   ];
@@ -696,13 +696,13 @@ function twoRereadConversation(): OpencodeMessage[] {
   const b = `# B\n\nGENERATE_L1_B_2f1\n${'b-'.repeat(400)}\n`;
   return [
     userMessage('msg_u1', [text('Read both twice.')]),
-    assistantMessage('msg_a1', [toolCall('call_a1', 'read', { filePath: 'A.md' })]),
+    assistantMessage('msg_a1', [toolCall('call_a1', 'read', { filePath: 'A.txt' })]),
     toolMessage('msg_t1', [toolResult('call_a1', 'read', textResult(a))]),
-    assistantMessage('msg_a2', [toolCall('call_a2', 'read', { filePath: 'A.md' })]),
+    assistantMessage('msg_a2', [toolCall('call_a2', 'read', { filePath: 'A.txt' })]),
     toolMessage('msg_t2', [toolResult('call_a2', 'read', textResult(a))]),
-    assistantMessage('msg_a3', [toolCall('call_b1', 'read', { filePath: 'B.md' })]),
+    assistantMessage('msg_a3', [toolCall('call_b1', 'read', { filePath: 'B.txt' })]),
     toolMessage('msg_t3', [toolResult('call_b1', 'read', textResult(b))]),
-    assistantMessage('msg_a4', [toolCall('call_b2', 'read', { filePath: 'B.md' })]),
+    assistantMessage('msg_a4', [toolCall('call_b2', 'read', { filePath: 'B.txt' })]),
     toolMessage('msg_t4', [toolResult('call_b2', 'read', textResult(b))]),
     assistantMessage('msg_a5', [text('Both read twice.')]),
   ];
@@ -722,7 +722,7 @@ function mountWithBankedPartial(
   });
 }
 
-test('ISSUE-638: a generate request applies a committed L1 proof removal', async () => {
+test('a generate request applies a committed L1 proof removal', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' }, journal: record => lines.records.push(record),
@@ -754,7 +754,7 @@ test('ISSUE-638: a generate request applies a committed L1 proof removal', async
   }
 });
 
-test('ISSUE-638: a compaction prefix still strips L1 and applies nothing', async () => {
+test('a compaction prefix still strips L1 and applies nothing', async () => {
   const lines = journalLines();
   const mount = createOpencodeMount({
     storage: { databasePath: ':memory:' }, journal: record => lines.records.push(record),
@@ -774,7 +774,7 @@ test('ISSUE-638: a compaction prefix still strips L1 and applies nothing', async
   }
 });
 
-test('ISSUE-638: a banked partial removal still refuses with forget-banked-partial',
+test('a banked partial removal still refuses with forget-banked-partial',
   async () => {
     const lines = journalLines();
     const nodeId = `oc:${sessionId}:tool:call_1`;
@@ -808,7 +808,7 @@ test('ISSUE-638: a banked partial removal still refuses with forget-banked-parti
     }
   });
 
-test('ISSUE-638: an L1 proof skips a unit whose last banked removal kept lines',
+test('an L1 proof skips a unit whose last banked removal kept lines',
   async () => {
     const lines = journalLines();
     const nodeId = `oc:${sessionId}:tool:call_1`;
@@ -834,7 +834,7 @@ test('ISSUE-638: an L1 proof skips a unit whose last banked removal kept lines',
     }
   });
 
-test('ISSUE-638: another L1 proof in the same generate document still applies',
+test('another L1 proof in the same generate document still applies',
   async () => {
     const lines = journalLines();
     const bankedNode = `oc:${sessionId}:tool:call_a1`;
@@ -863,7 +863,7 @@ test('ISSUE-638: another L1 proof in the same generate document still applies',
     }
   });
 
-test('ISSUE-638: a later whole-unit banked row supersedes a partial one for a proof',
+test('a later whole-unit banked row supersedes a partial one for a proof',
   async () => {
     const lines = journalLines();
     const nodeId = `oc:${sessionId}:tool:call_1`;
@@ -998,7 +998,7 @@ function fakeHost(options: {
   return host;
 }
 
-test('ADR-0074: setup registers compaction and generate, and both apply settled removals',
+test('setup registers compaction and generate, and both apply settled removals',
   async () => {
     const host = fakeHost();
     const cleanup = await createOpencodePlugin({
@@ -1052,7 +1052,7 @@ test('ADR-0074: setup registers compaction and generate, and both apply settled 
     }
   });
 
-test('ADR-0074: a host that refuses either registration still mounts', async () => {
+test('a host that refuses either registration still mounts', async () => {
   const host = fakeHost({ refuse: ['compaction', 'generate'] });
   const cleanup = await createOpencodePlugin({
     storage: { databasePath: ':memory:' }, journal: record => host.journal.push(record),

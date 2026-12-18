@@ -208,7 +208,7 @@ test("bug 3: a forget verdict never removes a content class's last live copy", (
   ]);
 });
 
-test("ISSUE-333: a forgetall on a located and an unlocated twin never erases the class", () => {
+test("a forgetall on a located and an unlocated twin never erases the class", () => {
   eachRow([
     ["the located twin keeps when its unlocated twin also forgets", row => {
       const planned = [
@@ -304,7 +304,7 @@ test("bug 6: the guard refuses a proof whose witness another plan in the batch r
       assert.ok(olderUnit !== undefined && witnessUnit !== undefined, `row: ${row} — both units exist`);
       if (olderUnit === undefined || witnessUnit === undefined) return;
       assert.deepEqual(codes(runChecks({ ...value, plans: [proofPlan(olderUnit, "superseded-by-reread")] })),
-        ["proof-unproven"], `row: ${row} — a written witness proves nothing (ADR-0123)`);
+        ["proof-unproven"], `row: ${row} — a written witness proves nothing`);
       assert.deepEqual(codes(runChecks({ ...value, plans: [proofPlan(witnessUnit, "stale-read")] })),
         [], `row: ${row} — plan B alone is proven`);
       const plans: readonly RulePlan[] = [

@@ -11,23 +11,15 @@ const HISTORIC_TIERED = Object.freeze({
   tierLineRatio: 0.7,
 });
 
-// @ts-expect-error ISSUE-996: 't2-post-pass-high' is a retired next-crossing reason
-const retiredT2PostPassHigh: TierDecision["reason"] = "t2-post-pass-high";
-// @ts-expect-error ISSUE-996: 't2-tier-line' is a retired next-crossing reason
-const retiredT2TierLine: TierDecision["reason"] = "t2-tier-line";
-// @ts-expect-error ISSUE-996: 't3-post-pass-high' is a retired next-crossing reason
-const retiredT3PostPassHigh: TierDecision["reason"] = "t3-post-pass-high";
-// @ts-expect-error ISSUE-996: 't3-tier-line' is a retired next-crossing reason
-const retiredT3TierLine: TierDecision["reason"] = "t3-tier-line";
-void retiredT2PostPassHigh;
-void retiredT2TierLine;
-void retiredT3PostPassHigh;
-void retiredT3TierLine;
+type RetiredTierReason = "t2-post-pass-high" | "t2-tier-line" | "t3-post-pass-high" | "t3-tier-line";
+type RetiredTierReasonRejected = Extract<RetiredTierReason, TierDecision["reason"]> extends never ? true : never;
+const retiredTierReasonsRejected: RetiredTierReasonRejected = true;
+void retiredTierReasonsRejected;
 
 
 const NOT_A_READING = [NaN, Infinity, -Infinity, 0, -1] as const;
 
-test("a non-finite, zero or negative reading is refused and stores no baseline (ISSUE-909)", () => {
+test("a non-finite, zero or negative reading is refused and stores no baseline", () => {
   const trigger = new PruneWindowTrigger(null, 60_000);
   for (const reading of NOT_A_READING) {
     assert.deepEqual(trigger.observeTier(reading),
@@ -73,11 +65,11 @@ test("no pass fires when the reading the last pass left is over 55% of the windo
   assert.deepEqual(tiered.observeTier(560_000),
     { fired: true, tier: "t1", reason: "t1" });
   assert.equal(tiered.tierTwoQueued, false,
-    "ADR-0112: the fire itself arms nothing; the post-T1 result decides");
+    "the fire itself arms nothing; the post-T1 result decides");
   tiered.noteT1Completed();
   assert.deepEqual(tiered.observeTier(560_000), { fired: false, tier: null, reason: "baseline" });
   assert.equal(tiered.tierTwoQueued, true,
-    "ADR-0112: the post-T1 baseline 560,000 is over 450,001, so the fold is armed");
+    "the post-T1 baseline 560,000 is over 450,001, so the fold is armed");
   assert.deepEqual(tiered.observeTier(660_000), { fired: false, tier: null, reason: "stood-down" },
     "a tiered latch keeps the over-45% stop");
   assert.deepEqual(tiered.observeTier(99_999), { fired: false, tier: null, reason: "below-bar" },
@@ -89,11 +81,11 @@ test("no pass fires when the reading the last pass left is over 55% of the windo
   assert.deepEqual(mid.observeTier(500_000), { fired: false, tier: null, reason: "baseline" });
   assert.deepEqual(mid.observeTier(600_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: a 50% post-t1 baseline is over the tiered 45% line, so the row names the hold");
+    "a 50% post-t1 baseline is over the tiered 45% line, so the row names the hold");
 });
 
 
-test("a skipped T1 crossing gives its count back; only a completed pass counts (ISSUE-888)", () => {
+test("a skipped T1 crossing gives its count back; only a completed pass counts", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   assert.deepEqual(trigger.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   assert.equal(trigger.tierState.t1Count, 1, "the fire counts once");
@@ -111,7 +103,7 @@ test("a skipped T1 crossing gives its count back; only a completed pass counts (
 });
 
 
-test("(a) ADR-0129: a bare reading over the line arms nothing, and tier 1 keeps its own trigger", () => {
+test("a bare reading over the line arms nothing, and tier 1 keeps its own trigger", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   trigger.restore({
     lastFireUsage: 103_114,
@@ -133,7 +125,7 @@ test("(a) ADR-0129: a bare reading over the line arms nothing, and tier 1 keeps 
     { fired: true, tier: "t1", reason: "t1" });
 });
 
-test("(b) ADR-0129: a pass result over the line arms the hold, and the hold names itself at the growth point", () => {
+test("a pass result over the line arms the hold, and the hold names itself at the growth point", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(trigger.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   trigger.noteT1Completed();
@@ -151,7 +143,7 @@ test("(b) ADR-0129: a pass result over the line arms the hold, and the hold name
     "the armed fold holds the automatic tier-1 fire");
 });
 
-test("ISSUE-1358: an armed hold names itself at every stop that would say stood-down", () => {
+test("an armed hold names itself at every stop that would say stood-down", () => {
   const armed = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(armed.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   armed.noteT1Completed();
@@ -186,7 +178,7 @@ test("ISSUE-1358: an armed hold names itself at every stop that would say stood-
     "a paused automatic trigger still names the stored hold");
 });
 
-test("(c) ADR-0129: a fold landing at 103,000 releases the hold, and tier 1 fires at 203,000", () => {
+test("a fold landing at 103,000 releases the hold, and tier 1 fires at 203,000", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(trigger.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   trigger.noteT1Completed();
@@ -208,7 +200,7 @@ test("(c) ADR-0129: a fold landing at 103,000 releases the hold, and tier 1 fire
   assert.equal(trigger.tierState.t1Count, 2);
 });
 
-test("(d) ADR-0129: the fold's measured reading decides the paid summary, never a priced saving", () => {
+test("the fold's measured reading decides the paid summary, never a priced saving", () => {
   const over = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(over.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   over.noteT1Completed();
@@ -245,7 +237,7 @@ test("(d) ADR-0129: the fold's measured reading decides the paid summary, never 
   assert.equal(under.tierThreePending, false, "a measured result under the line buys nothing");
 });
 
-test("(f) ISSUE-1424: a resumed latch keeps the queue its pass armed, whatever line the new process draws", () => {
+test("a resumed latch keeps the queue its pass armed, whatever line the new process draws", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   trigger.restore({
     lastFireUsage: 103_114,
@@ -264,7 +256,7 @@ test("(f) ISSUE-1424: a resumed latch keeps the queue its pass armed, whatever l
   assert.equal(trigger.tierThreePending, true, "and the summary the fold owes");
   assert.deepEqual(trigger.observeTier(203_114),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the carried verdict holds the fire and the row names the hold");
+    "the carried verdict holds the fire and the row names the hold");
   assert.equal(trigger.consumeT2Queue(), true, "the host point can still take it");
 
   const held = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
@@ -281,10 +273,10 @@ test("(f) ISSUE-1424: a resumed latch keeps the queue its pass armed, whatever l
   assert.equal(held.tierTwoQueued, true, "an at-line or over-line carry keeps the hold");
   assert.deepEqual(held.observeTier(271_082),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the post-pass stop names the hold it carries");
+    "the post-pass stop names the hold it carries");
 });
 
-test("ADR-0129: a cold boundary, a summary's result and a native compaction all release the hold", () => {
+test("a cold boundary, a summary's result and a native compaction all release the hold", () => {
   const cold = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   cold.restore({
     lastFireUsage: 200_000, belowSinceFire: false, baselinePending: false,
@@ -317,7 +309,7 @@ test("ADR-0129: a cold boundary, a summary's result and a native compaction all 
     { fired: true, tier: "t1", reason: "t1" });
 });
 
-test("ISSUE-1197: the host point pins neither the bar nor the line", () => {
+test("the host point pins neither the bar nor the line", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   trigger.setHostPointTokens(24_000);
   assert.equal(trigger.threshold, 100_000, "the bar stands, unclamped");
@@ -343,7 +335,7 @@ test("ISSUE-1197: the host point pins neither the bar nor the line", () => {
 });
 
 
-test("ADR-0104: a T2 fold's rebuilt depth below the bar is not an excursion; the next fire is baseline + bar", () => {
+test("a T2 fold's rebuilt depth below the bar is not an excursion; the next fire is baseline + bar", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   trigger.noteT2FoldCompleted();
   assert.deepEqual(trigger.observeTier(40_000), { fired: false, tier: null, reason: "baseline" }, "the fold stores the post-splice baseline");
@@ -390,12 +382,12 @@ test("ADR-0104: a T2 fold's rebuilt depth below the bar is not an excursion; the
     { fired: false, tier: null, reason: "below-bar" });
   assert.equal(lowered.snapshot().lastFireUsage, 30_000, "the low becomes the baseline");
   assert.equal(lowered.tierState.rebuildBaseline, undefined,
-    "the ADR-0121 low is a measured reading, not a rebuilt depth");
+    "the low is a measured reading, not a rebuilt depth");
   assert.equal(lowered.snapshot().belowSinceFire, true,
     "so the low records the excursion the stale mark suppressed");
 });
 
-test("ADR-0121: a below-bar reading after a fire lowers the baseline instead of firing at the bar", () => {
+test("a below-bar reading after a fire lowers the baseline instead of firing at the bar", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   trigger.noteT2FoldCompleted();
   trigger.observeTier(40_000);
@@ -416,7 +408,7 @@ test("ADR-0121: a below-bar reading after a fire lowers the baseline instead of 
     "one bar above the lowered baseline fires");
 });
 
-test("ADR-0106: the growth target is min(baseline + bar, host point)", () => {
+test("the growth target is min(baseline + bar, host point)", () => {
   const tiered = { ...HISTORIC_TIERED, tierLineRatio: 0.90 };
   const trigger = new PruneWindowTrigger(200_000, 60_000, tiered);
   trigger.setHostPointTokens(160_000);
@@ -430,7 +422,7 @@ test("ADR-0106: the growth target is min(baseline + bar, host point)", () => {
     "the target is 100,000, below the 140,000 stop-clamped line");
 });
 
-test("ADR-0126/0129: a fold's measured reading over the line keeps the hold", () => {
+test("a fold's measured reading over the line keeps the hold", () => {
   const trigger = new PruneWindowTrigger(200_000, 100_000, HISTORIC_TIERED);
   trigger.setHostPointTokens(134_464);
   trigger.noteT2FoldCompleted();
@@ -441,7 +433,7 @@ test("ADR-0126/0129: a fold's measured reading over the line keeps the hold", ()
   assert.equal(trigger.tierThreePending, true, "and the summary is owed");
   assert.deepEqual(trigger.observeTier(140_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "the queued fold holds the fire; the host point does not stand it down (ISSUE-1436)");
+    "the queued fold holds the fire; the host point does not stand it down");
   assert.deepEqual(trigger.observeTier(50_000),
     { fired: false, tier: null, reason: "below-bar" },
     "a below-bar excursion is the rebuilt depth, not a new low");
@@ -450,7 +442,7 @@ test("ADR-0126/0129: a fold's measured reading over the line keeps the hold", ()
   assert.equal(trigger.tierState.t1Count, 0, "no automatic tier-1 pass while the hold stands");
 });
 
-test("ADR-0126: the bar-at-line fire needs one bar of growth and obeys the stop gate", () => {
+test("the bar-at-line fire needs one bar of growth and obeys the stop gate", () => {
   const trigger = new PruneWindowTrigger(100_000, 40_000,
     { ...HISTORIC_TIERED, tierLineRatio: 0.4 });
   trigger.setHostPointTokens(null);
@@ -460,7 +452,7 @@ test("ADR-0126: the bar-at-line fire needs one bar of growth and obeys the stop 
     { fired: false, tier: null, reason: "stood-down" },
     "the line arms the fold, and 35,000 plus the 40,000 bar is 75,000: no fire");
   assert.equal(trigger.tierTwoQueued, false,
-    "ADR-0129: the line arms nothing; only a pass result does");
+    "the line arms nothing; only a pass result does");
   assert.equal(trigger.observeTier(40_100).fired, false,
     "a +100 reading does not fire at the line");
   assert.deepEqual(trigger.observeTier(80_000),
@@ -480,7 +472,7 @@ test("ADR-0126: the bar-at-line fire needs one bar of growth and obeys the stop 
   assert.equal(behind.tierState.t1Count, 1, "one tier-1 fire at this geometry");
 });
 
-test("ISSUE-1436: the live jump over the skip line takes the turn when the host point is behind", () => {
+test("the live jump over the skip line takes the turn when the host point is behind", () => {
   const geometry = { ...DEFAULT_TIERED_COMPACTION, tierLineRatio: 0.4 };
   const latch = {
     lastFireUsage: 58_991, belowSinceFire: false, baselinePending: false,
@@ -498,7 +490,7 @@ test("ISSUE-1436: the live jump over the skip line takes the turn when the host 
     "the jump is over both the 140,000 skip line and the 134,464 host point");
   assert.deepEqual(trigger.observeTier(140_500),
     { fired: false, tier: null, reason: "stood-down" },
-    "the same depth does not fire again: the fire leaves the over-the-line verdict (ADR-0135)");
+    "the same depth does not fire again: the fire leaves the over-the-line verdict");
   trigger.noteT1Completed();
   assert.deepEqual(trigger.observeTier(141_000),
     { fired: false, tier: null, reason: "baseline" },
@@ -518,7 +510,7 @@ test("ISSUE-1436: the live jump over the skip line takes the turn when the host 
 });
 
 
-test("ADR-0130: with no window, 100,000 of growth fires tier 1", () => {
+test("with no window, 100,000 of growth fires tier 1", () => {
   const trigger = new PruneWindowTrigger(null, null, DEFAULT_TIERED_COMPACTION,
     { barTokens: 100_000, escalationTokens: 160_000 });
   assert.equal(trigger.threshold, null, "no configured bar is claimed");
@@ -542,7 +534,7 @@ test("ADR-0130: with no window, 100,000 of growth fires tier 1", () => {
     "one fallback bar of growth above the baseline fires tier 1");
 });
 
-test("ISSUE-1332: the fallback numbers are counts, and a validated pair reaches the trigger unchanged", () => {
+test("the fallback numbers are counts, and a validated pair reaches the trigger unchanged", () => {
   const base = {
     thresholds: { capBytes: 8_192, capHeadBytes: null, episodeNoNewPathSteps: null,
       sealMaxLatencyTurns: 1 },
@@ -599,7 +591,7 @@ test("ISSUE-1332: the fallback numbers are counts, and a validated pair reaches 
     "one token short of the declared fold line arms nothing");
 });
 
-test("ADR-0129: the default option holds tier 1 while the fold is queued, and off fires it as today", () => {
+test("the default option holds tier 1 while the fold is queued, and off fires it as today", () => {
   const ladder = { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.4, tierLineRatio: 0.4 };
 
   const held = new PruneWindowTrigger(200_000, 40_000, ladder);
@@ -665,7 +657,7 @@ test("ADR-0129: the default option holds tier 1 while the fold is queued, and of
     "a cleared policy (no policy.json) restores the shipped answer, which is on");
 });
 
-test("ISSUE-1334: an at-rest drop never raises the baseline", () => {
+test("an at-rest drop never raises the baseline", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, DEFAULT_TIERED_COMPACTION);
   trigger.noteT1Completed();
   assert.deepEqual(trigger.observeTier(50_021),
@@ -707,7 +699,7 @@ test("ISSUE-1334: an at-rest drop never raises the baseline", () => {
     "a lower drop reading is the new low");
 });
 
-test("ISSUE-1357: an at-rest drop never raises the single-tier baseline", () => {
+test("an at-rest drop never raises the single-tier baseline", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000);
   trigger.notePassCompleted();
   assert.deepEqual(trigger.observeTier(50_021),
@@ -733,7 +725,7 @@ test("ISSUE-1357: an at-rest drop never raises the single-tier baseline", () => 
     "a lower drop reading is the new low");
 });
 
-test("ISSUE-1351: the first billed reading replaces a baseline a local estimate set", () => {
+test("the first billed reading replaces a baseline a local estimate set", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, HISTORIC_TIERED);
   trigger.noteT1Completed();
   assert.deepEqual(trigger.observeTier(40_000, { billed: false }),
@@ -754,7 +746,7 @@ test("ISSUE-1351: the first billed reading replaces a baseline a local estimate 
     "tier 1 fires at the billed baseline plus one bar");
 });
 
-test("ISSUE-1356: a first host reading over the skip line re-bases, never fires", () => {
+test("a first host reading over the skip line re-bases, never fires", () => {
   const trigger = new PruneWindowTrigger(400_000, 60_000);
   trigger.setHostPointTokens(280_000);
   trigger.notePassCompleted();
@@ -769,7 +761,7 @@ test("ISSUE-1356: a first host reading over the skip line re-bases, never fires"
   assert.equal(state.baselineFromEstimate ?? false, false, "the estimate mark is gone");
 });
 
-test("ADR-0129: a post-pass reading over the line leaves the hold standing on both settings", () => {
+test("a post-pass reading over the line leaves the hold standing on both settings", () => {
   const ladder = { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.4, tierLineRatio: 0.4 };
   const trigger = new PruneWindowTrigger(200_000, 40_000, ladder);
   assert.deepEqual(trigger.observeTier(40_000), { fired: true, tier: "t1", reason: "t1" },
@@ -811,7 +803,7 @@ const LOWERED_TIERED = Object.freeze({
   tierLineRatio: 0.2,
 });
 
-test("ISSUE-1382: a native compaction re-arms the stand-down, so tier 1 fires one bar above its reading", () => {
+test("a native compaction re-arms the stand-down, so tier 1 fires one bar above its reading", () => {
   const trigger = new PruneWindowTrigger(500_000, 60_000, LOWERED_TIERED);
   trigger.restore({
     lastFireUsage: 300_000, belowSinceFire: false, baselinePending: false,
@@ -819,7 +811,7 @@ test("ISSUE-1382: a native compaction re-arms the stand-down, so tier 1 fires on
   });
   assert.deepEqual(trigger.observeTier(301_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the row names the queued fold the armed pass left");
+    "the row names the queued fold the armed pass left");
   trigger.noteColdBoundary();
   assert.deepEqual(trigger.observeTier(112_507),
     { fired: false, tier: null, reason: "baseline" }, "the compacted reading is the new baseline");
@@ -828,7 +820,7 @@ test("ISSUE-1382: a native compaction re-arms the stand-down, so tier 1 fires on
     "one bar above the compaction's baseline fires tier 1: 112,507 + 60,000");
 });
 
-test("ISSUE-1382: the live order of 2026-12-10 replayed — cold baseline, shares lowered under it, three readings", () => {
+test("the live order of 2026-12-10 replayed — cold baseline, shares lowered under it, three readings", () => {
   const trigger = new PruneWindowTrigger(500_000, 100_000, DEFAULT_TIERED_COMPACTION);
   trigger.restore({ lastFireUsage: 398_865, belowSinceFire: false, baselinePending: false,
     baselineReason: "pass", t1Count: 1, t2Count: 0, t1Failed45: true, t2Queued: true });
@@ -850,13 +842,13 @@ test("ISSUE-1382: the live order of 2026-12-10 replayed — cold baseline, share
     "the fired reading is the cycle's baseline, the way every fire leaves it");
 });
 
-test("ISSUE-1382: a verdict stamped at a pass result survives a lower line, and a new baseline replaces it", () => {
+test("a verdict stamped at a pass result survives a lower line, and a new baseline replaces it", () => {
   const trigger = new PruneWindowTrigger(500_000, 100_000, DEFAULT_TIERED_COMPACTION);
   trigger.restore({ lastFireUsage: 300_000, belowSinceFire: false, baselinePending: false,
     baselineReason: "pass", t1Count: 1, t2Count: 1, t1Failed45: true, t2Queued: true });
   assert.deepEqual(trigger.observeTier(300_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: a pass left 300,000 over the 200,001 line, so the row names the hold");
+    "a pass left 300,000 over the 200,001 line, so the row names the hold");
   trigger.applySessionPolicy({ enabled: true, t1Tokens: 20_000, t2PostPassRatio: 0.4, tierLineRatio: 0.4 });
   assert.deepEqual(trigger.observeTier(320_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
@@ -867,7 +859,7 @@ test("ISSUE-1382: a verdict stamped at a pass result survives a lower line, and 
     "the fresh cycle fires one bar above the compaction's baseline");
 });
 
-test("ISSUE-1382: a summary clears the stand-down, and the dock reads the same verdict", () => {
+test("a summary clears the stand-down, and the dock reads the same verdict", () => {
   const trigger = new PruneWindowTrigger(500_000, 60_000,
     { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.2, tierLineRatio: 0.2 });
   trigger.restore({ lastFireUsage: 120_000, belowSinceFire: false, baselinePending: false,
@@ -875,7 +867,7 @@ test("ISSUE-1382: a summary clears the stand-down, and the dock reads the same v
   assert.equal(trigger.t1StoodDown, true, "the dock reads the pass's verdict");
   assert.deepEqual(trigger.observeTier(131_082),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: and the trigger names the hold that stands the pass down");
+    "and the trigger names the hold that stands the pass down");
 
   trigger.noteT3HijackAttempted();
   assert.equal(trigger.noteTierSpliceCompleted(90_000), true, "the summary's result is the baseline");
@@ -885,7 +877,7 @@ test("ISSUE-1382: a summary clears the stand-down, and the dock reads the same v
 });
 
 
-test("ISSUE-1426: an unbilled post-pass row arms nothing and stands nothing down", () => {
+test("an unbilled post-pass row arms nothing and stands nothing down", () => {
   const trigger = new PruneWindowTrigger(200_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(trigger.observeTier(101_924), { fired: true, tier: "t1", reason: "t1" });
   trigger.noteT1Completed();
@@ -901,7 +893,7 @@ test("ISSUE-1426: an unbilled post-pass row arms nothing and stands nothing down
     "the baseline is billed, not an estimate");
 });
 
-test("ISSUE-1426: a billed post-pass row over the line still arms and still stands down", () => {
+test("a billed post-pass row over the line still arms and still stands down", () => {
   const trigger = new PruneWindowTrigger(200_000, 100_000, DEFAULT_TIERED_COMPACTION);
   assert.deepEqual(trigger.observeTier(101_924), { fired: true, tier: "t1", reason: "t1" });
   trigger.noteT1Completed();
@@ -933,7 +925,7 @@ test("owner ruling 2026-12-12: with no host point the boundary over the line tak
   assert.equal(trigger.tierTwoQueued, true, "a post-pass depth over 36,001 queues the fold");
   assert.deepEqual(trigger.observeTier(162_000, { billed: true }),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the queue holds the next boundary, and the row names it");
+    "the queue holds the next boundary, and the row names it");
 });
 
 test("owner ruling 2026-12-12: a boundary that jumps past the skip line fires with no host point", () => {
@@ -957,7 +949,7 @@ test("owner ruling 2026-12-12: a boundary that jumps past the skip line fires wi
     "and a same-depth re-read does not fire again");
 });
 
-test("ISSUE-1339: a stored tier share lands on its exact token", () => {
+test("a stored tier share lands on its exact token", () => {
   assert.equal(effectiveTierLineOf(200_000, 0.28), 56_000,
     "28% at-or-above is exactly 56,000");
   const tiered = new PruneWindowTrigger(200_000, 100_000,

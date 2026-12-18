@@ -87,7 +87,7 @@ test("wrong session rejects a reused guard", async () => {
   if (!validation.ok) assert.ok(validation.issues.some(i => i.code === "wrong-session"));
 });
 
-test("a rejected malformed first input leaves the guard unbound (ISSUE-305)", async () => {
+test("a rejected malformed first input leaves the guard unbound", async () => {
   const g = guard();
   const v = entry();
   const first = await g.validate({ ...v, snapshot: { ...v.snapshot, sessionId: "" } });
@@ -97,7 +97,7 @@ test("a rejected malformed first input leaves the guard unbound (ISSUE-305)", as
     `the real session validates after a rejected first input: ${JSON.stringify(second.ok ? [] : second.issues)}`);
 });
 
-test("a ledger I/O throw during validation is ledger-io (ISSUE-313)", async () => {
+test("a ledger I/O throw during validation is ledger-io", async () => {
   const v = seal();
   const node = result({ evidence: { ...result().evidence, sourceRecallId: "recall-evidence" } });
   const value = { ...v, snapshot: { ...v.snapshot, nodes: [message(), node] } };

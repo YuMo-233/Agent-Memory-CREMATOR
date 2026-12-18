@@ -108,7 +108,7 @@ test("no shipped rule plans the read away at rest", () => {
     "no shipped rule can plan a stale-read removal");
 });
 
-test("one file spelled two ways is one path for class 2 (ISSUE-1290)", () => {
+test("one file spelled two ways is one path for class 2", () => {
   const displayOnly = resultNode({ id: "read-1", step: 1, kind: "read", target: PATH,
     text: "export const answer = 1;\n",
     paths: [{ pathKey: PATH, displayPath: "app.ts", title: null, lineCount: 3,

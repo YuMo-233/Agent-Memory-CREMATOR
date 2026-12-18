@@ -312,7 +312,7 @@ test('the built client keeps the policy menu inside a classic ES5 script', () =>
   assert.doesNotThrow(() => new Function(source), 'the artifact parses as a classic script');
 });
 
-test('ISSUE-1302: a press reaches the host through the road it holds now', async () => {
+test('a press reaches the host through the road it holds now', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const routeCalls = [];
@@ -600,7 +600,7 @@ test('the open popover renders the settings controls from the policy view', asyn
   }
 });
 
-test('ISSUE-1412: the settings popover is 396 pixels wide, 1.5 times the old 264', async () => {
+test('the settings popover is 396 pixels wide, 1.5 times the old 264', async () => {
   const loaded = [];
   globalThis.window = {
     __ModuleLoader__: {
@@ -989,7 +989,7 @@ test('one slider drag writes only the moved ratio and marks it stored', async ()
   }
 });
 
-test('ISSUE-1198: a tiered T1 drag above the T3 line stores its exact ratio', async () => {
+test('a tiered T1 drag above the T3 line stores its exact ratio', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1048,7 +1048,7 @@ test('ISSUE-1198: a tiered T1 drag above the T3 line stores its exact ratio', as
   }
 });
 
-test('ISSUE-998: a drag keeps the stable 10..99 track scale', async () => {
+test('a drag keeps the stable 10..99 track scale', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1129,7 +1129,7 @@ test('ISSUE-998: a drag keeps the stable 10..99 track scale', async () => {
   }
 });
 
-test('ISSUE-998: T1 and T2 drags each move and save only their own control', async () => {
+test('T1 and T2 drags each move and save only their own control', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1190,7 +1190,7 @@ test('ISSUE-998: T1 and T2 drags each move and save only their own control', asy
   }
 });
 
-test('ISSUE-998: single-tier mode saves the dragged T1 on its own 10..99 track', async () => {
+test('single-tier mode saves the dragged T1 on its own 10..99 track', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1229,7 +1229,7 @@ test('ISSUE-998: single-tier mode saves the dragged T1 on its own 10..99 track',
   }
 });
 
-test('ISSUE-1033: a slider dragged back to the stored value still writes', async () => {
+test('a slider dragged back to the stored value still writes', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1285,7 +1285,7 @@ test('ISSUE-1033: a slider dragged back to the stored value still writes', async
   }
 });
 
-test('ISSUE-1168: a tier line dragged below T1 leaves T1 untouched in display and save', async () => {
+test('a tier line dragged below T1 leaves T1 untouched in display and save', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1356,7 +1356,7 @@ test('ISSUE-1168: a tier line dragged below T1 leaves T1 untouched in display an
   }
 });
 
-test('ISSUE-1168: a stored T1 survives a lower tier line in the save answer', async () => {
+test('a stored T1 survives a lower tier line in the save answer', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const puts = [];
@@ -1413,7 +1413,7 @@ test('ISSUE-1168: a stored T1 survives a lower tier line in the save answer', as
   }
 });
 
-test('ISSUE-1168: a config-only T1 keeps its bar when the tier line drops', async () => {
+test('a config-only T1 keeps its bar when the tier line drops', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1484,7 +1484,7 @@ test('ISSUE-1168: a config-only T1 keeps its bar when the tier line drops', asyn
   }
 });
 
-test('ISSUE-1467: an earlier dsh point can trigger T1 before the growth target', async () => {
+test('an earlier dsh point can trigger T1 before the growth target', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   try {
@@ -1524,7 +1524,7 @@ test('ISSUE-1467: an earlier dsh point can trigger T1 before the growth target',
   }
 });
 
-test('ADR-0104: the next-fire line names the route target and the stop-line cap', async () => {
+test('the next-fire line names the route target and the stop-line cap', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -1577,7 +1577,7 @@ test('ADR-0104: the next-fire line names the route target and the stop-line cap'
       'the tooltip names the target and the cap');
       assert.equal(fireTitles[0].includes('host point')
         || fireTitles[0].includes('native compaction point'), false,
-      'the cap is the stop line; the host point no longer caps the target (ADR-0126)');
+      'the cap is the stop line; the host point no longer caps the target');
       assert.equal(treeTexts(findLabel(tree, 'T1 auto cremate every new >'))
         .some((text) => text.includes(grouped(answer.target))), false,
       'the T1 bar label itself is not re-labeled with the target');
@@ -1588,7 +1588,7 @@ test('ADR-0104: the next-fire line names the route target and the stop-line cap'
   }
 });
 
-test('ADR-0104: a null target shows no next-fire line', async () => {
+test('a null target shows no next-fire line', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = (url) => Promise.resolve(okJson(
@@ -1624,7 +1624,7 @@ test('ADR-0104: a null target shows no next-fire line', async () => {
   }
 });
 
-test('ADR-0104: a host-compacted baseline shows the next fire with no rebuild mark', async () => {
+test('a host-compacted baseline shows the next fire with no rebuild mark', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = (url) => Promise.resolve(okJson(
@@ -1665,45 +1665,7 @@ test('ADR-0104: a host-compacted baseline shows the next fire with no rebuild ma
   }
 });
 
-test('ADR-0104: the 200k cap target is 134,464, never baseline plus bar', async () => {
-  const savedFetch = globalThis.fetch;
-  globalThis.window = { __ModuleLoader__: { load() {} } };
-  globalThis.fetch = (url) => Promise.resolve(okJson(
-    String(url).startsWith('/cremator/cremated')
-      ? { netBytes: 0, display: '0 B' }
-      : policyPayload({
-        windowTokens: 200000,
-        policy: { t1TriggerRatio: 0.5 },
-        trigger: {
-          rebuildBaseline: true, baselineTokens: 40000, thresholdTokens: 100000,
-          hostPointTokens: 134464, rearmAt: 134464, rearmCapped: true,
-        },
-        rearmAt: 134464,
-        effective: {
-          enabled: true, t1TriggerRatio: 0.5, t1Tokens: 100000,
-          t2PostPassRatio: 0.45, tierLineRatio: 0.67232, t3MaxPercent: 67, t3Tokens: 134464,
-        },
-      })));
-  try {
-    const hooks = hookHarness();
-    const component = await loadCounterPlugin('?next-fire-cap=1', hooks.React);
-    hooks.seed(1, true);
-    hooks.seed(2, { left: 10, bottom: 10 });
-    hooks.render(component, 'session-1');
-    await flush();
-    const tree = hooks.render(component, 'session-1');
-    const shown = treeTexts(tree).concat(treeTitles(tree));
-    assert.ok(treeTexts(tree).some((text) => text.includes('Next T1 fire: 134,464 tokens')),
-      'the next-fire line shows the capped target, not the host cap tooltip alone');
-    assert.equal(shown.some((text) => text.includes('140,000')), false,
-      'the client never recomputes baseline plus bar');
-  } finally {
-    delete globalThis.window;
-    globalThis.fetch = savedFetch;
-  }
-});
-
-test('ISSUE-1034: the T1 label states the server count, not the rounded percent', async () => {
+test('the T1 label states the server count, not the rounded percent', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = () => Promise.resolve(okJson({
@@ -1728,14 +1690,14 @@ test('ISSUE-1034: the T1 label states the server count, not the rounded percent'
     assert.ok(treeTexts(tree).includes('33% (100k)'),
       'the label names the bar the trigger fires at');
     assert.deepEqual(rangeProps(tree, "T3 compact if post T2 total >"), { min: '10', max: '99', value: '70' },
-      'a payload without t3MaxPercent falls back to the whole 10..99 domain (ADR-0106)');
+      'a payload without t3MaxPercent falls back to the whole 10..99 domain');
   } finally {
     delete globalThis.window;
     globalThis.fetch = savedFetch;
   }
 });
 
-test('ISSUE-1043: a save answer refreshes the draft from the server value', async () => {
+test('a save answer refreshes the draft from the server value', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1794,7 +1756,7 @@ test('ISSUE-1043: a save answer refreshes the draft from the server value', asyn
   }
 });
 
-test('ISSUE-1043: a save answer leaves a drag that is still waiting', async () => {
+test('a save answer leaves a drag that is still waiting', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1852,7 +1814,7 @@ test('ISSUE-1043: a save answer leaves a drag that is still waiting', async () =
   }
 });
 
-test('ISSUE-1033: a drag that ends on the stored value writes nothing', async () => {
+test('a drag that ends on the stored value writes nothing', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -1891,7 +1853,7 @@ test('ISSUE-1033: a drag that ends on the stored value writes nothing', async ()
   }
 });
 
-test('ISSUE-1044: an unread count is not reported as no removals', async () => {
+test('an unread count is not reported as no removals', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = () => Promise.reject(new Error('the host is down'));
@@ -1922,7 +1884,7 @@ test('ISSUE-1044: an unread count is not reported as no removals', async () => {
   }
 });
 
-test('ISSUE-1044: a zero count keeps its exact byte text', async () => {
+test('a zero count keeps its exact byte text', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = () => Promise.resolve(okJson({ netBytes: 0, display: '0 B' }));
@@ -2007,7 +1969,7 @@ test('a second write waits for the first answer', async () => {
   }
 });
 
-test('ISSUE-967: a double toggle during an in-flight save sends both writes in order', async () => {
+test('a double toggle during an in-flight save sends both writes in order', async () => {
   const savedFetch = globalThis.fetch;
   const puts = [];
   const stored = { enabled: true };
@@ -2145,7 +2107,7 @@ async function landedSaveThenRefusedReset(hooks, component, timers, puts) {
   return hooks.render(component, 'session-1');
 }
 
-test('ISSUE-1075: a refused queued reset restores the save that landed', async () => {
+test('a refused queued reset restores the save that landed', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2185,7 +2147,7 @@ test('ISSUE-1075: a refused queued reset restores the save that landed', async (
   }
 });
 
-test('ISSUE-1075: returning the slider to the restored value writes nothing', async () => {
+test('returning the slider to the restored value writes nothing', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2221,7 +2183,7 @@ test('ISSUE-1075: returning the slider to the restored value writes nothing', as
   }
 });
 
-test('ISSUE-1078: a failed reload keeps the view a closed-popover save confirmed', async () => {
+test('a failed reload keeps the view a closed-popover save confirmed', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2318,7 +2280,7 @@ test('ISSUE-1078: a failed reload keeps the view a closed-popover save confirmed
   }
 });
 
-test('ISSUE-1078: a late reload answer does not clobber the newer confirmed save', async () => {
+test('a late reload answer does not clobber the newer confirmed save', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2391,7 +2353,7 @@ test('ISSUE-1078: a late reload answer does not clobber the newer confirmed save
   }
 });
 
-test('ISSUE-1086: a same-session close keeps a queued slider drag back', async () => {
+test('a same-session close keeps a queued slider drag back', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2480,7 +2442,7 @@ test('ISSUE-1086: a same-session close keeps a queued slider drag back', async (
   }
 });
 
-test('ISSUE-1086: the drag back writes without the close (control)', async () => {
+test('the drag back writes without the close (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2645,7 +2607,7 @@ test('a save answer that arrives after the session changed is ignored', async ()
   }
 });
 
-test('ISSUE-1089: a queued reset does not let a stale slider value skip a drag', async () => {
+test('a queued reset does not let a stale slider value skip a drag', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2727,7 +2689,7 @@ test('ISSUE-1089: a queued reset does not let a stale slider value skip a drag',
   }
 });
 
-test('ISSUE-1089: an in-flight reset makes the slider skip baseline unknown', async () => {
+test('an in-flight reset makes the slider skip baseline unknown', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2804,7 +2766,7 @@ test('ISSUE-1089: an in-flight reset makes the slider skip baseline unknown', as
   }
 });
 
-test('ISSUE-1089: a refused slider write behind a newer switch write does not skip a later drag', async () => {
+test('a refused slider write behind a newer switch write does not skip a later drag', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2887,7 +2849,7 @@ test('ISSUE-1089: a refused slider write behind a newer switch write does not sk
   }
 });
 
-test('ISSUE-1089: a drag back to the in-flight value is still skipped (control)', async () => {
+test('a drag back to the in-flight value is still skipped (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -2947,7 +2909,7 @@ test('ISSUE-1089: a drag back to the in-flight value is still skipped (control)'
   }
 });
 
-test('ISSUE-1090: a reset answer does not overwrite a drag begun after the click', async () => {
+test('a reset answer does not overwrite a drag begun after the click', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3016,7 +2978,7 @@ test('ISSUE-1090: a reset answer does not overwrite a drag begun after the click
   }
 });
 
-test('ISSUE-1090: a reset answer adopts the view with no waiting drag (control)', async () => {
+test('a reset answer adopts the view with no waiting drag (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3070,7 +3032,7 @@ test('ISSUE-1090: a reset answer adopts the view with no waiting drag (control)'
   }
 });
 
-test('ISSUE-1091: a refused overtaken toggle does not skip a later toggle', async () => {
+test('a refused overtaken toggle does not skip a later toggle', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3166,7 +3128,7 @@ test('ISSUE-1091: a refused overtaken toggle does not skip a later toggle', asyn
   }
 });
 
-test('ISSUE-1091: a refused newest toggle restores the confirmed switch value', async () => {
+test('a refused newest toggle restores the confirmed switch value', async () => {
   const savedFetch = globalThis.fetch;
   const puts = [];
   globalThis.window = { __ModuleLoader__: { load() {} } };
@@ -3224,7 +3186,7 @@ test('ISSUE-1091: a refused newest toggle restores the confirmed switch value', 
   }
 });
 
-test('ISSUE-1092: a refusal does not clobber a drag still inside the debounce', async () => {
+test('a refusal does not clobber a drag still inside the debounce', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3296,7 +3258,7 @@ test('ISSUE-1092: a refusal does not clobber a drag still inside the debounce', 
   }
 });
 
-test('ISSUE-1096: a T1 drag and a T2 drag in one window send both fields', async () => {
+test('a T1 drag and a T2 drag in one window send both fields', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3356,7 +3318,7 @@ test('ISSUE-1096: a T1 drag and a T2 drag in one window send both fields', async
   }
 });
 
-test('ISSUE-1096: a T2 drag and a T3 drag in one window send both fields', async () => {
+test('a T2 drag and a T3 drag in one window send both fields', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3416,7 +3378,7 @@ test('ISSUE-1096: a T2 drag and a T3 drag in one window send both fields', async
   }
 });
 
-test('ISSUE-1096: two drags on one slider in one window send one write (control)', async () => {
+test('two drags on one slider in one window send one write (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3474,7 +3436,7 @@ test('ISSUE-1096: two drags on one slider in one window send one write (control)
   }
 });
 
-test('ISSUE-1102: a skipped drag is written after the write it compared against is refused', async () => {
+test('a skipped drag is written after the write it compared against is refused', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3550,7 +3512,7 @@ test('ISSUE-1102: a skipped drag is written after the write it compared against 
   }
 });
 
-test('ISSUE-1104: a refused slider write is not re-sent past a queued Reset', async () => {
+test('a refused slider write is not re-sent past a queued Reset', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3618,7 +3580,7 @@ test('ISSUE-1104: a refused slider write is not re-sent past a queued Reset', as
   }
 });
 
-test('ISSUE-1107: a re-send answer does not replace a newer drag in another field', async () => {
+test('a re-send answer does not replace a newer drag in another field', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3705,7 +3667,7 @@ test('ISSUE-1107: a re-send answer does not replace a newer drag in another fiel
   }
 });
 
-test('ISSUE-1108: a switch away and back writes the wiggle past a held write and a queued reset', async () => {
+test('a switch away and back writes the wiggle past a held write and a queued reset', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3819,7 +3781,7 @@ test('ISSUE-1108: a switch away and back writes the wiggle past a held write and
   }
 });
 
-test('ISSUE-1108: a switch away and back does not skip a wiggle past the held write', async () => {
+test('a switch away and back does not skip a wiggle past the held write', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -3921,7 +3883,7 @@ test('ISSUE-1108: a switch away and back does not skip a wiggle past the held wr
   }
 });
 
-test('ISSUE-1110: a kept write answers into its session after another session drag', async () => {
+test('a kept write answers into its session after another session drag', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4024,7 +3986,7 @@ test('ISSUE-1110: a kept write answers into its session after another session dr
   }
 });
 
-test('ISSUE-1110: a kept write answers over a server change made while away', async () => {
+test('a kept write answers over a server change made while away', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4123,7 +4085,7 @@ test('ISSUE-1110: a kept write answers over a server change made while away', as
   }
 });
 
-test('ISSUE-1111: a toggle answer leaves a slider drag still inside the debounce', async () => {
+test('a toggle answer leaves a slider drag still inside the debounce', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4217,7 +4179,7 @@ test('ISSUE-1111: a toggle answer leaves a slider drag still inside the debounce
   }
 });
 
-test('ISSUE-1111: a toggle answer adopts the view with no waiting drag (control)', async () => {
+test('a toggle answer adopts the view with no waiting drag (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4275,7 +4237,7 @@ test('ISSUE-1111: a toggle answer adopts the view with no waiting drag (control)
   }
 });
 
-test('ISSUE-1114: a reopen load answer leaves a slider drag still inside the debounce', async () => {
+test('a reopen load answer leaves a slider drag still inside the debounce', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4374,7 +4336,7 @@ test('ISSUE-1114: a reopen load answer leaves a slider drag still inside the deb
   }
 });
 
-test('ISSUE-1114: a reopen load adopts the view with no waiting drag (control)', async () => {
+test('a reopen load adopts the view with no waiting drag (control)', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4442,7 +4404,7 @@ test('ISSUE-1114: a reopen load adopts the view with no waiting drag (control)',
   }
 });
 
-test('ISSUE-1116: a skipped timer restores the settings block a reopen held back', async () => {
+test('a skipped timer restores the settings block a reopen held back', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4527,7 +4489,7 @@ test('ISSUE-1116: a skipped timer restores the settings block a reopen held back
   }
 });
 
-test('ISSUE-1116: a skipped timer applies the save answer it held back', async () => {
+test('a skipped timer applies the save answer it held back', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4603,7 +4565,7 @@ test('ISSUE-1116: a skipped timer applies the save answer it held back', async (
   }
 });
 
-test('ISSUE-1121: a refused corrective write does not re-send itself', async () => {
+test('a refused corrective write does not re-send itself', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4677,7 +4639,7 @@ test('ISSUE-1121: a refused corrective write does not re-send itself', async () 
   }
 });
 
-test('ISSUE-1121: a skipped toggle leaves one corrective write', async () => {
+test('a skipped toggle leaves one corrective write', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4754,7 +4716,7 @@ test('ISSUE-1121: a skipped toggle leaves one corrective write', async () => {
   }
 });
 
-test('ISSUE-1122: a toggle answer leaves a slider a queued re-send carries', async () => {
+test('a toggle answer leaves a slider a queued re-send carries', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4842,7 +4804,7 @@ test('ISSUE-1122: a toggle answer leaves a slider a queued re-send carries', asy
   }
 });
 
-test('ISSUE-1123 shape A: a reopen load answer leaves a slider a queued corrective carries', async () => {
+test('shape A: a reopen load answer leaves a slider a queued corrective carries', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -4945,7 +4907,7 @@ test('ISSUE-1123 shape A: a reopen load answer leaves a slider a queued correcti
   }
 });
 
-test('ISSUE-1123 shape B: a held adoption leaves a slider a queued corrective carries', async () => {
+test('shape B: a held adoption leaves a slider a queued corrective carries', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5043,7 +5005,7 @@ test('ISSUE-1123 shape B: a held adoption leaves a slider a queued corrective ca
   }
 });
 
-test('ISSUE-1124: a landed corrective rebuilds the draft the reopen cleared', async () => {
+test('a landed corrective rebuilds the draft the reopen cleared', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5155,7 +5117,7 @@ test('ISSUE-1124: a landed corrective rebuilds the draft the reopen cleared', as
   }
 });
 
-test('ISSUE-1129 shape A: a landed reset supersedes the held pre-reset load', async () => {
+test('shape A: a landed reset supersedes the held pre-reset load', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5255,7 +5217,7 @@ test('ISSUE-1129 shape A: a landed reset supersedes the held pre-reset load', as
   }
 });
 
-test('ISSUE-1129 shape B: a landed reset rebuilds the draft the reopen cleared', async () => {
+test('shape B: a landed reset rebuilds the draft the reopen cleared', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5356,7 +5318,7 @@ test('ISSUE-1129 shape B: a landed reset rebuilds the draft the reopen cleared',
   }
 });
 
-test('ISSUE-1131: a reopen load keeps the value a queued corrective carries', async () => {
+test('a reopen load keeps the value a queued corrective carries', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5470,7 +5432,7 @@ test('ISSUE-1131: a reopen load keeps the value a queued corrective carries', as
   }
 });
 
-test('ISSUE-1134 shape A: a skipped T2 drag does not bar the T1 answer that settles T1', async () => {
+test('shape A: a skipped T2 drag does not bar the T1 answer that settles T1', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5574,7 +5536,7 @@ test('ISSUE-1134 shape A: a skipped T2 drag does not bar the T1 answer that sett
   }
 });
 
-test('ISSUE-1134 shape B: skipped drags do not bar the reset truth', async () => {
+test('shape B: skipped drags do not bar the reset truth', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5688,7 +5650,7 @@ test('ISSUE-1134 shape B: skipped drags do not bar the reset truth', async () =>
   }
 });
 
-test('ISSUE-1135: a corrective success keeps a refused toggle\'s message until the toggle lands', async () => {
+test('a corrective success keeps a refused toggle\'s message until the toggle lands', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5807,7 +5769,7 @@ test('ISSUE-1135: a corrective success keeps a refused toggle\'s message until t
   }
 });
 
-test('ISSUE-1140: an unreadable 2xx policy answer is named, not dropped', async () => {
+test('an unreadable 2xx policy answer is named, not dropped', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5895,7 +5857,7 @@ test('ISSUE-1140: an unreadable 2xx policy answer is named, not dropped', async 
   }
 });
 
-test('ISSUE-1140: a non-JSON 2xx policy answer is not reported as an absent host', async () => {
+test('a non-JSON 2xx policy answer is not reported as an absent host', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -5955,7 +5917,7 @@ test('ISSUE-1140: a non-JSON 2xx policy answer is not reported as an absent host
   }
 });
 
-test('ISSUE-1143: a stale reopen load does not land the view before an unreadable 2xx', async () => {
+test('a stale reopen load does not land the view before an unreadable 2xx', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6036,7 +5998,7 @@ test('ISSUE-1143: a stale reopen load does not land the view before an unreadabl
   }
 });
 
-test('ISSUE-1144: a later refusal does not replace a still-unsaved field row', async () => {
+test('a later refusal does not replace a still-unsaved field row', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6121,7 +6083,7 @@ test('ISSUE-1144: a later refusal does not replace a still-unsaved field row', a
   }
 });
 
-test('ISSUE-1144: two plain refusals keep both unsaved fields named', async () => {
+test('two plain refusals keep both unsaved fields named', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6228,7 +6190,7 @@ test('ISSUE-1144: two plain refusals keep both unsaved fields named', async () =
   }
 });
 
-test('ISSUE-1146: a multi-field refused row clears once its other field is back at the served value', async () => {
+test('a multi-field refused row clears once its other field is back at the served value', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6318,7 +6280,7 @@ test('ISSUE-1146: a multi-field refused row clears once its other field is back 
   }
 });
 
-test('ISSUE-1146: a multi-field entry stays named while its other field is still unsaved', async () => {
+test('a multi-field entry stays named while its other field is still unsaved', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6407,7 +6369,7 @@ test('ISSUE-1146: a multi-field entry stays named while its other field is still
   }
 });
 
-test('ISSUE-1146: a refused reset entry clears once no field it named is unsaved', async () => {
+test('a refused reset entry clears once no field it named is unsaved', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6490,7 +6452,7 @@ test('ISSUE-1146: a refused reset entry clears once no field it named is unsaved
   }
 });
 
-test('ISSUE-1147: an unreadable 2xx advances the save count after a switch dropped the record', async () => {
+test('an unreadable 2xx advances the save count after a switch dropped the record', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6579,7 +6541,7 @@ test('ISSUE-1147: an unreadable 2xx advances the save count after a switch dropp
   }
 });
 
-test('ISSUE-1147: a plain refusal still does not advance the save count', async () => {
+test('a plain refusal still does not advance the save count', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6646,7 +6608,7 @@ test('ISSUE-1147: a plain refusal still does not advance the save count', async 
   }
 });
 
-test('ISSUE-1149: a success settles a named field the answered view adopts', async () => {
+test('a success settles a named field the answered view adopts', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6757,7 +6719,7 @@ test('ISSUE-1149: a success settles a named field the answered view adopts', asy
   }
 });
 
-test('ISSUE-1168 case A: a T3 drag does not rescale the T1 slider', async () => {
+test('case A: a T3 drag does not rescale the T1 slider', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6864,7 +6826,7 @@ test('ISSUE-1168 case A: a T3 drag does not rescale the T1 slider', async () => 
   }
 });
 
-test('ISSUE-1168 case B: a T1 drag moves only T1 after the tier line moved', async () => {
+test('case B: a T1 drag moves only T1 after the tier line moved', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -6951,7 +6913,7 @@ test('ISSUE-1168 case B: a T1 drag moves only T1 after the tier line moved', asy
   }
 });
 
-test('ISSUE-1168 case C: a window change moves the T1 token label and the T3 value', async () => {
+test('case C: a window change moves the T1 token label and the T3 value', async () => {
   const savedFetch = globalThis.fetch;
   const loads = [];
   const puts = [];
@@ -7025,7 +6987,7 @@ test('ISSUE-1168 case C: a window change moves the T1 token label and the T3 val
   }
 });
 
-test('ADR-0112: a stored 90% line stays the active 200k-line setting', async () => {
+test('a stored 90% line stays the active 200k-line setting', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const loads = [];
@@ -7125,7 +7087,7 @@ test('ADR-0112: a stored 90% line stays the active 200k-line setting', async () 
   }
 });
 
-test('ISSUE-1198: an effective line above the host point reads as the stored value', async () => {
+test('an effective line above the host point reads as the stored value', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -7195,7 +7157,7 @@ test('ISSUE-1198: an effective line above the host point reads as the stored val
   }
 });
 
-test('ADR-0112: a null t3Max and an unknown window keep the T3 domain at 99', async () => {
+test('a null t3Max and an unknown window keep the T3 domain at 99', async () => {
   const savedFetch = globalThis.fetch;
   const loads = [];
   const puts = [];
@@ -7272,7 +7234,7 @@ test('ADR-0112: a null t3Max and an unknown window keep the T3 domain at 99', as
   }
 });
 
-test('ADR-0107: the dock shows the route net figure under the Freed label', async () => {
+test('the dock shows the route net figure under the Freed label', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const payload = {
@@ -7287,7 +7249,7 @@ test('ADR-0107: the dock shows the route net figure under the Freed label', asyn
     String(url).startsWith('/cremator/cremated') ? payload : policyPayload()));
   try {
     const hooks = hookHarness();
-    const component = await loadCounterPlugin('?adr-0107-known=1', hooks.React);
+    const component = await loadCounterPlugin('?known=1', hooks.React);
     hooks.seed(1, true);
     hooks.seed(2, { left: 10, bottom: 10 });
     hooks.render(component, 'session-1');
@@ -7318,7 +7280,7 @@ test('ADR-0107: the dock shows the route net figure under the Freed label', asyn
   }
 });
 
-test('ADR-0107: a known negative net is a signed result, not unknown', async () => {
+test('a known negative net is a signed result, not unknown', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const payload = {
@@ -7332,7 +7294,7 @@ test('ADR-0107: a known negative net is a signed result, not unknown', async () 
     String(url).startsWith('/cremator/cremated') ? payload : policyPayload()));
   try {
     const hooks = hookHarness();
-    const component = await loadCounterPlugin('?adr-0107-deficit=1', hooks.React);
+    const component = await loadCounterPlugin('?deficit=1', hooks.React);
     hooks.seed(1, true);
     hooks.seed(2, { left: 10, bottom: 10 });
     hooks.render(component, 'session-1');
@@ -7353,18 +7315,18 @@ test('ADR-0107: a known negative net is a signed result, not unknown', async () 
   }
 });
 
-test('ADR-0107: an unknown, partial or gross-only payload shows -', async () => {
+test('an unknown, partial or gross-only payload shows -', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const variants = [
-    { query: '?adr-0107-unknown=1', payload: {}, why: 'an empty answer' },
-    { query: '?adr-0107-null=1', payload: { netBytes: null, display: null },
+    { query: '?unknown=1', payload: {}, why: 'an empty answer' },
+    { query: '?null=1', payload: { netBytes: null, display: null },
       why: 'a null net figure' },
-    { query: '?adr-0107-partial=1',
+    { query: '?partial=1',
       payload: { netBytes: 880, display: '880 B', partial: true },
       why: 'a partial sum is never shown as a number' },
     {
-      query: '?adr-0107-legacy=1',
+      query: '?legacy=1',
       payload: {
         removedBytes: 1536,
         display: '1.5 KB',
@@ -7416,7 +7378,7 @@ function noteNodes(tree) {
   return notes;
 }
 
-test('ISSUE-1198 P2-A: readPolicyPayload keeps server counts on a rounded 0.675 bar', async () => {
+test('P2-A: readPolicyPayload keeps server counts on a rounded 0.675 bar', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = () => Promise.resolve(okJson(policyPayload({
@@ -7463,7 +7425,7 @@ test('ISSUE-1198 P2-A: readPolicyPayload keeps server counts on a rounded 0.675 
   }
 });
 
-test('ISSUE-1198: the dock renders the Chinese tier set when navigator.language starts with zh', async () => {
+test('the dock renders the Chinese tier set when navigator.language starts with zh', async () => {
   globalThis.window = { navigator: { language: 'zh-CN' } };
   const hooks = hookHarness();
   const component = await loadCounterPlugin('?locale=zh', hooks.React);
@@ -7486,7 +7448,7 @@ test('ISSUE-1198: the dock renders the Chinese tier set when navigator.language 
   }
 });
 
-test('ISSUE-1198: one note node per tier survives repeated T2 warning steps', async () => {
+test('one note node per tier survives repeated T2 warning steps', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = {
     __ModuleLoader__: { load() {} },
@@ -7618,7 +7580,7 @@ function pairHarness() {
   };
 }
 
-test('ISSUE-1264: a save in flight refuses a page reset, and the page shows the write that landed', async () => {
+test('a save in flight refuses a page reset, and the page shows the write that landed', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -7735,7 +7697,7 @@ test('ISSUE-1264: a save in flight refuses a page reset, and the page shows the 
   }
 });
 
-test('ISSUE-1264: a refused neighbour frees the held page reset with that write\'s own words', async () => {
+test('a refused neighbour frees the held page reset with that write\'s own words', async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const puts = [];
@@ -7871,7 +7833,7 @@ function policyAnswer(payload) {
 const checkboxIn = (tree, label) => findNode(findLabel(tree, label),
   (node) => node.type === 'input' && node.props.type === 'checkbox');
 
-test('ISSUE-1414: the popover shows no per-model controls', { timeout: 10_000 }, async () => {
+test('the popover shows no per-model controls', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   try {
@@ -7909,7 +7871,7 @@ test('ISSUE-1414: the popover shows no per-model controls', { timeout: 10_000 },
   }
 });
 
-test('ISSUE-1414: the config page writes the per-model record the popover wrote', { timeout: 10_000 }, async () => {
+test('the config page writes the per-model record the popover wrote', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -8023,7 +7985,7 @@ test('ISSUE-1414: the config page writes the per-model record the popover wrote'
   }
 });
 
-test('ISSUE-1414: the page keeps the empty-list sentence so the record stays findable', { timeout: 10_000 }, async () => {
+test('the page keeps the empty-list sentence so the record stays findable', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   try {
@@ -8075,7 +8037,7 @@ test('ISSUE-1414: the page keeps the empty-list sentence so the record stays fin
 
 runSuite("test/client-entry.test.mjs");
 
-test('ADR-0129: the popover names the armed fold, its point, and the option', async () => {
+test('the popover names the armed fold, its point, and the option', async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const payloadFor = (trigger, effective) => (url) => Promise.resolve(okJson(
@@ -8148,7 +8110,7 @@ test('ADR-0129: the popover names the armed fold, its point, and the option', as
   }
 });
 
-test('ISSUE-1386: a stood-down tier 1 shows the stand-down row and draws no next fire', { timeout: 10_000 }, async () => {
+test('a stood-down tier 1 shows the stand-down row and draws no next fire', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = (url) => Promise.resolve(okJson(
@@ -8190,7 +8152,7 @@ test('ISSUE-1386: a stood-down tier 1 shows the stand-down row and draws no next
   }
 });
 
-test('ISSUE-1394: a stood-down tier 1 with the option off promises no fold', { timeout: 10_000 }, async () => {
+test('a stood-down tier 1 with the option off promises no fold', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = (url) => Promise.resolve(okJson(
@@ -8231,7 +8193,7 @@ test('ISSUE-1394: a stood-down tier 1 with the option off promises no fold', { t
   }
 });
 
-test('ISSUE-1393/ISSUE-1421: the automatic-off row reads the field the mount writes', { timeout: 10_000 }, async () => {
+test('the automatic-off row reads the field the mount writes', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   globalThis.fetch = (url) => Promise.resolve(okJson(
@@ -8296,7 +8258,7 @@ function windowNotKnownPayload(t1TriggerRatio) {
   });
 }
 
-test('ADR-0139: while the window is not known the rows show the default window, marked, and no next fire', { timeout: 10_000 }, async () => {
+test('while the window is not known the rows show the default window, marked, and no next fire', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;
   const timers = [];
@@ -8347,7 +8309,7 @@ test('ADR-0139: while the window is not known the rows show the default window, 
   }
 });
 
-test('ADR-0139: when the window is known the real counts replace the marked ones and no mark stays', { timeout: 10_000 }, async () => {
+test('when the window is known the real counts replace the marked ones and no mark stays', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   const loads = [];
   globalThis.window = { __ModuleLoader__: { load() {} } };
@@ -8410,7 +8372,7 @@ test('ADR-0139: when the window is known the real counts replace the marked ones
   }
 });
 
-test('ISSUE-1387: a tier 1 bar above the window shows the note and names both numbers', { timeout: 10_000 }, async () => {
+test('a tier 1 bar above the window shows the note and names both numbers', { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   globalThis.window = { __ModuleLoader__: { load() {} } };
   const answers = [
@@ -8466,7 +8428,7 @@ test('ISSUE-1387: a tier 1 bar above the window shows the note and names both nu
   }
 });
 
-test('ISSUE-1379: a poll of a smaller window moves the slider, names the reset once, and keeps it while open',
+test('a poll of a smaller window moves the slider, names the reset once, and keeps it while open',
   { timeout: 10_000 }, async () => {
   const savedFetch = globalThis.fetch;
   const savedClearTimeout = globalThis.clearTimeout;

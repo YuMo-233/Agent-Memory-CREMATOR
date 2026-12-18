@@ -75,7 +75,7 @@ function inheritedHost(root: string, store: SessionPolicyStore): PolicyRouteHost
   });
 }
 
-test('ISSUE-1434: an inherited session refuses the write its controls would send',
+test('an inherited session refuses the write its controls would send',
   { timeout: 5000 }, async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -100,7 +100,7 @@ test('ISSUE-1434: an inherited session refuses the write its controls would send
     assert.notEqual(effective['t2PostPassRatio'], 0.6, 'the refused 0.6 never reaches the read');
   });
 
-test('ISSUE-1434: the parent session itself still writes its own settings',
+test('the parent session itself still writes its own settings',
   { timeout: 5000 }, async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -119,7 +119,7 @@ test('ISSUE-1434: the parent session itself still writes its own settings',
       'the written value survives the answer');
   });
 
-test('ISSUE-1434: the override on with no named parent keeps the session writable',
+test('the override on with no named parent keeps the session writable',
   { timeout: 5000 }, async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -138,7 +138,7 @@ test('ISSUE-1434: the override on with no named parent keeps the session writabl
     assert.deepEqual(store.read(root, 's1'), { t2PostPassRatio: 0.55 });
   });
 
-test('ISSUE-1434: saving the values in force as defaults stays open in a child',
+test('saving the values in force as defaults stays open in a child',
   { timeout: 5000 }, async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();

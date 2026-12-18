@@ -119,7 +119,7 @@ const CASES: readonly (readonly [string, () => Promise<void>])[] = [
       const lock = join(root, "temporary", `${hash}.lock`);
       mkdirSync(lock, { recursive: true });
       assert.equal(await store.put(body), hash,
-        `row: ${name} — the ownerless lock is recovered at once (ISSUE-321)`);
+        `row: ${name} — the ownerless lock is recovered at once`);
       assert.deepEqual(await store.get(hash), body, `row: ${name} — the body publishes`);
       assert.equal(existsSync(lock), false, `row: ${name} — the recovered lock is released`);
     });
@@ -159,7 +159,7 @@ const CASES: readonly (readonly [string, () => Promise<void>])[] = [
       assert.equal(await store.put(body), await sha256(body),
         `row: ${name} — the put itself publishes`);
       assert.equal(existsSync(crashed), false,
-        `row: ${name} — the crashed staging dir is swept (ISSUE-318)`);
+        `row: ${name} — the crashed staging dir is swept`);
       assert.equal(existsSync(live), true,
         `row: ${name} — a fresh staging dir is never swept`);
     });
@@ -181,7 +181,7 @@ const CASES: readonly (readonly [string, () => Promise<void>])[] = [
       assert.equal(await store.put(body), await sha256(body),
         `row: ${name} — the put itself publishes`);
       assert.equal(existsSync(crashed), false,
-        `row: ${name} — the crashed claim dir is swept (ISSUE-321)`);
+        `row: ${name} — the crashed claim dir is swept`);
       assert.equal(existsSync(live), true,
         `row: ${name} — a fresh claim dir is never swept`);
     });
@@ -201,7 +201,7 @@ const CASES: readonly (readonly [string, () => Promise<void>])[] = [
         error instanceof LedgerError && error.code === "storage" &&
         error.message.includes(`Cannot publish blob ${hash}`) &&
         error.cause instanceof Error && error.cause.message === "injected publish failure",
-      `row: ${name} — the original publish error surfaces, not the cleanup error (ISSUE-318)`);
+      `row: ${name} — the original publish error surfaces, not the cleanup error`);
       const leftover = readdirSync(join(root, "temporary")).filter(entry => entry.startsWith("publish-"));
       assert.deepEqual(leftover, [],
         `row: ${name} — staging is removed even when release fails`);
@@ -218,7 +218,7 @@ const CASES: readonly (readonly [string, () => Promise<void>])[] = [
       });
       assert.equal(await store.put(body), hash, `row: ${name} — the put itself publishes`);
       assert.equal(existsSync(lock), true,
-        `row: ${name} — an unreadable owner record leaves the lock in place (ISSUE-320)`);
+        `row: ${name} — an unreadable owner record leaves the lock in place`);
     });
     await withRoot("racoons-release-successor-", async root => {
       const lock = join(root, "temporary", `${hash}.lock`);

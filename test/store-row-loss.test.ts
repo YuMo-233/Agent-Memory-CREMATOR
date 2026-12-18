@@ -43,7 +43,7 @@ function lineOf(journal: readonly Line[], fact: string): Line | null {
   return journal.filter(line => line['fact'] === fact).at(-1) ?? null;
 }
 
-test('ISSUE-1391: one unreadable forget row does not hide its siblings', () => {
+test('one unreadable forget row does not hide its siblings', () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -67,7 +67,7 @@ test('ISSUE-1391: one unreadable forget row does not hide its siblings', () => {
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1391: one unreadable kept or withheld row does not empty the list', async () => {
+test('one unreadable kept or withheld row does not empty the list', async () => {
   const root = scratch();
   try {
     const target = targetIn(root);

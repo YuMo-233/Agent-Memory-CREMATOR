@@ -43,7 +43,7 @@ function copiesOf(path: string, file: string): string[] {
     .sort();
 }
 
-test('ISSUE-1428: an unreadable policy.json refuses the save and keeps a timestamped copy',
+test('an unreadable policy.json refuses the save and keeps a timestamped copy',
   async (t) => {
     const dir = scratch(t);
     const root = join(dir, 'store');
@@ -70,7 +70,7 @@ test('ISSUE-1428: an unreadable policy.json refuses the save and keeps a timesta
     }
   });
 
-test('ISSUE-1428: a readable policy.json still merges and saves', async (t) => {
+test('a readable policy.json still merges and saves', async (t) => {
   const dir = scratch(t);
   const root = join(dir, 'store');
   const path = policyPathOf(root);
@@ -89,7 +89,7 @@ test('ISSUE-1428: a readable policy.json still merges and saves', async (t) => {
   }
 });
 
-test('ISSUE-1428: a missing policy file still initialises normally', async (t) => {
+test('a missing policy file still initialises normally', async (t) => {
   const dir = scratch(t);
   const root = join(dir, 'store');
   const path = policyPathOf(root);
@@ -104,7 +104,7 @@ test('ISSUE-1428: a missing policy file still initialises normally', async (t) =
   }
 });
 
-test('ISSUE-1428: an unreadable defaults.json refuses the defaults save too', async (t) => {
+test('an unreadable defaults.json refuses the defaults save too', async (t) => {
   const dir = scratch(t);
   const root = join(dir, 'store');
   mkdirSync(root, { recursive: true });

@@ -134,7 +134,7 @@ test('a modelSettings save is written through the host and answers the record it
     assert.deepEqual((saved as Record<string, unknown>)['models'],
       { 'p/m': { enabled: false, t1Percent: 30 } });
     assert.equal(payload['settingsLayer'], 'mixed',
-      "ISSUE-1403: the entry names the switch and the size; the rest is the defaults");
+      "the entry names the switch and the size; the rest is the defaults");
   });
 
 test('a count above the session window is stored and named, a wrong field is refused',

@@ -475,7 +475,7 @@ function durableMount(root: string, journal: JournalLine[]): ReturnType<typeof c
   });
 }
 
-test('ISSUE-434: the storage retry budget dies with the ended session', async () => {
+test('the storage retry budget dies with the ended session', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-434-budget-'));
   const blocker = join(dir, 'blocker');
   writeFileSync(blocker, 'not a directory');
@@ -510,7 +510,7 @@ test('ISSUE-434: the storage retry budget dies with the ended session', async ()
   }
 });
 
-test('ISSUE-434: a reopened life journals its own plan and recovery lines', async () => {
+test('a reopened life journals its own plan and recovery lines', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-434-plan-'));
   const blocker = join(dir, 'blocker');
   writeFileSync(blocker, 'not a directory');

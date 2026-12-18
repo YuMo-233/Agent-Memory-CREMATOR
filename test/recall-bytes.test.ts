@@ -27,7 +27,7 @@ function ask(record: RecallRecord): Promise<{ text: string | null; byteLength: n
       parts: readonly AnswerPart[] }>;
 }
 
-test('ISSUE-1240: a stored copy whose bytes are not UTF-8 is returned exactly', async () => {
+test('a stored copy whose bytes are not UTF-8 is returned exactly', async () => {
   const bytes = new Uint8Array([0xFF, 0xFE, 0x61, 0x00, 0x62, 0x00]);
   const record = recordOf(bytes);
   assert.throws(() => new TextDecoder('utf-8', { fatal: true }).decode(bytes),

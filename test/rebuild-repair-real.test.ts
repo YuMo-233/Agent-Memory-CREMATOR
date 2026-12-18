@@ -332,7 +332,7 @@ function assertLogAccepted(readers: HostRebuildReaders, live: RealSession): void
     readers.knownEventTypes);
 }
 
-test('on a real log the cuts of ISSUE-689 end repaired: the scan starts at the block, not the last shadowed node',
+test('on a real log the cuts of end repaired: the scan starts at the block, not the last shadowed node',
   async () => {
     for (const cutAt of [1, 2, 4, 'flush'] as const) {
       const cut = await runCut(cutAt, new Map([['unit-reason-1', REASONING_UNIT]]));

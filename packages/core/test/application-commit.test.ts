@@ -99,7 +99,7 @@ test('a commit that answers false leaves no applied claim and abandons the inten
     'no removed bytes are claimed');
 });
 
-test('a commit false with an unknown lookup writes no claim and no abandon (ISSUE-306)', async () => {
+test('a commit false with an unknown lookup writes no claim and no abandon', async () => {
   const { f, port, telemetry, options } = await stagingFixture(false);
   port.recordRefusal = false;
   const engine = await RacoonsEngine.open(options);

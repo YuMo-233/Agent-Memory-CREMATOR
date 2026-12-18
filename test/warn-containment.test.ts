@@ -55,7 +55,7 @@ function cleanup(dir: string): void {
   }
 }
 
-test('ISSUE-442: a throwing warn cannot alter the storage retry budget', async () => {
+test('a throwing warn cannot alter the storage retry budget', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-warn-retry-'));
   const blocker = join(dir, 'blocker');
   writeFileSync(blocker, 'not a directory');

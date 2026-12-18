@@ -12,11 +12,11 @@ import { dispatchOrdered, emitIssueUsage, follow, issueOversizedTieredLlm, order
   from './support/ordered-mount.js';
 
 async function retainedArmExitCase(): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1401-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-tier3-arm-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
   const route = { provider: ROUTE.provider, model: ROUTE.model };
-  const session = fakeSession('session-issue-1401', route);
+  const session = fakeSession('session-tier3-arm', route);
   const target = resolveSessionStorage(root, session.id);
   const trace = (): string => journal.map(record => record.kind).join(',');
   writePruneRound(target, 1, () => {}, session.id, withTriggerScale({
@@ -156,7 +156,7 @@ async function retainedArmExitCase(): Promise<void> {
   }
 }
 
-test('ISSUE-1401 fix 1: a real splice arms the tier-3 arm, later points stand down, and a model switch lowers it',
+test('fix 1: a real splice arms the tier-3 arm, later points stand down, and a model switch lowers it',
   async () => {
     await retainedArmExitCase();
   });

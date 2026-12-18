@@ -80,7 +80,7 @@ test("tiered trigger: a tier-1 pass that lands at or below 45% clears the queue"
 test("tiered trigger: on a 128,000 window the configured 100,000 bar is not clamped to the 89,600 line", () => {
   const trigger = new PruneWindowTrigger(128_000, 100_000, LADDER_TIERED_COMPACTION);
   assert.equal(trigger.threshold, 100_000,
-    "ADR-0112: the configured bar is the live threshold, not the 89,600 line");
+    "the configured bar is the live threshold, not the 89,600 line");
   assert.deepEqual(trigger.observeTier(89_599),
     { fired: false, tier: null, reason: "below-bar" });
   assert.deepEqual(trigger.observeTier(89_600),
@@ -125,7 +125,7 @@ test("tiered trigger: the queued command is read and consumed once; a landed fol
   assert.equal(trigger.consumeT2Queue(), false, "the abandoned fold also spent the queue");
 });
 
-test("tiered trigger: a summary the count bought in the hijack consumes the ladder and its own result is the baseline (ADR-0129 decision 5)", () => {
+test("tiered trigger: a summary the count bought in the hijack consumes the ladder and its own result is the baseline", () => {
   const trigger = new PruneWindowTrigger(400_000, 50_000, {
     ...LADDER_TIERED_COMPACTION,
     pruneThresholdTokens: 50_000,
@@ -159,7 +159,7 @@ test("tiered trigger: a summary the count bought in the hijack consumes the ladd
 });
 
 
-test("snapshot/restore: a pass-armed hold and its baseline survive a restart (ADR-0129)", () => {
+test("snapshot/restore: a pass-armed hold and its baseline survive a restart", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, LADDER_TIERED_COMPACTION);
   assert.deepEqual(trigger.observeTier(100_000), { fired: true, tier: "t1", reason: "t1" });
   trigger.noteT1Completed();
@@ -183,7 +183,7 @@ test("snapshot/restore: a pass-armed hold and its baseline survive a restart (AD
   assert.equal(restored.consumeT2Queue(), true, "the host point can still take it");
 });
 
-test("ISSUE-1405: a live deferral names the baseline and keeps the holds", () => {
+test("a live deferral names the baseline and keeps the holds", () => {
   const trigger = new PruneWindowTrigger(400_000, 100_000, LADDER_TIERED_COMPACTION);
   trigger.noteT2FoldCompleted();
   assert.deepEqual(trigger.observeTier(200_000),
@@ -216,7 +216,7 @@ test("ISSUE-1405: a live deferral names the baseline and keeps the holds", () =>
     "the deferral ended the pending fire, so the skip gives nothing back");
 });
 
-test("ISSUE-1424: a carried baseline under the line keeps the hold until a measured result clears it", () => {
+test("a carried baseline under the line keeps the hold until a measured result clears it", () => {
   const restored = new PruneWindowTrigger(400_000, 100_000, LADDER_TIERED_COMPACTION);
   restored.restore({
     lastFireUsage: 103_000,
@@ -233,7 +233,7 @@ test("ISSUE-1424: a carried baseline under the line keeps the hold until a measu
   assert.equal(restored.tierState.t1Failed45, true);
   assert.deepEqual(restored.observeTier(203_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the carried verdict holds the growth point and names the hold");
+    "the carried verdict holds the growth point and names the hold");
   assert.equal(restored.consumeT2Queue(), true, "the host point can still take it");
 
   const released = new PruneWindowTrigger(400_000, 100_000, LADDER_TIERED_COMPACTION);
@@ -264,10 +264,10 @@ test("ISSUE-1424: a carried baseline under the line keeps the hold until a measu
   assert.equal(armed.tierTwoQueued, true, "a carried baseline over the line keeps the hold");
   assert.deepEqual(armed.observeTier(280_000),
     { fired: false, tier: null, reason: "queued-tier-2" },
-    "ISSUE-1358: the row names the hold at the stop the reading met");
+    "the row names the hold at the stop the reading met");
 });
 
-test("ISSUE-1424: a queued fold survives a restart whose policy draws the line under its baseline", () => {
+test("a queued fold survives a restart whose policy draws the line under its baseline", () => {
   const policy = Object.freeze({
     enabled: true, t1Tokens: null, t2PostPassRatio: 0.2, tierLineRatio: null,
     stopAutoTriggerNearCompaction: true,
@@ -330,7 +330,7 @@ test("planEarlyCompactCut: keeps latest 20 reasoning turns and skips leading sys
   });
 });
 
-test("t3-summary: a tag-only reply whose body is empty is empty (ISSUE-1077)", () => {
+test("t3-summary: a tag-only reply whose body is empty is empty", () => {
   assert.equal(wrapSummary(1, '<cremator-summary part="1"></cremator-summary>'), "");
   assert.equal(wrapSummary(1, '<cremator-summary part="1">   </cremator-summary>'), "");
   assert.equal(wrapSummary(1, '<cremator-summary>\n</cremator-summary>'), "");

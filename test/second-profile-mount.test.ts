@@ -91,7 +91,7 @@ async function defaultsOf(server: StubWebServer): Promise<Record<string, unknown
   return JSON.parse(answer.body) as Record<string, unknown>;
 }
 
-test('ISSUE-1378: a second profile on one root mounts on its own and shows its own settings', async () => {
+test('a second profile on one root mounts on its own and shows its own settings', async () => {
   const dir = scratch();
   const firstServer = new StubWebServer();
   const secondServer = new StubWebServer();

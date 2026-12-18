@@ -204,7 +204,7 @@ function routeKeys(): string[] {
     `prefix ${POLICY_ROUTE_PATH}`].sort();
 }
 
-test('ISSUE-577: a second apply joins the live mount — one mount, one ledger — '
+test('a second apply joins the live mount — one mount, one ledger —'
   + 'and the last release closes it', async () => {
   const dir = scratch();
   const lines: Line[] = [];
@@ -245,7 +245,7 @@ test('ISSUE-577: a second apply joins the live mount — one mount, one ledger �
   }
 });
 
-test('ISSUE-498: the same root with a differing knob joins, never a second mount', async () => {
+test('the same root with a differing knob joins, never a second mount', async () => {
   const dir = scratch();
   const root = join(dir, 'racoons');
   const lines: Line[] = [];
@@ -266,7 +266,7 @@ test('ISSUE-498: the same root with a differing knob joins, never a second mount
   }
 });
 
-test('ISSUE-498: one directory spelled two ways, or in another case, joins; '
+test('one directory spelled two ways, or in another case, joins;'
   + 'a distinct root mounts on its own', async () => {
   const dir = scratch();
   const root = join(dir, 'racoons');
@@ -306,7 +306,7 @@ test('ISSUE-498: one directory spelled two ways, or in another case, joins; '
   }
 });
 
-test('ISSUE-498: a memory apply is not tracked, so two identical applies coexist', async () => {
+test('a memory apply is not tracked, so two identical applies coexist', async () => {
   const lines: Line[] = [];
   const first = createRacoonsPlugin({ storage: { databasePath: ':memory:' },
     journal: journalLines(lines) });
@@ -325,7 +325,7 @@ test('ISSUE-498: a memory apply is not tracked, so two identical applies coexist
   }
 });
 
-test('ISSUE-1085: a live pid keeps its record regardless of age', () => {
+test('a live pid keeps its record regardless of age', () => {
   const dir = scratch();
   const root = join(dir, 'racoons');
   try {
@@ -344,7 +344,7 @@ test('ISSUE-1085: a live pid keeps its record regardless of age', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('ISSUE-940: a joined mount keeps its web routes when the first holder unloads', async () => {
+test('a joined mount keeps its web routes when the first holder unloads', async () => {
   const dir = scratch();
   const server = new StubWebServer();
   const plugin = createRacoonsPlugin({ storage: { root: join(dir, 'racoons') } });
@@ -372,7 +372,7 @@ test('ISSUE-940: a joined mount keeps its web routes when the first holder unloa
   }
 });
 
-test('ISSUE-1421: a joined apply\'s adopted window reaches a cold policy read', async () => {
+test('a joined apply\'s adopted window reaches a cold policy read', async () => {
   const dir = scratch();
   const server = new StubWebServer();
   const plugin = createRacoonsPlugin({ storage: { root: join(dir, 'racoons') } });
@@ -402,7 +402,7 @@ test('ISSUE-1421: a joined apply\'s adopted window reaches a cold policy read', 
   }
 });
 
-test("ISSUE-940: the last holder's unload removes the mount's web routes", async () => {
+test("the last holder's unload removes the mount's web routes", async () => {
   const dir = scratch();
   const server = new StubWebServer();
   const plugin = createRacoonsPlugin({ storage: { root: join(dir, 'racoons') } });
@@ -423,7 +423,7 @@ test("ISSUE-940: the last holder's unload removes the mount's web routes", async
   }
 });
 
-test('ISSUE-958: a route collision at mount is named once in the warn log and the journal', async () => {
+test('a route collision at mount is named once in the warn log and the journal', async () => {
   const dir = scratch();
   const lines: Line[] = [];
   const warnings: string[] = [];
@@ -449,7 +449,7 @@ test('ISSUE-958: a route collision at mount is named once in the warn log and th
   }
 });
 
-test('ISSUE-974: a counter route collision at mount is named once in the warn log and the journal', async () => {
+test('a counter route collision at mount is named once in the warn log and the journal', async () => {
   const dir = scratch();
   const lines: Line[] = [];
   const warnings: string[] = [];
@@ -475,7 +475,7 @@ test('ISSUE-974: a counter route collision at mount is named once in the warn lo
   }
 });
 
-test('ISSUE-1455: a joined mount holds one tool registration and keeps it when the first holder unloads', async () => {
+test('a joined mount holds one tool registration and keeps it when the first holder unloads', async () => {
   const dir = scratch();
   const lines: Line[] = [];
   const registry = new StubToolHost();
@@ -512,7 +512,7 @@ test('ISSUE-1455: a joined mount holds one tool registration and keeps it when t
   }
 });
 
-test('ISSUE-1455: the delayed tools service registers once for two holders', async () => {
+test('the delayed tools service registers once for two holders', async () => {
   const dir = scratch();
   const lines: Line[] = [];
   const registry = new StubToolHost();

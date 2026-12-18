@@ -378,7 +378,7 @@ test("decisions apply at end of turn, and line ranges canonicalise", () => {
 });
 
 
-test("same-turn reuse never hides a decision list changed between calls (ISSUE-385)", () => {
+test("same-turn reuse never hides a decision list changed between calls", () => {
   const decisions: EpochDecision[] = [
     { turn: 0, unitId: "u1", ranges: [{ startLine: 1, endLineInclusive: 2 }] },
   ];

@@ -240,7 +240,7 @@ async function harness(options: HarnessOptions): Promise<{
 const ARGS_BYTES = Buffer.byteLength(ARGS, 'utf8');
 const REASONING_BYTES = Buffer.byteLength(REASONING, 'utf8');
 
-test('ISSUE-1373: the default export applies the ask\'s forgetall on arguments and reasoning',
+test('the default export applies the ask\'s forgetall on arguments and reasoning',
   { timeout: 60_000 }, async () => {
     const h = await harness({
       answer: '{"1":{"forgetall":true,"summary":"stale arguments"}}\n'
@@ -289,7 +289,7 @@ test('ISSUE-1373: the default export applies the ask\'s forgetall on arguments a
     }
   });
 
-test('ISSUE-1373: a mount that passes its own hand-off map is unchanged',
+test('a mount that passes its own hand-off map is unchanged',
   { timeout: 60_000 }, async () => {
     const own = new Map<string, RebuildHandoff>();
     const h = await harness({
@@ -326,7 +326,7 @@ test('ISSUE-1373: a mount that passes its own hand-off map is unchanged',
     }
   });
 
-test('ISSUE-1372 + ISSUE-1373: the built default export applies both verdicts and journals the pass',
+test('the built default export applies both verdicts and journals the pass',
   { timeout: 90_000 }, async () => {
     const h = await harness({
       answer: '{"1":{"forgetall":true,"summary":"stale arguments"}}\n'

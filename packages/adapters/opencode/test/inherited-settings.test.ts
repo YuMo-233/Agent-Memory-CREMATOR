@@ -9,8 +9,8 @@ import { sessionPolicyPath } from '../src/session-policy-store.js';
 import { resolveStorage, sessionStorage } from '../src/storage.js';
 import { minimalConversation } from './fixtures.js';
 
-const PARENT = 'ses_issue_1439_parent';
-const CHILD = 'ses_issue_1439_child';
+const PARENT = 'ses_parent_record';
+const CHILD = 'ses_child_record';
 
 function mountAt(root: string, subagentsInheritParent: boolean,
   sessionGet: (input: { readonly sessionID: string }) => Promise<unknown>
@@ -31,9 +31,9 @@ function policyPathOf(root: string, sessionId: string): string | null {
   return sessionPolicyPath(sessionStorage(storage, sessionId));
 }
 
-test('ISSUE-1439: an inheriting fork reads the parent record and refuses its own save',
+test('an inheriting fork reads the parent record and refuses its own save',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1439-parent-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-parent-'));
     const mount = mountAt(root, true);
     try {
       await mount.transform(PARENT, structuredClone(minimalConversation()) as OpencodeMessage[]);
@@ -57,8 +57,8 @@ test('ISSUE-1439: an inheriting fork reads the parent record and refuses its own
     }
   });
 
-test('ISSUE-1439: a non-inheriting fork writes and reads back its own record', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1439-own-'));
+test('a non-inheriting fork writes and reads back its own record', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cremator-own-'));
   const mount = mountAt(root, false);
   try {
     await mount.transform(PARENT, structuredClone(minimalConversation()) as OpencodeMessage[]);
@@ -77,9 +77,9 @@ test('ISSUE-1439: a non-inheriting fork writes and reads back its own record', a
   }
 });
 
-test('ISSUE-1453: a parent lookup that recovers re-points the child at its parent',
+test('a parent lookup that recovers re-points the child at its parent',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1453-recover-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-recover-'));
     let childAsks = 0;
     const mount = mountAt(root, true, async ({ sessionID }) => {
       if (sessionID !== CHILD) return {};
@@ -119,9 +119,9 @@ test('ISSUE-1453: a parent lookup that recovers re-points the child at its paren
     }
   });
 
-test('ISSUE-1453: a parent lookup that keeps failing keeps the child read-only',
+test('a parent lookup that keeps failing keeps the child read-only',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1453-failing-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-failing-'));
     let childAsks = 0;
     const mount = mountAt(root, true, async ({ sessionID }) => {
       if (sessionID !== CHILD) return {};
@@ -150,9 +150,9 @@ test('ISSUE-1453: a parent lookup that keeps failing keeps the child read-only',
     }
   });
 
-test('ISSUE-1453: a host that confirms no parent lets the child save its own record',
+test('a host that confirms no parent lets the child save its own record',
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'cremator-issue-1453-no-parent-'));
+    const root = mkdtempSync(join(tmpdir(), 'cremator-no-parent-'));
     const mount = mountAt(root, true, async () => ({}));
     try {
       await mount.transform(PARENT, structuredClone(minimalConversation()) as OpencodeMessage[]);

@@ -115,7 +115,7 @@ test("the wire gate turns a whole-range keeplines into keepall and keeps the sta
   }, "a span past the end keeps the whole unit and refuses nothing");
 });
 
-test("both gates keep the whole row for a span past its end (ADR-0127)", () => {
+test("both gates keep the whole row for a span past its end", () => {
   for (const ranges of [
     [{ from: 1, to: 11 }],
     [{ from: 11, to: 12 }],
@@ -145,7 +145,7 @@ test("both gates keep the whole row for a span past its end (ADR-0127)", () => {
   });
 });
 
-test("both gates fold a raw action spelling before they decide (ISSUE-515)", () => {
+test("both gates fold a raw action spelling before they decide", () => {
   const rawEntry = {
     action: "KEEPLINES", ranges: [{ from: 1, to: 4 }], summary: "cut",
   } as unknown as EntryAnswer;

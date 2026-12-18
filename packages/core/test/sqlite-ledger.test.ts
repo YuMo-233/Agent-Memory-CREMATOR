@@ -113,7 +113,7 @@ test("recall returns the exact original bytes and refuses every corruption", asy
   } finally { await ledger.close(); }
 });
 
-test("a recall id is read in each of its three stated spellings (ISSUE-1245)", async () => {
+test("a recall id is read in each of its three stated spellings", async () => {
   const ledger = await SqliteLedger.open({ databasePath: ":memory:",
     blobStore: new MemoryBlobStore(), clock });
   try {

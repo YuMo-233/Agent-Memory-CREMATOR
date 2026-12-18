@@ -62,7 +62,7 @@ const SAFETY_ROWS: readonly ShapeRow[] = [
 
 let accessorRead = false;
 
-test("a genuine source-hash mismatch is still refused by name (ISSUE-188)", async () => {
+test("a genuine source-hash mismatch is still refused by name", async () => {
   const value = entry();
   const changedBytes = new TextEncoder().encode("a body the plan did not name");
   const changed = result({ bytes: changedBytes, sha256: sha256Sync(changedBytes),

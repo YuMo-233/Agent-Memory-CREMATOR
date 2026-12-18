@@ -95,7 +95,7 @@ function contextInput(
   };
 }
 
-test('ISSUE-1317: a second-location session resolves its window from its own catalog',
+test('a second-location session resolves its window from its own catalog',
   async () => {
     const root = scratchRoot();
     const records: OpencodeJournalRecord[] = [];
@@ -121,7 +121,7 @@ test('ISSUE-1317: a second-location session resolves its window from its own cat
     }
   });
 
-test('ISSUE-1317: same model name at two locations resolves each session to its own window',
+test('same model name at two locations resolves each session to its own window',
   async () => {
     const root = scratchRoot();
     const records: OpencodeJournalRecord[] = [];

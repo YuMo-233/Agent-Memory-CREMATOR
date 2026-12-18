@@ -18,7 +18,7 @@ const BASE = {
   foldArmed: false,
 };
 
-test('ISSUE-1431: the menu names line + 1 when the growth point sits on the line', () => {
+test('the menu names line + 1 when the growth point sits on the line', () => {
   assert.equal(t1FireTargetOf(60_000, 40_000, 200_000, 100_000)?.at, 100_001,
     'core moves the point one token over the line');
   const view = policyView(BASE);
@@ -32,7 +32,7 @@ test('ISSUE-1431: the menu names line + 1 when the growth point sits on the line
     100_001, 'a cold bar exactly on the line waits for line + 1');
 });
 
-test('ISSUE-1431: the stop cap still names the last reading strictly under 70%', () => {
+test('the stop cap still names the last reading strictly under 70%', () => {
   const stopMount = { ...MOUNT, pruneThresholdTokens: 100_000 };
   assert.deepEqual(t1FireTargetOf(40_000, 100_000, 200_000, 100_000),
     { at: 139_999, capped: true }, 'the growth point 140,000 is the stop line; the cap is 139,999');

@@ -204,7 +204,7 @@ test('each malformed class throws its own typed code', () => {
   }
 });
 
-test('ISSUE-398: an own __proto__ tool argument is carried, never dropped nor prototype pollution',
+test('an own __proto__ tool argument is carried, never dropped nor prototype pollution',
   () => {
     const bodyWith = (input: string) => ({ messages: [{ role: 'assistant', content: [
       { type: 'tool_use', id: 'c1', name: 'read', input: JSON.parse(input) }] }] });

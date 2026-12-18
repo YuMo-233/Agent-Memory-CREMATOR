@@ -348,7 +348,7 @@ test('a host that reports no usage chunk journals no cost line, never a zero one
 
 
 
-test('the post-table repeat and the end anchor close every table ask (ISSUE-508)', () => {
+test('the post-table repeat and the end anchor close every table ask', () => {
   const rows = rowsOf(2);
   for (const [firstTrigger, repeat] of [
     [true, PRUNE_ASK_JSONL_20_NOKEEPALL_REPEAT],
@@ -406,7 +406,7 @@ function lastMessageText(call: { readonly messages: readonly unknown[] } | undef
 const CORRECTION_FORMAT_FORGETALL = '{"N":{"forgetall":true,"summary":"<summary>"}}';
 
 test('the nokeepall correction speaks the table grammar and reads a table-shaped reply '
-  + '(ISSUE-508 F3)', async () => {
+  + '', async () => {
   const rows = rowsOf(1);
   const stamps = stampsOf(rows);
   const llm = scriptedLlm([
@@ -435,7 +435,7 @@ test('the nokeepall correction speaks the table grammar and reads a table-shaped
   assert.ok(sent.includes('[3 lines]'), 'the re-asked row carries its own L');
 });
 
-test('the old index-keyed correction reply is never accepted under nokeepall (ISSUE-508 F3)',
+test('the old index-keyed correction reply is never accepted under nokeepall',
   async () => {
     const rows = rowsOf(1);
     const stamps = stampsOf(rows);
@@ -457,7 +457,7 @@ test('the old index-keyed correction reply is never accepted under nokeepall (IS
   });
 
 test('the correction journal names the finer line code, not the collapsed one '
-  + '(ISSUE-508 F4)', async () => {
+  + '', async () => {
   const rows = rowsOf(1);
   const stamps = stampsOf(rows);
   const bad = '{"1":{"forgetall":true,"keeplines":[[1,2]],"summary":"x"}}';
@@ -485,7 +485,7 @@ test('the correction journal names the finer line code, not the collapsed one '
     'and the model is told the finer defect');
 });
 
-test('a zero-line row refuses keeplines [[1,1]] and keeps (ISSUE-508 F2)', async () => {
+test('a zero-line row refuses keeplines [[1,1]] and keeps', async () => {
   const rows = buildPruneAskRows([{ unit: zeroLineUnit(1) }]);
   const llm = scriptedLlm(['{"1":{"keeplines":[[1,1]],"summary":"x"}}']);
   const outcome = await runTables({
@@ -499,7 +499,7 @@ test('a zero-line row refuses keeplines [[1,1]] and keeps (ISSUE-508 F2)', async
 });
 
 test('call ordinals are the pass\'s kind+path numbers and survive a carried table '
-  + '(ISSUE-508 F1)', () => {
+  + '', () => {
   const one = unit(1);
   const two = unit(2);
   const differentPaths = buildPruneAskRows([
@@ -514,7 +514,7 @@ test('call ordinals are the pass\'s kind+path numbers and survive a carried tabl
 });
 
 test('the correction turn re-asks its row with the pass ordinal, not a renumbered one '
-  + '(ISSUE-508 F1)', async () => {
+  + '', async () => {
   const three = unit(3);
   const four = unit(4);
   const samePath = buildPruneAskRows([
@@ -538,7 +538,7 @@ test('the correction turn re-asks its row with the pass ordinal, not a renumbere
     'the carried table does not renumber it to 1');
 });
 
-test('an ask refused before the send leaves the first-ask line unspent (ISSUE-508 F6/F7)',
+test('an ask refused before the send leaves the first-ask line unspent',
   async () => {
     const rows = rowsOf(1);
     const cases: readonly {
@@ -563,7 +563,7 @@ test('an ask refused before the send leaves the first-ask line unspent (ISSUE-50
     }
   });
 
-test('a mid-stream abort spends the first-ask line (ISSUE-508 F6)', async () => {
+test('a mid-stream abort spends the first-ask line', async () => {
   const rows = rowsOf(1);
   const controller = new AbortController();
   const calls: DshLlmStreamOptions[] = [];
@@ -607,7 +607,7 @@ test('nokeepall: a literal keepall is action-not-in-grammar and is final, never 
     });
   });
 
-test('nokeepall: a span past the row\'s shown L is answered as the whole row (ADR-0127)',
+test('nokeepall: a span past the row\'s shown L is answered as the whole row',
   async () => {
     const journal = collector();
     const llm = scriptedLlm([
@@ -630,7 +630,7 @@ test('nokeepall: a span past the row\'s shown L is answered as the whole row (AD
     }
   });
 
-test('an invalid grammar is a named refusal that defers every row, never a throw (ISSUE-346)',
+test('an invalid grammar is a named refusal that defers every row, never a throw',
   async () => {
     const journal = collector();
     const llm = scriptedLlm(['{"1":{"keepall":true}}']);
@@ -644,7 +644,7 @@ test('an invalid grammar is a named refusal that defers every row, never a throw
     assert.equal(skip?.['reason'], 'invalid-grammar', 'the refusal names the grammar defect');
   });
 
-test('an invalid grammar cannot discard answered verdicts mid-pass via the correction (ISSUE-346)',
+test('an invalid grammar cannot discard answered verdicts mid-pass via the correction',
   async () => {
     const rows = rowsOf(2);
     const stamps = stampsOf(rows);
@@ -776,7 +776,7 @@ test('per-kind: the first failed send halts the pass and defers the remaining tu
       'the failed turn was not final, so it carried no end anchor');
   });
 
-test('every prune ask names its host session, verbatim, table and correction (ISSUE-891)',
+test('every prune ask names its host session, verbatim, table and correction',
   async () => {
     const rows = rowsOf(1);
     const stamps = stampsOf(rows);

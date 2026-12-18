@@ -17,7 +17,7 @@ function fakeSession(id: string): DshMountSession {
   return { id, append: () => { throw new Error('these tests never append'); } };
 }
 
-test('ISSUE-500: two concurrent first-use boundaries open one ledger and serve one entry', async () => {
+test('two concurrent first-use boundaries open one ledger and serve one entry', async () => {
   const opens: string[] = [];
   let release!: () => void;
   const parked = new Promise<void>((resolve) => { release = resolve; });
@@ -50,7 +50,7 @@ test('ISSUE-500: two concurrent first-use boundaries open one ledger and serve o
   }
 });
 
-test('ISSUE-500: a retryable open failure throws before any entry is installed', async () => {
+test('a retryable open failure throws before any entry is installed', async () => {
   const dir = scratch();
   const blockedRoot = join(dir, 'not-a-directory');
   writeFileSync(blockedRoot, 'not a directory', 'utf8');

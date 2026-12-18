@@ -399,7 +399,6 @@ test('a settled prefetch does not start a second pass inside the same baseline',
     await h.mount.runTurnEnd(h.session, 2);
     assert.equal(kinds(h.journal, 'prune-prefetch-applied').length, 1);
 
-    // The next reading settles the post-T1 baseline; no second prefetch fires there.
     entry.billedPromptTokens = 85_000;
     await h.mount.runStep(h.session, { turn: 3, step: 1 });
     await new Promise(resolve => setTimeout(resolve, 20));
@@ -804,7 +803,6 @@ test('a ready prefetch is applied when the step fires T1 without asking again', 
     await waitFor(() => kinds(h.journal, 'prune-prefetch-ready').length === 1);
     await h.mount.runTurnEnd(h.session, 2);
 
-    // Consume the post-pass baseline at 190k, then start the next prefetch around 275k.
     entry.billedPromptTokens = 190_000;
     await h.mount.runStep(h.session, { turn: 3, step: 1 });
     entry.billedPromptTokens = 275_000;

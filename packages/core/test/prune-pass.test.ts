@@ -300,7 +300,7 @@ test("an absent grammar plans nokeepall, the shipped bulk default", () => {
 });
 
 
-test("ISSUE-1022: skill calls are exempt from tier-1 planning", () => {
+test("skill calls are exempt from tier-1 planning", () => {
   const skillOne = nodeOf("skill-1", "same skill body\n", evidenceOf("other"), 1);
   const skillTwo = nodeOf("skill-2", "same skill body\n", evidenceOf("other"), 2);
   const read = nodeOf("read-1", "read body\n",
@@ -350,7 +350,7 @@ function scopeSnapshot(result: ToolResultNode, scopeNodes: readonly (ToolCallArg
     scopeNodes, cache: { kind: "unknown" }, retentionEvidence: [] };
 }
 
-test("ADR-0079: a scope unit is tabled but withheld — never L1, contents, removals or a plan", () => {
+test("a scope unit is tabled but withheld — never L1, contents, removals or a plan", () => {
   const result = fixture()[2]!;
   const args = argumentsNodeOf("args-1", '{"file_path":"src/a.ts"}\n');
   const reasoning = reasoningNodeOf("reason-1", "considering the next read\n");
@@ -393,7 +393,7 @@ test("ADR-0079: a scope unit is tabled but withheld — never L1, contents, remo
   assert.deepEqual(plans, [], "a withheld unit never reaches the planner");
 });
 
-test("ADR-0079: a withheld unit's identical bytes never cancel a real removal", () => {
+test("a withheld unit's identical bytes never cancel a real removal", () => {
   const shared = "a payload both kinds hold\n";
   const result = nodeOf("r-shared", shared, evidenceOf("other", null), 1);
   const args = argumentsNodeOf("args-shared", shared);
@@ -416,7 +416,7 @@ test("ADR-0079: a withheld unit's identical bytes never cancel a real removal", 
     "the unlocatable scope twin cancels nothing");
 });
 
-test("ADR-0079: a keep on a scope unit is a withheld verdict, not a refusal and not a re-ask",
+test("a keep on a scope unit is a withheld verdict, not a refusal and not a re-ask",
   () => {
     const result = fixture()[2]!;
     const args = argumentsNodeOf("args-keep", '{"file_path":"src/a.ts"}\n');

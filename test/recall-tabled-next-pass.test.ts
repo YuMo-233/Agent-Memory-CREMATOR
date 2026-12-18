@@ -293,7 +293,7 @@ function receiptRecallId(session: FakeSession): string {
   return recallId;
 }
 
-test('ADR-0118: a forgotten result is recalled and is a row of the very next table',
+test('a forgotten result is recalled and is a row of the very next table',
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'racoons-recall-tabled-'));
     const journal: JournalLine[] = [];

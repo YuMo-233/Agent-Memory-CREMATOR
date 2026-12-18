@@ -257,7 +257,7 @@ async function sourceLaneAnswer(reader: LedgerSourceReader, archive: ArchiveReco
     ranges: part.removedRanges.map(range => range.range) });
 }
 
-test('the plain append lane indexes its archive so the source lane answers a recall (ISSUE-948)',
+test('the plain append lane indexes its archive so the source lane answers a recall',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'cremator-port-source-'));
     try {

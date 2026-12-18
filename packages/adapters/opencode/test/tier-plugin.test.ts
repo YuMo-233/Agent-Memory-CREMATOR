@@ -159,10 +159,10 @@ function tierConversationWithLiveMiss(): OpencodeMessage[] {
     userMessage('msg_u_3', [text('Turn 3: read the missing one.')]),
     assistantMessage('msg_a_3', [
       reasoning(`Reasoning 3: ${'T'.repeat(600)}`),
-      toolCall('call_r_3', 'read', { filePath: 'GONE_3.md' }),
+      toolCall('call_r_3', 'read', { filePath: 'GONE_3.txt' }),
     ]),
     toolMessage('msg_tr_3', [toolResult('call_r_3', 'read',
-      errorResult(missBody('GONE_3.md')))]),
+      errorResult(missBody('GONE_3.txt')))]),
   );
   out.push(...tierTurn(4));
   out.push(...tierTurn(5));
@@ -170,15 +170,15 @@ function tierConversationWithLiveMiss(): OpencodeMessage[] {
     userMessage('msg_u_6', [text('Turn 6: read the note and the missing one.')]),
     assistantMessage('msg_a_6', [
       reasoning(`Reasoning 6: ${'T'.repeat(600)}`),
-      toolCall('call_r_6', 'read', { filePath: 'src/note-6.md' }),
+      toolCall('call_r_6', 'read', { filePath: 'src/note-6.txt' }),
     ]),
     toolMessage('msg_tr_6', [toolResult('call_r_6', 'read',
       textResult(`result-6: ${'R'.repeat(600)}`))]),
     assistantMessage('msg_a_miss_6', [
-      toolCall('call_miss_6', 'read', { filePath: 'GONE.md' }),
+      toolCall('call_miss_6', 'read', { filePath: 'GONE.txt' }),
     ]),
     toolMessage('msg_miss_6', [toolResult('call_miss_6', 'read',
-      errorResult(missBody('GONE.md')))]),
+      errorResult(missBody('GONE.txt')))]),
     assistantMessage('msg_a_close_6', [text('One is missing.')]),
   );
   return out;
@@ -188,8 +188,8 @@ function rearmConversation(): OpencodeMessage[] {
   return [
     userMessage('msg_rearm_u1', [text('Read both notes.')]),
     assistantMessage('msg_rearm_a1', [
-      toolCall('call_rearm_1', 'read', { filePath: 'NOTES.md' }),
-      toolCall('call_rearm_2', 'read', { filePath: 'OTHER.md' }),
+      toolCall('call_rearm_1', 'read', { filePath: 'NOTES.txt' }),
+      toolCall('call_rearm_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_rearm_t1', [
       toolResult('call_rearm_1', 'read', textResult(`# Note\n\n${'body-'.repeat(400)}\n`)),
@@ -545,7 +545,7 @@ function mountLaneGenerate(
 }
 
 
-test('ADR-0132: a served press folds under the tier-2 line', async () => {
+test('a served press folds under the tier-2 line', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const raw = tierConversation();
@@ -579,7 +579,7 @@ test('ADR-0132: a served press folds under the tier-2 line', async () => {
   }
 });
 
-test('ADR-0132: a press writes a fold the tier-3 share would escalate', async () => {
+test('a press writes a fold the tier-3 share would escalate', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const raw = tierConversation();
@@ -616,7 +616,7 @@ test('ADR-0132: a press writes a fold the tier-3 share would escalate', async ()
   }
 });
 
-test('ADR-0132: a press while a cremation is running is refused busy at once', async () => {
+test('a press while a cremation is running is refused busy at once', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const raw = tierConversation();
@@ -646,7 +646,7 @@ test('ADR-0132: a press while a cremation is running is refused busy at once', a
   }
 });
 
-test('ISSUE-1375: crematorModelSettings is read with the dsh record\'s five names', () => {
+test('crematorModelSettings is read with the dsh record\'s five names', () => {
   const record = resolveOpencodeModelSettings({
     differentiateModels: true,
     subagentsInheritParent: false,
@@ -667,7 +667,7 @@ test('ISSUE-1375: crematorModelSettings is read with the dsh record\'s five name
     'no record is the chain every mount read before');
 });
 
-test('ISSUE-1375: a wrong name, type, key or band is refused at the mount', () => {
+test('a wrong name, type, key or band is refused at the mount', () => {
   assert.throws(() => resolveOpencodeModelSettings({ crematorTieredCompaction: true }),
     /crematorModelSettings\.crematorTieredCompaction is not a setting/);
   assert.throws(() => resolveOpencodeModelSettings({ differentiateModels: 'yes' }),
@@ -682,7 +682,7 @@ test('ISSUE-1375: a wrong name, type, key or band is refused at the mount', () =
   }), /t1Tokens must be a positive safe integer/);
 });
 
-test('ISSUE-1375: the model entry answers between the session record and the mount config', () => {
+test('the model entry answers between the session record and the mount config', () => {
   const mount = { enabled: true, pruneThresholdTokens: 50_000,
     t2PostPassRatio: 0.5, tierLineRatio: 0.5 };
   const window = 100_000;
@@ -700,7 +700,7 @@ test('ISSUE-1375: the model entry answers between the session record and the mou
   'no entry leaves the mount, byte for byte');
 });
 
-test('ISSUE-1375: a model count above its window is refused by name', () => {
+test('a model count above its window is refused by name', () => {
   const mount = { enabled: true, pruneThresholdTokens: 50_000,
     t2PostPassRatio: 0.5, tierLineRatio: 0.5 };
   assert.throws(() => overridesOf(EMPTY_SESSION_POLICY, 100_000, mount,
@@ -709,7 +709,7 @@ test('ISSUE-1375: a model count above its window is refused by name', () => {
     { t1Tokens: 200_000 })?.t1Tokens, tokensOfPercent(50, 100_000));
 });
 
-test('ISSUE-1375: a refused model size writes one row across three policy applies',
+test('a refused model size writes one row across three policy applies',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -740,7 +740,7 @@ test('ISSUE-1375: a refused model size writes one row across three policy applie
   }
 });
 
-test('ISSUE-1407: a fold\'s post-splice baseline and a pending summary survive the durable round trip', () => {
+test('a fold\'s post-splice baseline and a pending summary survive the durable round trip', () => {
   const dir = scratch();
   const root = join(dir, 'store');
   try {
@@ -771,7 +771,7 @@ test('ISSUE-1407: a fold\'s post-splice baseline and a pending summary survive t
   }
 });
 
-test('ISSUE-1407: a press folds at the next compaction with the baseline under the tier-2 line',
+test('a press folds at the next compaction with the baseline under the tier-2 line',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -808,7 +808,7 @@ test('ISSUE-1407: a press folds at the next compaction with the baseline under t
   }
 });
 
-test('ISSUE-1419: a saved T2 cremate order survives the restart and is served',
+test('a saved T2 cremate order survives the restart and is served',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -851,7 +851,7 @@ test('ISSUE-1419: a saved T2 cremate order survives the restart and is served',
   }
 });
 
-test('ISSUE-1419: the baseline verdict and its compaction exemption survive the durable round trip', () => {
+test('the baseline verdict and its compaction exemption survive the durable round trip', () => {
   const dir = scratch();
   const root = join(dir, 'store');
   try {
@@ -890,7 +890,7 @@ test('ISSUE-1419: the baseline verdict and its compaction exemption survive the 
   }
 });
 
-test('ISSUE-1419: the menu draws the fire a below-bar dip re-arms',
+test('the menu draws the fire a below-bar dip re-arms',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -927,7 +927,7 @@ test('ISSUE-1419: the menu draws the fire a below-bar dip re-arms',
   }
 });
 
-test('ISSUE-1424: a reading a pass left over the line, then a dip under the bar, is not a stop',
+test('a reading a pass left over the line, then a dip under the bar, is not a stop',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -961,7 +961,7 @@ test('ISSUE-1424: a reading a pass left over the line, then a dip under the bar,
     cleanup(dir);
   }
 });
-test('ISSUE-922: the install row follows the durable write, and a failed write is named',
+test('the install row follows the durable write, and a failed write is named',
   async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -1057,7 +1057,7 @@ function seedFoldOwesBaseline(
     'the written fold and its pending post-splice baseline are durable');
 }
 
-test('ISSUE-1352: an armed fold is written where the priced projection misses',
+test('an armed fold is written where the priced projection misses',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -1094,7 +1094,7 @@ test('ISSUE-1352: an armed fold is written where the priced projection misses',
   }
 });
 
-test('ISSUE-1352: a written fold\'s row carries no escalation',
+test('a written fold\'s row carries no escalation',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -1131,7 +1131,7 @@ test('ISSUE-1352: a written fold\'s row carries no escalation',
   }
 });
 
-test('ISSUE-1355: a fold over the line buys one summary at the next request',
+test('a fold over the line buys one summary at the next request',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -1176,7 +1176,7 @@ test('ISSUE-1355: a fold over the line buys one summary at the next request',
   }
 });
 
-test('ISSUE-1355: a failed summary still spends the fold\'s debt',
+test('a failed summary still spends the fold\'s debt',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -1230,7 +1230,7 @@ test('ISSUE-1355: a failed summary still spends the fold\'s debt',
     cleanup(dir);
   }
 });
-test('ISSUE-1355: a fold at or under the line buys no summary',
+test('a fold at or under the line buys no summary',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');

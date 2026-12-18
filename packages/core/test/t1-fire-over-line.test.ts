@@ -28,7 +28,7 @@ function primed(bar: number, baseline: number | null): PruneWindowTrigger {
   return trigger;
 }
 
-test("ISSUE-1431: a target exactly on the tier line moves one token over", () => {
+test("a target exactly on the tier line moves one token over", () => {
   assert.deepEqual(t1FireTargetOf(60_000, 40_000, 200_000, 100_000),
     { at: 100_001, capped: false });
   assert.equal(t1FireTargetOf(60_000, 40_000, 200_000)?.at, 100_000,
@@ -45,7 +45,7 @@ test("ISSUE-1431: a target exactly on the tier line moves one token over", () =>
     "the 70% stop cap still names the last reading under it");
 });
 
-test("ISSUE-1431: the trigger does not fire at the line, and fires one token over", () => {
+test("the trigger does not fire at the line, and fires one token over", () => {
   const trigger = primed(40_000, 60_000);
   assert.deepEqual(trigger.observeTier(100_000),
     { fired: false, tier: null, reason: "stood-down" },
@@ -60,7 +60,7 @@ test("ISSUE-1431: the trigger does not fire at the line, and fires one token ove
     "the fired reading is the new baseline");
 });
 
-test("ISSUE-1431: the cold bar-on-line ladder waits for line + 1 too", () => {
+test("the cold bar-on-line ladder waits for line + 1 too", () => {
   const trigger = primed(100_000, null);
   assert.deepEqual(trigger.observeTier(100_000),
     { fired: false, tier: null, reason: "no-growth" },
@@ -69,7 +69,7 @@ test("ISSUE-1431: the cold bar-on-line ladder waits for line + 1 too", () => {
     "one token over the line fires the cold ladder");
 });
 
-test("ISSUE-1431: the 70% stop line is exclusive; the equality case fires under it", () => {
+test("the 70% stop line is exclusive; the equality case fires under it", () => {
   assert.deepEqual(t1FireTargetOf(40_000, 100_000, 200_000, 100_000),
     { at: 139_999, capped: true });
   const trigger = primed(100_000, 40_000);

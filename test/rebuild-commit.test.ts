@@ -466,7 +466,7 @@ test('the default ledger does nothing and the block still lands', async () => {
   assert.deepEqual(host.appended.map(row => row.type), EXPECTED_APPENDS);
 });
 
-test('ISSUE-844: the price is taken over the commit\'s own span', async () => {
+test('the price is taken over the commit\'s own span', async () => {
   const host = fakeHost(SURFACE);
   const ledger = fakeLedger();
   const priced: (readonly number[])[] = [];

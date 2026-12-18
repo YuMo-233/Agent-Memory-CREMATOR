@@ -71,7 +71,7 @@ test('non-finite or negative sizes are a display failure, never a throw', () => 
   assert.equal(formatByteSize(Number.POSITIVE_INFINITY), '-');
 });
 
-test('ADR-0107: the net formatter keeps a known deficit signed and an unknown dash', () => {
+test('the net formatter keeps a known deficit signed and an unknown dash', () => {
   assert.equal(formatNetByteSize(-193), '-193 B');
   assert.equal(formatNetByteSize(-1536), '-1.5 KB');
   assert.equal(formatNetByteSize(0), '0 B');
@@ -197,7 +197,7 @@ function rebuildPrepared(
   return enginePrepared(intentId, removedBytes, generatedBytes);
 }
 
-test('ADR-0107: a stored rebuild row with a legacy generated 0 reads unknown', () => {
+test('a stored rebuild row with a legacy generated 0 reads unknown', () => {
   const rows = [rebuildPrepared('legacy', 900, 0), applied('legacy')].map(event => ({ event }));
   assert.equal(preparedGeneratedBytes(rebuildPrepared('legacy', 900, 0)), 0,
     'the field alone still reads the recorded 0');
@@ -207,21 +207,21 @@ test('ADR-0107: a stored rebuild row with a legacy generated 0 reads unknown', (
   assert.equal(sumAppliedRemovedBytes(rows), 900, 'the removed side is unchanged');
 });
 
-test('ADR-0107: a rebuild row with an empty receipt matches the legacy shape and reads partial', () => {
+test('a rebuild row with an empty receipt matches the legacy shape and reads partial', () => {
   const rows = [rebuildPrepared('empty', 0, 0), applied('empty')].map(event => ({ event }));
   assert.deepEqual(sumAppliedByteCounts(rows), {
     removedBytes: 0, generatedBytes: null, netBytes: null,
   });
 });
 
-test('ADR-0107: a non-rebuild intent with generated 0 keeps the known zero', () => {
+test('a non-rebuild intent with generated 0 keeps the known zero', () => {
   const rows = [preparedSizes('plain', 300, 0), applied('plain')].map(event => ({ event }));
   assert.deepEqual(sumAppliedByteCounts(rows), {
     removedBytes: 300, generatedBytes: 0, netBytes: 300,
   });
 });
 
-test('ADR-0107: a 0 outside the rebuild row shape keeps the known zero', () => {
+test('a 0 outside the rebuild row shape keeps the known zero', () => {
   const rows: readonly (readonly [LedgerEvent, string])[] = [
     [enginePrepared('a', 120, 0, { eventId: 'dsh:session-1:message:9' }), 'a'],
     [enginePrepared('c', 120, 0, { sealedEpisodeIds: ['episode-1'] }), 'c'],
@@ -233,27 +233,27 @@ test('ADR-0107: a 0 outside the rebuild row shape keeps the known zero', () => {
   }
 });
 
-test('ADR-0107: a stored rebuild row with its exact receipt bytes nets precisely', () => {
+test('a stored rebuild row with its exact receipt bytes nets precisely', () => {
   const rows = [rebuildPrepared('fixed', 536, 72), applied('fixed')].map(event => ({ event }));
   assert.deepEqual(sumAppliedByteCounts(rows), {
     removedBytes: 536, generatedBytes: 72, netBytes: 464,
   });
 });
 
-test('ADR-0107: a receipt larger than the removal is a known negative net', () => {
+test('a receipt larger than the removal is a known negative net', () => {
   const rows = [rebuildPrepared('deficit', 77, 270), applied('deficit')].map(event => ({ event }));
   assert.deepEqual(sumAppliedByteCounts(rows), {
     removedBytes: 77, generatedBytes: 270, netBytes: -193,
   });
 });
 
-test('ADR-0107: no applied removal keeps every term a known zero', () => {
+test('no applied removal keeps every term a known zero', () => {
   assert.deepEqual(sumAppliedByteCounts([]), {
     removedBytes: 0, generatedBytes: 0, netBytes: 0,
   });
 });
 
-test('ADR-0107: a mixed session with a legacy rebuild is partial, never a summed lie', () => {
+test('a mixed session with a legacy rebuild is partial, never a summed lie', () => {
   const rows = [
     rebuildPrepared('legacy', 900, 0),
     preparedSizes('plain', 300, 40),

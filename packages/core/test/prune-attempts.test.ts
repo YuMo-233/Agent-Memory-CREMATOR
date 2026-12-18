@@ -166,7 +166,7 @@ const RECORD_ROWS: readonly RecordRow[] = [
   { name: "a pass with no table loop records the zero shape", loop: false },
 ];
 
-test("a stamp from another round is refused by name, never applied (ISSUE-332)", () => {
+test("a stamp from another round is refused by name, never applied", () => {
   const all = nodes();
   const plan = planOf(all);
   const indices = plan.askRows.map(row => row.index);

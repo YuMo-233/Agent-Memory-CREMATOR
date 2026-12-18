@@ -133,7 +133,7 @@ function armQueuedTierTwo(mount: OpencodeMount, id: string): void {
   entry.tiers = { ...entry.tiers, trigger: entry.pruneTrigger.snapshot() };
 }
 
-test('ISSUE-1430: the point waits for our own ask, then writes the queued fold',
+test('the point waits for our own ask, then writes the queued fold',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -187,7 +187,7 @@ test('ISSUE-1430: the point waits for our own ask, then writes the queued fold',
     }
   });
 
-test('ISSUE-1430: no ask in flight takes the unchanged path',
+test('no ask in flight takes the unchanged path',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -213,7 +213,7 @@ test('ISSUE-1430: no ask in flight takes the unchanged path',
     }
   });
 
-test('ISSUE-1446: a point at the first race\'s published deadline waits for the correction turn',
+test('a point at the first race\'s published deadline waits for the correction turn',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -281,7 +281,7 @@ test('ISSUE-1446: a point at the first race\'s published deadline waits for the 
     }
   });
 
-test('ISSUE-1446: a point that waited inside the first race follows the lane to its republished end',
+test('a point that waited inside the first race follows the lane to its republished end',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -352,7 +352,7 @@ test('ISSUE-1446: a point that waited inside the first race follows the lane to 
     }
   });
 
-test('ISSUE-1354: auto-cremate off leaves the compaction point unchanged',
+test('auto-cremate off leaves the compaction point unchanged',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -382,7 +382,7 @@ test('ISSUE-1354: auto-cremate off leaves the compaction point unchanged',
     }
   });
 
-test('ISSUE-1354: the point folds with no queued tier 2 and no ask',
+test('the point folds with no queued tier 2 and no ask',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -414,7 +414,7 @@ test('ISSUE-1354: the point folds with no queued tier 2 and no ask',
     }
   });
 
-test('ISSUE-1354: a reading jump past both tier lines folds with no ask armed',
+test('a reading jump past both tier lines folds with no ask armed',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');
@@ -454,7 +454,7 @@ test('ISSUE-1354: a reading jump past both tier lines folds with no ask armed',
     }
   });
 
-test('ISSUE-1354: a point with no reading keeps its named refusal',
+test('a point with no reading keeps its named refusal',
   { timeout: 20_000 }, async () => {
     const dir = scratch();
     const root = join(dir, 'store');

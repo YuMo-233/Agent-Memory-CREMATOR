@@ -282,7 +282,7 @@ const PLANNING_ROWS: readonly PlanningRow[] = [
 ];
 
 
-test("an out-of-range forgotten index is a named error, never silently ignored (ISSUE-322)", () => {
+test("an out-of-range forgotten index is a named error, never silently ignored", () => {
   const nodes = [item(0, 100), item(1, 5_000), item(2, 100)];
   assert.throws(
     () => chooseRevertCut(inputOf(nodes, new Set([5]), { minCutFreedBytes: 0 })),
@@ -301,7 +301,7 @@ test("an out-of-range forgotten index is a named error, never silently ignored (
   );
 });
 
-test("a shifted forgotten index naming a different node is detected (ISSUE-322)", () => {
+test("a shifted forgotten index naming a different node is detected", () => {
   const nodes = [item(0, 100), item(1, 5_000), item(2, 100)];
   const stale = inputOf(nodes, new Set([1]), {
     minCutFreedBytes: 0,

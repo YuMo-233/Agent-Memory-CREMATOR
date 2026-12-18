@@ -153,7 +153,7 @@ test('the row stores whole percents, and a bad one is named and dropped, never a
   });
 });
 
-test('ISSUE-1381: the defaults repair resets only the field that is not a default', () => {
+test('the defaults repair resets only the field that is not a default', () => {
   const repaired = repairSessionDefaults({
     enabled: false, t1Percent: 150, t2Percent: 55, t3Percent: 70,
     stopAutoTriggerNearCompaction: false,
@@ -261,7 +261,7 @@ test('the save item writes the session numbers through the host editor', async (
   assert.deepEqual(view['allSessions'], body['savedAsDefault']);
 });
 
-test('ISSUE-1395: a reset, a save-as-default and a model record reach a live latch at the save',
+test('a reset, a save-as-default and a model record reach a live latch at the save',
   async (t) => {
     const root = makeRoot(t);
     let storedDefaults: unknown = {};
@@ -537,7 +537,7 @@ test('the config page registers under the row key and writes each field by name'
     .includes('does not expose the CREMATOR row settings'), true);
 });
 
-test('ISSUE-1381: the page shows what the read reset and keeps every valid default', (t) => {
+test('the page shows what the read reset and keeps every valid default', (t) => {
   const reset = 'Reset T1 to the default: the stored value is not a whole percent from 10 to 99.';
   const client = loadClient({ seeds: [null, { values: {
     enabled: true, t1: 25, t2: 55, t3: 70, stopNear: true, windowTokens: 400_000,
@@ -817,7 +817,7 @@ function fireResetWindow(timers: Array<{ ms: number; fire: () => void }>): void 
   window.fire();
 }
 
-test('ISSUE-1264: the page names its own hanging reset, and the answer clears the note', async () => {
+test('the page names its own hanging reset, and the answer clears the note', async () => {
   type Answer = { ok: boolean; status: number; json(): Promise<unknown> };
   const timers: Array<{ ms: number; fire: () => void }> = [];
   let settle!: (answer: Answer) => void;
@@ -888,7 +888,7 @@ test('ISSUE-1264: the page names its own hanging reset, and the answer clears th
   }
 });
 
-test('ISSUE-1264: a page default reset that throws leaves no timer to disable the item',
+test('a page default reset that throws leaves no timer to disable the item',
   async () => {
   const timers: Array<{ ms: number; fire: () => void }> = [];
   let puts = 0;
@@ -950,7 +950,7 @@ test('ISSUE-1264: a page default reset that throws leaves no timer to disable th
   }
 });
 
-test('ISSUE-1318: an unresolved Tier 1 share saves no percent and names the gap', async (t) => {
+test('an unresolved Tier 1 share saves no percent and names the gap', async (t) => {
   const config = { pruneThresholdTokens: 100_000, tieredCompaction: DEFAULT_TIERED_COMPACTION };
   const unresolved = effectiveSessionPolicy({ pruneThresholdTokens: 300_000 }, null, config);
   assert.equal(unresolved.t1TriggerRatio, null,
@@ -978,7 +978,7 @@ test('ISSUE-1318: an unresolved Tier 1 share saves no percent and names the gap'
   assert.equal('t1Percent' in (saves[0] ?? {}), false);
 });
 
-test('ISSUE-1318: a known ratio and a known window still save the T1 percent', async (t) => {
+test('a known ratio and a known window still save the T1 percent', async (t) => {
   const config = { pruneThresholdTokens: 100_000, tieredCompaction: DEFAULT_TIERED_COMPACTION };
   assert.equal(sessionDefaultsFromEffective(
     effectiveSessionPolicy({ pruneThresholdTokens: 300_000 }, 400_000, config))['t1Percent'], 75,

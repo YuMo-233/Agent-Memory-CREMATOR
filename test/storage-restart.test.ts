@@ -325,7 +325,7 @@ function promptText(options: DshLlmStreamOptions): string {
   return (last?.content ?? []).map(block => block.text ?? '').join('');
 }
 
-test('the depth table keeps its first-ask share line across a restart (ISSUE-508)', async () => {
+test('the depth table keeps its first-ask share line across a restart', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-restart-table-ask-'));
   const root = join(dir, 'racoons');
   const journal1: JournalLine[] = [];
@@ -368,7 +368,7 @@ test('the depth table keeps its first-ask share line across a restart (ISSUE-508
   }
 });
 
-test('the first-table-ask flag is per session, never shared (ISSUE-508 F7)', async () => {
+test('the first-table-ask flag is per session, never shared', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-table-ask-sessions-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];

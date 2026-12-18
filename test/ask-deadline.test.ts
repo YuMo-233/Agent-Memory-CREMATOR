@@ -19,7 +19,7 @@ function stalledService(): DshLlmService {
   };
 }
 
-test('ISSUE-425: an ask deadline beyond the platform timer range is refused by name at mount',
+test('an ask deadline beyond the platform timer range is refused by name at mount',
   () => {
     assert.equal(MAX_ASK_DEADLINE_MS, 2_147_483_647, 'the platform range is 2^31-1 ms');
     for (const value of [3_000_000_000, MAX_ASK_DEADLINE_MS + 1]) {
@@ -35,7 +35,7 @@ test('ISSUE-425: an ask deadline beyond the platform timer range is refused by n
       '0 stays the deadline-off switch');
   });
 
-test('ISSUE-425: the ask boundary refuses an out-of-range deadline instead of building a timer',
+test('the ask boundary refuses an out-of-range deadline instead of building a timer',
   { timeout: 2_000 }, async () => {
     const outcome = await askWire(stalledService(),
       { system: '', tools: [], messages: [] },
@@ -149,7 +149,7 @@ function cardKind(session: FakeSession): unknown {
   return done.length === 1 ? (done[0]?.data as { kind?: unknown }).kind : null;
 }
 
-test('ISSUE-405: the host pre-step signal aborts the prune ask promptly', { timeout: 5_000 },
+test('the host pre-step signal aborts the prune ask promptly', { timeout: 5_000 },
   async () => {
     const session = fakeSession('s-prune-abort');
     const journal: JournalLine[] = [];

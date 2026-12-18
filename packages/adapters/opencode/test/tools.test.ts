@@ -168,7 +168,7 @@ const ROWS: readonly Row[] = [
   { name: 'a-unit-part-restores-its-archived-bytes-exactly', async run(at) {
     const root = scratch();
     const value = '# Note\n\nbody\n';
-    const envelope = `{"input":{"filePath":"NOTES.md"},"name":"read","result":`
+    const envelope = `{"input":{"filePath":"NOTES.txt"},"name":"read","result":`
       + `{"type":"text","value":${JSON.stringify(value)}}}`;
     const record = recallFixture([encoder.encode(envelope)]);
     let ledger: Ledger | undefined;

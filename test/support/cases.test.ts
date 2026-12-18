@@ -40,7 +40,7 @@ function runFixture(path: string, extraEnv: Record<string, string> = {},
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
-test('ISSUE-971: the name filter runs only matching cases and names them', () => {
+test('the name filter runs only matching cases and names them', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-cases-'));
   try {
     const path = fixture(dir, [
@@ -62,7 +62,7 @@ test('ISSUE-971: the name filter runs only matching cases and names them', () =>
   }
 });
 
-test('ISSUE-971: a filter that selects zero cases fails the run', () => {
+test('a filter that selects zero cases fails the run', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-cases-'));
   try {
     const marker = join(dir, 'marks');
@@ -80,7 +80,7 @@ test('ISSUE-971: a filter that selects zero cases fails the run', () => {
   }
 });
 
-test('ISSUE-971: an unfiltered run still runs every case', () => {
+test('an unfiltered run still runs every case', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-cases-'));
   try {
     const marker = join(dir, 'marks');
@@ -101,7 +101,7 @@ test('ISSUE-971: an unfiltered run still runs every case', () => {
   }
 });
 
-test('ISSUE-999: --test-name-pattern throws at load and no case runs', () => {
+test('--test-name-pattern throws at load and no case runs', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-cases-'));
   try {
     const marker = join(dir, 'marks');
@@ -120,7 +120,7 @@ test('ISSUE-999: --test-name-pattern throws at load and no case runs', () => {
   }
 });
 
-test('ISSUE-999: each skipped case prints its name and its reason', () => {
+test('each skipped case prints its name and its reason', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-cases-'));
   try {
     const path = fixture(dir, [

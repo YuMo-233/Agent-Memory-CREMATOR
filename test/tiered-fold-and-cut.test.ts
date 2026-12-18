@@ -146,7 +146,7 @@ describe('planTieredCut', () => {
     assert.equal(plan.priorSummaryCount, 0);
   });
 
-  it('counts ADR-0085 stripped reasoning turns via copyOriginBySeq', () => {
+  it('counts stripped reasoning turns via copyOriginBySeq', () => {
     const events = new Map<number, FakeEvent>([
       [0, sysEv(0)],
       [1, userEv(1, 'u1')],
@@ -445,7 +445,7 @@ describe('foldItemsOf and foldTextOf', () => {
     assert.ok(!text.includes('dev note skipped'));
   });
 
-  it('recovers ADR-0085 marker-removed arguments via copyOriginBySeq and via tool/call log events', () => {
+  it('recovers marker-removed arguments via copyOriginBySeq and via tool/call log events', () => {
     const marker = JSON.stringify({ cremator: 'removed', v: 1, recall: 'recall:sha256:' + 'b'.repeat(64) });
     const events = new Map<number, FakeEvent>([
       [2, assistantEv(2, [
@@ -569,7 +569,7 @@ describe('foldItemsOf and foldTextOf', () => {
     assert.ok(!text.includes('not retained'));
   });
 
-  it('does not carry a pruned skill through its kept arguments (ISSUE-995)', () => {
+  it('does not carry a pruned skill through its kept arguments', () => {
     const raw = JSON.stringify({ name: 'tdd' });
     const receipt = '[not retained] skill tdd · necromancy recall:sha256:' + 'f'.repeat(64);
     const events = new Map<number, FakeEvent>([
@@ -594,14 +594,14 @@ describe('foldItemsOf and foldTextOf', () => {
     assert.ok(!text.includes('not retained'));
   });
 
-  it('carries a kept result whose body only opens with the receipt words (ISSUE-1323)', () => {
+  it('carries a kept result whose body only opens with the receipt words', () => {
     const body = '[not retained] is the heading this file prints.\n'
       + 'The rest of the body is the file the owner still wants.';
     const events = new Map<number, FakeEvent>([
       [0, sysEv(0)],
       [1, userEv(1, 'read the notes')],
       [2, assistantEv(2, [
-        { type: 'tool-call', id: 'c_read', name: 'read', arguments: JSON.stringify({ file_path: 'notes.md' }) },
+        { type: 'tool-call', id: 'c_read', name: 'read', arguments: JSON.stringify({ file_path: 'notes.txt' }) },
       ])],
       [3, toolResultEv(3, 'c_read', body)],
     ]);
@@ -611,11 +611,11 @@ describe('foldItemsOf and foldTextOf', () => {
     const items = foldItemsOf(session, [1, 2, 3], undefined, kept);
     assert.deepEqual(items, [
       { kind: 'user', text: 'read the notes' },
-      { kind: 'kept', label: 'read file: notes.md', text: body },
+      { kind: 'kept', label: 'read file: notes.txt', text: body },
     ]);
   });
 
-  it('carries a kept skill whose body only opens with the receipt words (ISSUE-1323)', () => {
+  it('carries a kept skill whose body only opens with the receipt words', () => {
     const body = '[not retained] skill notes\n' + 'The skill body the model asked for.';
     const events = new Map<number, FakeEvent>([
       [0, sysEv(0)],
@@ -635,7 +635,7 @@ describe('foldItemsOf and foldTextOf', () => {
     ]);
   });
 
-  it("carries a kept result whose body opens with another tool's removal words (ISSUE-1323)", () => {
+  it("carries a kept result whose body opens with another tool's removal words", () => {
     const body = '[racoons] kept 0 of 12 lines for src/a.ts\n'
       + 'and the kept lines follow as ordinary content.';
     const events = new Map<number, FakeEvent>([
@@ -656,7 +656,7 @@ describe('foldItemsOf and foldTextOf', () => {
     ]);
   });
 
-  it('drops a receipt the host marked as an append, because the tombstone text decides (ISSUE-1323)', () => {
+  it('drops a receipt the host marked as an append, because the tombstone text decides', () => {
     const receipt = '[not retained] file src/a.ts lines 1-12 — about: old read · necromancy recall:sha256:'
       + 'a'.repeat(64);
     const events = new Map<number, FakeEvent>([

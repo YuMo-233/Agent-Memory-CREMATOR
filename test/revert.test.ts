@@ -683,7 +683,7 @@ const INVARIANT_ROWS: readonly {
       assert.deepEqual(session.surface(), before, at('the host log is never shortened'));
       assert.equal(session.appends.length, 1, at('one attempt; the adapter never retries'));
       assert.equal(session.priceRows.length, 1,
-        at('the price row landed before the refused replacement (ISSUE-997\'s class)'));
+        at('the price row landed before the refused replacement'));
     },
   },
 ];

@@ -240,7 +240,7 @@ function foldRowOf(run: HijackRun): Record<string, unknown> {
 
 const KEPT_FOUR = { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.6, keepReasoningTurns: 4 };
 
-test('a fold leaving the count over the tier-3 line by more than the band runs tier 3 inside the hijack (ADR-0129 decision 5)', async () => {
+test('a fold leaving the count over the tier-3 line by more than the band runs tier 3 inside the hijack', async () => {
   const tiered = { ...KEPT_FOUR, tierLineRatio: 0.17 };
   const run = await runQueuedHijack({ tiered, reading: READING, hostPointTokens: 300_000 });
   assert.equal(run.decision, 'write-t2', 'the fold is written first, whatever the count says');
@@ -265,7 +265,7 @@ test('a fold leaving the count over the tier-3 line by more than the band runs t
   assert.equal(state.baselinePending, false, 'the summary\'s own result is the baseline');
 });
 
-test('a fold leaving the count under the tier-3 line by more than the band runs no tier 3, and the next bill decides (ADR-0129 decision 5)', async () => {
+test('a fold leaving the count under the tier-3 line by more than the band runs no tier 3, and the next bill decides', async () => {
   const tiered = { ...KEPT_FOUR, tierLineRatio: 0.25 };
   const run = await runQueuedHijack({ tiered, reading: READING, hostPointTokens: 300_000 });
   assert.equal(run.decision, 'write-t2');
@@ -287,7 +287,7 @@ test('a fold leaving the count under the tier-3 line by more than the band runs 
   assert.equal(state.baselineReason, 'post-t2');
 });
 
-test('a count inside the band runs no tier 3 now; the next bill decides (ADR-0129 decision 5)', async () => {
+test('a count inside the band runs no tier 3 now; the next bill decides', async () => {
   const tiered = { ...KEPT_FOUR, tierLineRatio: 0.2 };
   const postFold = postFoldOf(tiered);
   assert.ok(postFold < 120_001 && postFold >= 40_001,
@@ -308,7 +308,7 @@ test('a count inside the band runs no tier 3 now; the next bill decides (ADR-012
   assert.equal(run.trigger.snapshot().t2Count, 1);
 });
 
-test('the host probe\'s count is written on the fold\'s row as a cross-check and decides nothing (ADR-0129 decision 5)', async () => {
+test('the host probe\'s count is written on the fold\'s row as a cross-check and decides nothing', async () => {
   const tiered = { ...KEPT_FOUR, tierLineRatio: 0.25 };
   const answering = await runQueuedHijack({
     tiered, reading: READING, hostPointTokens: 300_000,
@@ -333,7 +333,7 @@ test('the host probe\'s count is written on the fold\'s row as a cross-check and
   assert.equal(failing.summaries, 0);
 });
 
-test('a count that cannot be taken is named on the row and the next bill decides (ADR-0129 decision 5)', async () => {
+test('a count that cannot be taken is named on the row and the next bill decides', async () => {
   const tiered = { ...KEPT_FOUR, tierLineRatio: 0.17 };
   const run = await runQueuedHijack({
     tiered, reading: READING, hostPointTokens: 300_000, uncountable: true,
@@ -351,7 +351,7 @@ test('a count that cannot be taken is named on the row and the next bill decides
   assert.equal(state.baselineReason, 'post-t2', 'the next bill decides, as before the count');
 });
 
-test('a press starts no tier 3 from a count over the line; the next bill decides for it (ADR-0132)', async () => {
+test('a press starts no tier 3 from a count over the line; the next bill decides for it', async () => {
   const tiered = { ...DEFAULT_TIERED_COMPACTION, t2PostPassRatio: 0.6, tierLineRatio: 0.17,
     keepReasoningTurns: 12 };
   const automatic = await runQueuedHijack({ tiered, reading: READING, hostPointTokens: 300_000 });

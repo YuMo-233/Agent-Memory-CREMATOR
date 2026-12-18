@@ -6,7 +6,7 @@ import type { SessionSnapshot } from '../src/types/transcript.js';
 import type { TelemetryEvent } from '../src/types/telemetry.js';
 import { fixture } from './engine-fixtures.js';
 
-test('a cancelled pass performs no late host or ledger writes while the next pass runs (ISSUE-310)', async () => {
+test('a cancelled pass performs no late host or ledger writes while the next pass runs', async () => {
   const f = await fixture();
   const before = structuredClone(f.port.live);
 
@@ -54,7 +54,7 @@ test('a cancelled pass performs no late host or ledger writes while the next pas
 
 const INVALID_DEADLINES = [NaN, -1, -Infinity, Infinity, 2 ** 31] as const;
 
-test('NaN, a negative and an out-of-range deadline are refused by name (ISSUE-910)', async () => {
+test('NaN, a negative and an out-of-range deadline are refused by name', async () => {
   for (const deadline of INVALID_DEADLINES) {
     const f = await fixture();
     const events: TelemetryEvent[] = [];

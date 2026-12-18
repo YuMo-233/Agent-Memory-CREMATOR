@@ -134,7 +134,7 @@ const ROWS: readonly Row[] = [
         { role: 'user', text: 'look' },
       ], at('the surviving messages keep their order'));
     } },
-  { name: 'non-string tool-call arguments ride the seed or are counted dropped (ISSUE-352)',
+  { name: 'non-string tool-call arguments ride the seed or are counted dropped',
     run(at) {
       const captured = captureMainRequest({ sessionId: 's1',
         messages: [
@@ -160,7 +160,7 @@ const ROWS: readonly Row[] = [
       assert.equal(lost.droppedBlocks, 1, at('an unserializable payload is counted dropped'));
       assert.equal(lost.wire.messages[0]?.text, '', at('nothing is invented for the lost payload'));
     } },
-  { name: 'raw-empty system and assistant turns are dropped; user, tool and content-bearing turns survive (ISSUE-891)',
+  { name: 'raw-empty system and assistant turns are dropped; user, tool and content-bearing turns survive',
     run(at) {
       const circular: Record<string, unknown> = {};
       circular['self'] = circular;
@@ -207,7 +207,7 @@ const ROWS: readonly Row[] = [
       assert.equal(captureMainRequest({ purpose: 'session-title', messages: [] }), null,
         at('a title-shaped capture is never a seed'));
     } },
-  { name: 'evicting a session drops only its capture (ISSUE-350)',
+  { name: 'evicting a session drops only its capture',
     run(at) {
       const capture = createMainWireCapture();
       for (const id of ['s1', 's2', 's3']) {
@@ -221,7 +221,7 @@ const ROWS: readonly Row[] = [
       assert.equal(capture.last('s2')?.wire.messages[0]?.text, 'main s2',
         at('the live session keeps its capture'));
       assert.deepEqual(capture.sessionIds(), ['s2'],
-        at('the key list names only the live capture (ISSUE-455)'));
+        at('the key list names only the live capture'));
       capture.evict('never-seen');
       assert.equal(capture.last('s2')?.wire.messages[0]?.text, 'main s2',
         at('an unknown eviction leaves the live capture intact'));

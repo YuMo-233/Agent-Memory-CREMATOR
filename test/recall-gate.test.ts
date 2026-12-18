@@ -22,13 +22,13 @@ function throws(code: 'not-found' | 'hash-mismatch', message: string):
   return async () => { throw new LedgerError(code, message); };
 }
 
-test('ADR-0084: an invalid id answers the one line and never throws', async () => {
+test('an invalid id answers the one line and never throws', async () => {
   const tool = createDshRecallTool({ recall: throws('not-found', 'never called') });
   const value = await tool.execute({ id: '' }) as { text: string };
   assert.equal(value.text, RECALL_MISSING_LINE);
 });
 
-test('ADR-0084: an unknown id and a missing blob both answer the one line', async () => {
+test('an unknown id and a missing blob both answer the one line', async () => {
   for (const failure of [throws('not-found', 'Missing recall recall:sha256:0'),
     throws('not-found', 'Missing blob abc')]) {
     const tool = createDshRecallTool({ recall: failure });
@@ -40,7 +40,7 @@ test('ADR-0084: an unknown id and a missing blob both answer the one line', asyn
   }
 });
 
-test('ADR-0084: a throwing source is called once: no retry, one answer', async () => {
+test('a throwing source is called once: no retry, one answer', async () => {
   let calls = 0;
   const tool = createDshRecallTool({ recall: async () => {
     calls += 1;
@@ -51,7 +51,7 @@ test('ADR-0084: a throwing source is called once: no retry, one answer', async (
   assert.equal(calls, 1, 'a failure is not retried');
 });
 
-test('ADR-0084: the receipt retention rule keeps a receipt row out of a pass', () => {
+test('the receipt retention rule keeps a receipt row out of a pass', () => {
   const item: DshToolResultItem = { id: 'r1', role: 'tool', callId: 'c1', toolName: 'read',
     bytes: source(RECEIPT), turnOrdinal: 0, stepOrdinal: 1 };
   const verdict = dshRetentionOf('r1', [item]);
@@ -59,7 +59,7 @@ test('ADR-0084: the receipt retention rule keeps a receipt row out of a pass', (
   assert.equal(dshRetentionOf('absent', [item]), null);
 });
 
-test('ADR-0118: a recall answer is an ordinary candidate, judged by the same rules', () => {
+test('a recall answer is an ordinary candidate, judged by the same rules', () => {
   const answer: DshToolResultItem = { id: 'r2', role: 'tool', callId: 'c2', toolName: 'necromancy',
     bytes: source('line one\nline two\nline three\n'), turnOrdinal: 0, stepOrdinal: 1 };
   assert.equal(dshRetentionOf('r2', [answer]), null,
@@ -143,7 +143,7 @@ async function mountWithTools(storageRoot: string, lines: JournalLine[] = []): P
   };
 }
 
-test('ADR-0084: the recall tool is in the list with no stored copy, and no notice offers it', async () => {
+test('the recall tool is in the list with no stored copy, and no notice offers it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-recall-gate-'));
   const lines: JournalLine[] = [];
   const rig = await mountWithTools(join(dir, 'storage'), lines);
@@ -171,7 +171,7 @@ test('ADR-0084: the recall tool is in the list with no stored copy, and no notic
   }
 });
 
-test('ADR-0084: no boundary adds a tool, and no notice names a stored copy', async () => {
+test('no boundary adds a tool, and no notice names a stored copy', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cremator-recall-gate-'));
   const lines: JournalLine[] = [];
   const rig = await mountWithTools(join(dir, 'storage'), lines);

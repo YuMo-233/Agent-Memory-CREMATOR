@@ -12,11 +12,11 @@ import { ESTIMATE_MESSAGE, ROUTE, fakeSession, oversizedBody, step, text }
 import { cleanup, kinds } from './support/fake-mount.js';
 import { dispatchOrdered, emitIssueUsage, follow, orderedMount } from './support/ordered-mount.js';
 
-test('ISSUE-1189: a tier-1 pass under the host point must not erase the due pre-pass answer', async () => {
+test('a tier-1 pass under the host point must not erase the due pre-pass answer', async () => {
   await issue1189Case(false);
 });
 
-test('ISSUE-1189 control: a not-due pre-pass answer still lets the host compact, with no spurious T3',
+test('control: a not-due pre-pass answer still lets the host compact, with no spurious T3',
   async () => {
     await issue1189Case(true);
   });
@@ -50,10 +50,10 @@ function issue1189Llm(): DshLlmService {
 }
 
 async function issue1189Case(control: boolean): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'racoons-issue-1189-'));
+  const dir = mkdtempSync(join(tmpdir(), 'racoons-prepass-'));
   const root = join(dir, 'racoons');
   const journal: JournalLine[] = [];
-  const session = fakeSession('session-issue-1189', ROUTE);
+  const session = fakeSession('session-prepass', ROUTE);
   const trace = (): string => journal.map(record => record.kind).join(',');
   writePruneRound(resolveSessionStorage(root, session.id), 1, () => {}, session.id,
     withTriggerScale({

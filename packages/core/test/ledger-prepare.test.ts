@@ -33,7 +33,7 @@ async function revertApplication(survivors: string[]): Promise<PreparableApplica
   } as unknown as PreparableApplication;
 }
 
-test("ISSUE-1331: a mutation during prepare leaves the hashed revert plan in place", async () => {
+test("a mutation during prepare leaves the hashed revert plan in place", async () => {
   const survivors = ["result-0", "result-2"];
   const application = await revertApplication(survivors);
   const pending = verifyApplication(application);

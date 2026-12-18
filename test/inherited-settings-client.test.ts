@@ -198,7 +198,7 @@ function openDock(client: ReturnType<typeof loadClient>) {
   return dock;
 }
 
-test('ISSUE-1434: a subagent shows the parent settings read-only with one note',
+test('a subagent shows the parent settings read-only with one note',
   { timeout: 5000 }, async (t) => {
     const calls: string[] = [];
     const client = loadClient({
@@ -234,7 +234,7 @@ test('ISSUE-1434: a subagent shows the parent settings read-only with one note',
       'no write leaves the read-only panel');
   });
 
-test('ISSUE-1434: a session with its own settings keeps every control writable',
+test('a session with its own settings keeps every control writable',
   { timeout: 5000 }, async (t) => {
     const ownView = {
       ...PARENT_VIEW,
@@ -285,7 +285,7 @@ const ABOVE_VIEW = {
   },
 };
 
-test('ISSUE-1399: a bar above the window keeps the note but draws no fire',
+test('a bar above the window keeps the note but draws no fire',
   { timeout: 5000 }, async (t) => {
     const client = loadClient({
       seeds: seedDock(),

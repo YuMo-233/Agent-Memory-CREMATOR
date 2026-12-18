@@ -51,7 +51,7 @@ function readOf(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-test('ISSUE-499: a transient read failure refuses the write and keeps sibling facts', async (t) => {
+test('a transient read failure refuses the write and keeps sibling facts', async (t) => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -88,7 +88,7 @@ test('ISSUE-499: a transient read failure refuses the write and keeps sibling fa
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-499: a malformed record read is named, never a silent empty list', () => {
+test('a malformed record read is named, never a silent empty list', () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -119,7 +119,7 @@ test('ISSUE-499: a malformed record read is named, never a silent empty list', (
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-499: an absent file is fresh and a good write preserves every fact', () => {
+test('an absent file is fresh and a good write preserves every fact', () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -140,7 +140,7 @@ test('ISSUE-499: an absent file is fresh and a good write preserves every fact',
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-499: the round store refuses a republish over a transient read failure', async (t) => {
+test('the round store refuses a republish over a transient read failure', async (t) => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -183,7 +183,7 @@ test('ISSUE-499: the round store refuses a republish over a transient read failu
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-906: a malformed receipt row is named and skipped, and valid siblings still read', () => {
+test('a malformed receipt row is named and skipped, and valid siblings still read', () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -216,7 +216,7 @@ test('ISSUE-906: a malformed receipt row is named and skipped, and valid sibling
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-906: a malformed rebuild row is named and skipped; only a begin refuses beside it', () => {
+test('a malformed rebuild row is named and skipped; only a begin refuses beside it', () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -254,7 +254,7 @@ test('ISSUE-906: a malformed rebuild row is named and skipped; only a begin refu
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1125: a queue publish merges the peer mount rows instead of republishing its own',
+test('a queue publish merges the peer mount rows instead of republishing its own',
   async () => {
     const root = scratch();
     try {
@@ -294,7 +294,7 @@ test('ISSUE-1125: a queue publish merges the peer mount rows instead of republis
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
-test('ISSUE-1128: a pass publish merges the peer mount withheld ids and kept rows', async () => {
+test('a pass publish merges the peer mount withheld ids and kept rows', async () => {
   const root = scratch();
   try {
     const target = targetIn(root);
@@ -316,7 +316,7 @@ test('ISSUE-1128: a pass publish merges the peer mount withheld ids and kept row
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1150: a release write leaves the latch the pass wrote in the file', async () => {
+test('a release write leaves the latch the pass wrote in the file', async () => {
   const root = scratch();
   try {
     const mountA = targetIn(root);
@@ -365,7 +365,7 @@ function handoffUnitOf(unitId: string): {
     callOrdinal: 1, toolName: 'read' };
 }
 
-test('ISSUE-1151: a hand-off write merges the peer batch, a clear removes only its units',
+test('a hand-off write merges the peer batch, a clear removes only its units',
   async () => {
     const root = scratch();
     try {

@@ -338,7 +338,7 @@ async function landedBlock(h: BackfillHarness, oldShape: boolean): Promise<Lande
   return { first, firstSink, boundarySeq: a1.seq };
 }
 
-test('ISSUE-817: a block that landed before ISSUE-812 heals when the session is opened again', async () => {
+test('a block that landed before heals when the session is opened again', async () => {
   await withBackfillHarness(async (h) => {
     const { live } = h;
     const { first, firstSink, boundarySeq } = await landedBlock(h, true);
@@ -422,7 +422,7 @@ test('ISSUE-817: a block that landed before ISSUE-812 heals when the session is 
   });
 });
 
-test('ISSUE-817: a ledger the fixed block wrote gains nothing when the session is opened again', async () => {
+test('a ledger the fixed block wrote gains nothing when the session is opened again', async () => {
   await withBackfillHarness(async (h) => {
     const { live } = h;
     const { first, firstSink } = await landedBlock(h, false);
@@ -455,7 +455,7 @@ test('ISSUE-817: a ledger the fixed block wrote gains nothing when the session i
   });
 });
 
-test('ISSUE-817: a session with no rebuild row opens with no read of the ledger for the backfill', async () => {
+test('a session with no rebuild row opens with no read of the ledger for the backfill', async () => {
   await withBackfillHarness(async (h) => {
     const { live } = h;
     h.openStep(1, 1);
@@ -481,7 +481,7 @@ test('ISSUE-817: a session with no rebuild row opens with no read of the ledger 
   });
 });
 
-test('ISSUE-817: through the mount, a ledger that cannot be read is named once and the open goes on', async () => {
+test('through the mount, a ledger that cannot be read is named once and the open goes on', async () => {
   await withBackfillHarness(async (h) => {
     const { first } = await landedBlock(h, false);
     const { intentId, boundarySeq } = h.blockBegin();

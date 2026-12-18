@@ -146,7 +146,7 @@ function tick(ms = 25): Promise<void> {
 
 type Line = { kind: string; [field: string]: unknown };
 
-test('ISSUE-401: endSession drains a direct runPrune that is still inside its ask', async () => {
+test('endSession drains a direct runPrune that is still inside its ask', async () => {
   const lines: Line[] = [];
   const pruneGate = gate();
   const model = gatedLlm([pruneGate], ['{"keeplines":[[1,40],"None"]}']);
@@ -176,7 +176,7 @@ test('ISSUE-401: endSession drains a direct runPrune that is still inside its as
     const endPromise = mount.endSession(session);
 
     assert.equal(mount.sessions.has(session.id), true,
-      'the still-running prune keeps the session open (ISSUE-401)');
+      'the still-running prune keeps the session open');
     assert.equal(closes, 0, 'no ledger was closed under a live boundary');
 
     pruneGate.open();
@@ -197,7 +197,7 @@ test('ISSUE-401: endSession drains a direct runPrune that is still inside its as
   }
 });
 
-test('ISSUE-453: close() waits for an in-flight session/end release', async () => {
+test('close waits for an in-flight session/end release', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -236,7 +236,7 @@ test('ISSUE-453: close() waits for an in-flight session/end release', async () =
   }
 });
 
-test('ISSUE-473: a second end with no reopen waits for the gated release and close drains both', async () => {
+test('a second end with no reopen waits for the gated release and close drains both', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -281,7 +281,7 @@ test('ISSUE-473: a second end with no reopen waits for the gated release and clo
   }
 });
 
-test('ISSUE-401: close drains an in-flight ask, then releases', async () => {
+test('close drains an in-flight ask, then releases', async () => {
   const lines: Line[] = [];
   const pruneGate = gate();
   const model = gatedLlm([pruneGate], ['{"keeplines":[[1,40],"None"]}']);
@@ -327,7 +327,7 @@ test('ISSUE-401: close drains an in-flight ask, then releases', async () => {
   }
 });
 
-test('ISSUE-416: close flushes owed appends before releasing; a second close is a no-op', async () => {
+test('close flushes owed appends before releasing; a second close is a no-op', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -352,7 +352,7 @@ test('ISSUE-416: close flushes owed appends before releasing; a second close is 
   assert.equal(closes, 1, 'the second close closed nothing');
 });
 
-test('ISSUE-416: a boundary arriving during close is refused by name, not served', async () => {
+test('a boundary arriving during close is refused by name, not served', async () => {
   const lines: Line[] = [];
   const pruneGate = gate();
   const model = gatedLlm([pruneGate]);
@@ -403,7 +403,7 @@ test('ISSUE-416: a boundary arriving during close is refused by name, not served
   }
 });
 
-test('ISSUE-901: a close during an open installs no entry and closes its ledger', async () => {
+test('a close during an open installs no entry and closes its ledger', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-close-open-'));
   const root = join(dir, 'racoons');
   const lines: Line[] = [];

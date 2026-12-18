@@ -172,7 +172,7 @@ test("single-tier: a window drop re-arms instead of re-judging the pass that lef
   assert.deepEqual(trigger.observeTier(130_000), { fired: true, tier: "t1", reason: "t1" });
 });
 
-test("ISSUE-1424: single tier writes its stand-down verdict, so a restart answers what the running latch answered", () => {
+test("single tier writes its stand-down verdict, so a restart answers what the running latch answered", () => {
   const live = new PruneWindowTrigger(200_000, 10_000);
   assert.deepEqual(live.observeTier(120_000), { fired: true, tier: "t1", reason: "t1" });
   live.notePassCompleted();

@@ -130,7 +130,6 @@ test('planRebuild accepts a checkpoint-card verdict only for the matching card d
     assert.equal(stale.withheld[0]?.reason, 'unit-changed');
   }
 
-  // A different producer kind never matches, even with the same text digest.
   const wrongKind = planRebuild({ ...base, verdicts: [verdictFor(5, digest, 'other-producer')] });
   assert.equal(wrongKind.ok, true);
   if (wrongKind.ok) {
@@ -138,7 +137,6 @@ test('planRebuild accepts a checkpoint-card verdict only for the matching card d
     assert.equal(wrongKind.withheld[0]?.reason, 'unit-changed');
   }
 
-  // An ordinary user message (no checkpoint marker) never matches a card verdict.
   const plain = planRebuild({ ...base, verdicts: [verdictFor(8, digest)] });
   assert.equal(plain.ok, true);
   if (plain.ok) {
@@ -304,10 +302,8 @@ test('surfaceTranscript harvests replacement cards and their rebuild copies, not
   assert.equal(item.sourceKind, 'example-checkpoint');
   assert.equal(item.parentMessageId, 'dsh:sess:message:2');
   assert.equal(new TextDecoder().decode(item.bytes), 'replaced card body');
-  // The card's surface message itself stays in the transcript list.
   assert.equal(harvested.items.some(entry => entry.id === 'dsh:sess:message:2'), true);
 
-  // A stored rebuild's copy is append-origin but keeps the card's producer marker.
   const copiedEvents: DshMountEvent[] = [
     ...events.slice(0, 3),
     { type: 'user/message', seq: 3, data: {

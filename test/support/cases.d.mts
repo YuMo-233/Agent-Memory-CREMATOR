@@ -1,4 +1,3 @@
-/** The per-case test context the grouping helper passes to a case body. */
 import type { MockTracker } from 'node:test';
 
 export interface CaseContext {

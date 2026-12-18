@@ -95,7 +95,7 @@ function synthetic(type: string, seq: number, data: unknown): DshMountEvent {
   return { type, seq, surfaceOp: 'append', data };
 }
 
-test('ISSUE-433: a session that never opened an entry is evicted too', async () => {
+test('a session that never opened an entry is evicted too', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -125,7 +125,7 @@ test('ISSUE-433: a session that never opened an entry is evicted too', async () 
   }
 });
 
-test('ISSUE-433: an opened session is evicted on session/end as before', async () => {
+test('an opened session is evicted on session/end as before', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -153,7 +153,7 @@ test('ISSUE-433: an opened session is evicted on session/end as before', async (
   }
 });
 
-test('ISSUE-402: a pending /cremate request is cleared by eviction, not replayed on reopen', async () => {
+test('a pending /cremate request is cleared by eviction, not replayed on reopen', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({
     contextWindowTokens: 1_000_000 }),
@@ -194,7 +194,7 @@ test('ISSUE-402: a pending /cremate request is cleared by eviction, not replayed
   }
 });
 
-test('ISSUE-452: a session/end after a reopen releases the reopened life', async () => {
+test('a session/end after a reopen releases the reopened life', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });
@@ -244,7 +244,7 @@ test('ISSUE-452: a session/end after a reopen releases the reopened life', async
   }
 });
 
-test('ISSUE-455: close() evicts a main-wire-only session id', async () => {
+test('close evicts a main-wire-only session id', async () => {
   const lines: Line[] = [];
   const mainWire = createMainWireCapture();
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -263,7 +263,7 @@ test('ISSUE-455: close() evicts a main-wire-only session id', async () => {
     'the store holds no id after the shutdown');
 });
 
-test('ISSUE-474: observation during close cannot repopulate an evicted session', async () => {
+test('observation during close cannot repopulate an evicted session', async () => {
   const lines: Line[] = [];
   const mainWire = createMainWireCapture();
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -309,7 +309,7 @@ test('ISSUE-474: observation during close cannot repopulate an evicted session',
   }
 });
 
-test('ISSUE-451: a gated release does not evict a reopen that lands during the await', async () => {
+test('a gated release does not evict a reopen that lands during the await', async () => {
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
     storage: resolveStorage(undefined), journal: (record) => lines.push(record) });

@@ -150,7 +150,7 @@ function assertLogOnly(session: FakeSession, pair: { run: DshMountEvent; done: D
   }
 }
 
-test('ISSUE-404: a prune pass with zero ask rows says no ask was sent', async () => {
+test('a prune pass with zero ask rows says no ask was sent', async () => {
   const session = fakeSession('session-card-prune-empty');
   const llm = fakeLlm(answerChunks('{"1":{"forgetall":true,"summary":"an old copy"}}'));
   const mount = createRacoonsMount({
@@ -260,7 +260,7 @@ test('an ask that forgets nothing still closes with nothing removed', async () =
   }
 });
 
-test('ISSUE-429: a throwing command/run is journaled and the prune pass still runs and settles',
+test('a throwing command/run is journaled and the prune pass still runs and settles',
   async () => {
     const session = fakeSession('session-card-open-throws');
     const journal: { readonly kind: string; readonly [field: string]: unknown }[] = [];
@@ -301,7 +301,7 @@ test('ISSUE-429: a throwing command/run is journaled and the prune pass still ru
     }
   });
 
-test('ISSUE-429: a throwing command/done is journaled and cannot replace the pass outcome',
+test('a throwing command/done is journaled and cannot replace the pass outcome',
   async () => {
     const session = fakeSession('session-card-close-throws');
     const journal: { readonly kind: string; readonly [field: string]: unknown }[] = [];

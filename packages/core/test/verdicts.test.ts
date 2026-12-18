@@ -152,7 +152,7 @@ test("judging 9 of 10 units leaves exactly 1 pending, and every accepted verdict
   assert.equal(keepOnly.pending().length, 5, "four keeps and one forget leave five unanswered");
 });
 
-test("a late stale-round verdict is refused after a re-ask or restart (ISSUE-332)", () => {
+test("a late stale-round verdict is refused after a re-ask or restart", () => {
   const { unit } = sixLineUnit();
   const tracker = new VerdictTracker({ units: [unit], round: 1 });
   assert.equal(tracker.nextRound(), 2);

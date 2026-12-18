@@ -58,7 +58,7 @@ test('a fresh install into a session with history tables and removes the old res
   }
 });
 
-test('ISSUE-458: a failed install write on a first mount keeps the inherited set',
+test('a failed install write on a first mount keeps the inherited set',
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'racoons-install-write-'));
     const root = join(dir, 'racoons');
@@ -119,7 +119,7 @@ test('ISSUE-458: a failed install write on a first mount keeps the inherited set
     }
   });
 
-test('ISSUE-458: a failed install write on a restart keeps the result eligible', async () => {
+test('a failed install write on a restart keeps the result eligible', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-restart-write-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-restart-write';
@@ -156,7 +156,7 @@ test('ISSUE-458: a failed install write on a restart keeps the result eligible',
   }
 });
 
-test('ISSUE-477: the ledger fallback keeps the inherited set as identity', async () => {
+test('the ledger fallback keeps the inherited set as identity', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-ledger-inherited-'));
   const root = join(dir, 'racoons');
   const sessionId = 'session-ledger-inherited';

@@ -243,7 +243,7 @@ test('GET reports the defaults and the effective numbers in one payload', async 
   });
 });
 
-test('ISSUE-1438: a cold target on the tier line moves one token over', async (t) => {
+test('a cold target on the tier line moves one token over', async (t) => {
   const root = makeRoot(t);
   const response = await handlePolicyRequest(makeHost(root, {
     configWindowTokens: 200_000,
@@ -257,7 +257,7 @@ test('ISSUE-1438: a cold target on the tier line moves one token over', async (t
     'the cold target clears an exact growth point on the tier line');
 });
 
-test('ISSUE-1379: the open read applies the window repair and spends its words once',
+test('the open read applies the window repair and spends its words once',
   async (t) => {
   const root = makeRoot(t);
   const sessions = new Map<string, PolicyRouteSession>([
@@ -310,7 +310,7 @@ test('the live session window wins over the configured one', async (t) => {
   });
 });
 
-test('ADR-0112: a live host point is reported but caps neither the line nor the tier-1 number',
+test('a live host point is reported but caps neither the line nor the tier-1 number',
   async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -363,7 +363,7 @@ test('an unknown window leaves token counts null and keeps the ratio defaults', 
   assert.equal((body['defaults'] as Record<string, unknown>)['t1TriggerRatio'], 0.25);
 });
 
-test('the tier-1 number stands on a small window; the line does not clamp it (ADR-0112)', async (t) => {
+test('the tier-1 number stands on a small window; the line does not clamp it', async (t) => {
   const root = makeRoot(t);
   const small = await payload(await handlePolicyRequest(
     makeHost(root, { configWindowTokens: 128_000 }), request('/cremator/policy?session=small')));
@@ -380,7 +380,7 @@ test('the tier-1 number stands on a small window; the line does not clamp it (AD
   assert.equal(largeEffective['t1TriggerRatio'], 0.25);
 });
 
-test('ADR-0097: the payload carries the unclamped tier-1 bar for the dock', async (t) => {
+test('the payload carries the unclamped tier-1 bar for the dock', async (t) => {
   const root = makeRoot(t);
   const small = await payload(await handlePolicyRequest(
     makeHost(root, { configWindowTokens: 128_000 }), request('/cremator/policy?session=small')));
@@ -399,14 +399,14 @@ test('ADR-0097: the payload carries the unclamped tier-1 bar for the dock', asyn
     request('/cremator/policy?session=half')));
   assert.equal(half['t1BarTokens'], 200_000, 'the half-window default is the bar');
   assert.equal((half['effective'] as Record<string, unknown>)['t1Tokens'], 200_000,
-    'ADR-0112: the half-window bar stands; the 40% line does not clamp it');
+    'the half-window bar stands; the 40% line does not clamp it');
 
   const unknown = await payload(await handlePolicyRequest(
     makeHost(root, { configWindowTokens: null }), request('/cremator/policy?session=unknown')));
   assert.equal(unknown['t1BarTokens'], null);
 });
 
-test('ADR-0097: a stored tier-1 value names no unclamped bar of its own', async (t) => {
+test('a stored tier-1 value names no unclamped bar of its own', async (t) => {
   const root = makeRoot(t);
   const sessions = new Map<string, PolicyRouteSession>([['s1', { windowTokens: 200_000 }]]);
   const host = makeHost(root, { sessions });
@@ -415,7 +415,7 @@ test('ADR-0097: a stored tier-1 value names no unclamped bar of its own', async 
   assert.deepEqual(tokenSave['policy'], { pruneThresholdTokens: 90_000 });
   assert.equal(tokenSave['t1BarTokens'], 90_000, 'the stored absolute bar is the dock bar');
   assert.equal((tokenSave['effective'] as Record<string, unknown>)['t1Tokens'], 90_000,
-    'ADR-0112: the firing number is the stored bar, unclamped');
+    'the firing number is the stored bar, unclamped');
 
   const ratioSave = await payload(await handlePolicyRequest(host,
     request('/cremator/policy?session=s1', 'PUT', { t1TriggerRatio: 0.2 })));
@@ -424,7 +424,7 @@ test('ADR-0097: a stored tier-1 value names no unclamped bar of its own', async 
   assert.equal((ratioSave['effective'] as Record<string, unknown>)['t1Tokens'], 40_000);
 });
 
-test('ISSUE-1168: lowering the tier line does not move the reported tier-1 bar', async (t) => {
+test('lowering the tier line does not move the reported tier-1 bar', async (t) => {
   const root = makeRoot(t);
   const sessions = new Map<string, PolicyRouteSession>([['s1', { windowTokens: 200_000 }]]);
   const host = makeHost(root, { sessions });
@@ -433,7 +433,7 @@ test('ISSUE-1168: lowering the tier line does not move the reported tier-1 bar',
   assert.deepEqual(before['policy'], {}, 'no tier-1 override is stored');
   assert.equal(before['t1BarTokens'], 100_000);
   assert.equal((before['effective'] as Record<string, unknown>)['t1Tokens'], 100_000,
-    'ADR-0112: the default 40% line does not clamp the configured 100,000 bar');
+    'the default 40% line does not clamp the configured 100,000 bar');
 
   const after = await payload(await handlePolicyRequest(host,
     request('/cremator/policy?session=s1', 'PUT',
@@ -480,7 +480,7 @@ test('PUT merges partial overrides and the next GET sees them', async (t) => {
   assert.ok(existsSync(sessionPolicyPath(root, 's1')));
 });
 
-test('ISSUE-1118: a policy PUT merges under the session ledger lock and loses no fact',
+test('a policy PUT merges under the session ledger lock and loses no fact',
   async (t) => {
     const root = makeRoot(t);
     const id = 's-lock';
@@ -528,7 +528,7 @@ test('ISSUE-1118: a policy PUT merges under the session ledger lock and loses no
     });
   });
 
-test('ISSUE-1126: a pre-mount policy PUT creates the ledger it locks and loses no fact',
+test('a pre-mount policy PUT creates the ledger it locks and loses no fact',
   async (t) => {
     const root = makeRoot(t);
     const id = 's-no-ledger';
@@ -573,7 +573,7 @@ test('ISSUE-1126: a pre-mount policy PUT creates the ledger it locks and loses n
     }, 'the retry merges under the lock and neither fact is lost');
   });
 
-test('ISSUE-1032: the last tier-1 setting saved wins', async (t) => {
+test('the last tier-1 setting saved wins', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root);
   await handlePolicyRequest(host,
@@ -673,7 +673,7 @@ test('registration reuses the webserver registrar seam', async (t) => {
   assert.equal(server.routes.size, 0, 'the disposer removes the route by kind and path');
 });
 
-test('ISSUE-936: the route is handler-shaped and serves GET and PUT through the host plane', async (t) => {
+test('the route is handler-shaped and serves GET and PUT through the host plane', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root);
   const server = stubWebServer();
@@ -703,7 +703,7 @@ test('ISSUE-936: the route is handler-shaped and serves GET and PUT through the 
   }
 });
 
-test('ISSUE-936: a write with a foreign or opaque origin is refused and changes nothing', async (t) => {
+test('a write with a foreign or opaque origin is refused and changes nothing', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root);
   const server = stubWebServer();
@@ -755,7 +755,7 @@ test('a write with no Origin (the DSH desktop shell strips it) is accepted', asy
   }
 });
 
-test('ISSUE-958: a throwing register is named once; no web server stays silent', () => {
+test('a throwing register is named once; no web server stays silent', () => {
   const host = makeHost(null);
   const warnings: string[] = [];
   const journaled: Record<string, unknown>[] = [];
@@ -779,17 +779,17 @@ test('ISSUE-958: a throwing register is named once; no web server stays silent',
   assert.match(String(journaled[0]?.['reason']), /duplicate route/u);
 });
 
-test('ISSUE-1034: tiered mode with no bar reports the half the latch fires at', async (t) => {
+test('tiered mode with no bar reports the half the latch fires at', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root, { pruneThresholdTokens: null });
   const effective = (await payload(await handlePolicyRequest(host,
     request('/cremator/policy?session=session-1'))))['effective'] as Record<string, unknown>;
   assert.equal(effective['t1TriggerRatio'], 0.5);
   assert.equal(effective['t1Tokens'], 200_000,
-    'ADR-0112: the half-window bar stands; the 40% tier line does not clamp it');
+    'the half-window bar stands; the 40% tier line does not clamp it');
 });
 
-test('ISSUE-1197: the T2 and T3 token readouts use the latch formulas, and a T2 above T3 is stored',
+test('the T2 and T3 token readouts use the latch formulas, and a T2 above T3 is stored',
   async (t) => {
   const root = makeRoot(t);
   const sessions = new Map<string, PolicyRouteSession>([
@@ -799,7 +799,7 @@ test('ISSUE-1197: the T2 and T3 token readouts use the latch formulas, and a T2 
   const inverted = await handlePolicyRequest(host,
     request('/cremator/policy?session=session-1', 'PUT',
       { t2PostPassRatio: 0.45, tierLineRatio: 0.33 }));
-  assert.equal(inverted.status, 200, 'ADR-0112 accepts a T2 above the T3 line');
+  assert.equal(inverted.status, 200, 'accepts a T2 above the T3 line');
   const invertedBody = await payload(inverted);
   assert.deepEqual(invertedBody['policy'], { t2PostPassRatio: 0.45, tierLineRatio: 0.33 },
     'the named pair is stored exactly as written');
@@ -817,7 +817,7 @@ test('ISSUE-1197: the T2 and T3 token readouts use the latch formulas, and a T2 
   assert.equal(effective['t3Tokens'], 45_001, 'T3 is the tier line: ceil');
 });
 
-test('ISSUE-1197: an unrelated patch preserves a stale inherited T2 instead of clamping it',
+test('an unrelated patch preserves a stale inherited T2 instead of clamping it',
   async (t) => {
   const root = makeRoot(t);
   const store = new SessionPolicyStore();
@@ -837,7 +837,7 @@ test('ISSUE-1197: an unrelated patch preserves a stale inherited T2 instead of c
   assert.equal(effective['t2Tokens'], 90_001, 'T2 is floor(0.45 × 200,000) + 1');
 });
 
-test('ISSUE-1197: whole percents 50/40 are stored, T1 stays independent and the T3 cap holds',
+test('whole percents 50/40 are stored, T1 stays independent and the T3 cap holds',
   async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -874,7 +874,7 @@ test('ISSUE-1197: whole percents 50/40 are stored, T1 stays independent and the 
     assert.equal(effective['t3MaxPercent'], 99, 'the reported ceiling is the range ceiling');
   });
 
-test('ISSUE-1197: a stored tier-1 ratio above the line reports its own effective value',
+test('a stored tier-1 ratio above the line reports its own effective value',
   async (t) => {
     const root = makeRoot(t);
     const sessions = new Map<string, PolicyRouteSession>([
@@ -887,11 +887,11 @@ test('ISSUE-1197: a stored tier-1 ratio above the line reports its own effective
     assert.deepEqual(body['policy'], { t1TriggerRatio: 0.8 },
       'the file keeps the value the drag wrote');
     const effective = body['effective'] as Record<string, unknown>;
-    assert.equal(effective['t1TriggerRatio'], 0.8, 'ADR-0112: the panel is shown the stored 80%');
+    assert.equal(effective['t1TriggerRatio'], 0.8, 'the panel is shown the stored 80%');
     assert.equal(effective['t1Tokens'], 160_000, 'and the count that will fire');
   });
 
-test('ISSUE-998: the retired tier-schedule keys stay ignored', async (t) => {
+test('the retired tier-schedule keys stay ignored', async (t) => {
   const root = makeRoot(t);
   const written = await handlePolicyRequest(makeHost(root),
     request('/cremator/policy?session=s1', 'PUT',
@@ -903,7 +903,7 @@ test('ISSUE-998: the retired tier-schedule keys stay ignored', async (t) => {
   assert.equal((body['effective'] as Record<string, unknown>)['tierLineRatio'], 0.6);
 });
 
-test('ADR-0106: a stored 0.9 tier line is shown at the effective cap, not rewritten',
+test('a stored 0.9 tier line is shown at the effective cap, not rewritten',
   async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -931,7 +931,7 @@ test('ADR-0106: a stored 0.9 tier line is shown at the effective cap, not rewrit
       'the stored slider value is kept verbatim');
     const writtenEffective = writtenBody['effective'] as Record<string, unknown>;
     assert.equal(writtenEffective['tierLineRatio'], 0.9,
-      'ADR-0112: the host point no longer caps the effective T3');
+      'the host point no longer caps the effective T3');
     assert.equal(writtenEffective['t3Tokens'], 180_000);
     assert.equal(writtenEffective['t3MaxPercent'], 99);
 
@@ -960,7 +960,7 @@ test('ADR-0106: a stored 0.9 tier line is shown at the effective cap, not rewrit
       'the 300,000 target is capped by the stop line, not the 320,000 host point');
   });
 
-test('ISSUE-1196: an existing session reports the window its model header names', async (t) => {
+test('an existing session reports the window its model header names', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root, {
     configWindowTokens: null,
@@ -973,12 +973,12 @@ test('ISSUE-1196: an existing session reports the window its model header names'
     'the lazily resolved window is shown before the first request');
   const effective = body['effective'] as Record<string, unknown>;
   assert.equal(effective['t1Tokens'], 100_000,
-    'ADR-0112: the token counts are real: the 100,000 bar stands, unclamped');
+    'the token counts are real: the 100,000 bar stands, unclamped');
   assert.equal(effective['t2Tokens'], 51_201);
   assert.equal(effective['t3Tokens'], 51_200);
 });
 
-test('ISSUE-1196: a live entry wins over the lazy existing-session window', async (t) => {
+test('a live entry wins over the lazy existing-session window', async (t) => {
   const root = makeRoot(t);
   let asked = 0;
   const sessions = new Map<string, PolicyRouteSession>([
@@ -995,7 +995,7 @@ test('ISSUE-1196: a live entry wins over the lazy existing-session window', asyn
   assert.equal(asked, 0, 'a live window never asks the host session list');
 });
 
-test('ISSUE-1196: an unknown model stays null rather than inventing a window', async (t) => {
+test('an unknown model stays null rather than inventing a window', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root, {
     configWindowTokens: null,
@@ -1012,7 +1012,7 @@ test('ISSUE-1196: an unknown model stays null rather than inventing a window', a
     'no stored line is invented either');
 });
 
-test('ISSUE-1196: two reads of the same provider/model use one resolution', async (t) => {
+test('two reads of the same provider/model use one resolution', async (t) => {
   const root = makeRoot(t);
   const cache = new Map<string, number>();
   let calls = 0;
@@ -1039,7 +1039,7 @@ test('ISSUE-1196: two reads of the same provider/model use one resolution', asyn
 
 
 
-test('ISSUE-1377: a bar above the context window is refused at save, naming both numbers', async (t) => {
+test('a bar above the context window is refused at save, naming both numbers', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root, { configWindowTokens: 400_000 });
   const response = await handlePolicyRequest(host, request(
@@ -1052,7 +1052,7 @@ test('ISSUE-1377: a bar above the context window is refused at save, naming both
     'nothing was stored');
 });
 
-test('ISSUE-1377: a stored bar a shrunken window has overtaken is reported, never clamped', async (t) => {
+test('a stored bar a shrunken window has overtaken is reported, never clamped', async (t) => {
   const root = makeRoot(t);
   const store = new SessionPolicyStore();
   store.write(root, 'session-1', { pruneThresholdTokens: 420_000 });
@@ -1066,7 +1066,7 @@ test('ISSUE-1377: a stored bar a shrunken window has overtaken is reported, neve
     'the popover can see that the bar is above the window');
 });
 
-test('ISSUE-1377: a session with no latch still answers a next-fire line', async (t) => {
+test('a session with no latch still answers a next-fire line', async (t) => {
   const root = makeRoot(t);
   const body = await payload(await handlePolicyRequest(
     makeHost(root, { configWindowTokens: 400_000 }),
@@ -1079,7 +1079,7 @@ test('ISSUE-1377: a session with no latch still answers a next-fire line', async
   assert.equal(body['rearmAt'], 100_000);
 });
 
-test("ISSUE-1421: a cold session's next-fire bar is the model entry's bar, not a second chain",
+test("a cold session's next-fire bar is the model entry's bar, not a second chain",
   async (t) => {
   const root = makeRoot(t);
   const sessions = new Map([['s-cold-entry', {
@@ -1103,7 +1103,7 @@ test("ISSUE-1421: a cold session's next-fire bar is the model entry's bar, not a
     'the next fire is one bar above zero');
 });
 
-test('ISSUE-1377: a saved bar reaches the live latch at the save, not at the next boundary', async (t) => {
+test('a saved bar reaches the live latch at the save, not at the next boundary', async (t) => {
   const root = makeRoot(t);
   const applied: string[] = [];
   const host = makeHost(root, { applyPolicyNow: sessionId => { applied.push(sessionId); } });
@@ -1124,7 +1124,7 @@ function parsedDefaults(stored: StoredSessionDefaults): SessionDefaults {
   };
 }
 
-test('ISSUE-1395: reset, save-as-default and the model record reach every live latch at the save',
+test('reset, save-as-default and the model record reach every live latch at the save',
   async (t) => {
     const root = makeRoot(t);
     const applied: string[] = [];
@@ -1188,7 +1188,7 @@ test('ISSUE-1395: reset, save-as-default and the model record reach every live l
     assert.deepEqual(applied, []);
   });
 
-test('ISSUE-1382: the dock reads the latch\'s own stand-down decision, not a second rule', async (t) => {
+test('the dock reads the latch\'s own stand-down decision, not a second rule', async (t) => {
   assert.equal(t1StoodDownOf(true, false), true, 'a pass that left the depth over the line');
   assert.equal(t1StoodDownOf(true, true), false, 'a summary baseline is a fresh cycle');
   assert.equal(t1StoodDownOf(false, false), false, 'a pass that left it under the line');
@@ -1216,7 +1216,7 @@ test('ISSUE-1382: the dock reads the latch\'s own stand-down decision, not a sec
   assert.equal(answered['stoodDown'], true, 'the popover is told the tier is stood down');
   assert.equal(answered['stoodDownAtTokens'], 400_000, 'and the point the fold runs at');
 });
-test('ISSUE-1382: a stood-down tier 1 reaches the dock, so it can name the point instead of a fire', async (t) => {
+test('a stood-down tier 1 reaches the dock, so it can name the point instead of a fire', async (t) => {
   const root = makeRoot(t);
   const host = makeHost(root, { sessions: new Map([['session-1', {
     windowTokens: 500_000,
@@ -1258,7 +1258,7 @@ test('the policy read answers the per-model record and names the layer in force'
     assert.equal(body['modelKey'], 'deepseek/chat');
     const effective = body['effective'] as Record<string, unknown>;
     assert.equal(effective['enabled'], false,
-      "ISSUE-1421: the entry's off switch is the payload state, the same one the status line names");
+      "the entry's off switch is the payload state, the same one the status line names");
     assert.equal(body['settingsLayer'], 'mixed');
     assert.equal(body['settingsStatus'], "In force: this model's entry for the automatic trigger "
       + 'switch and the T1 size; the all-sessions defaults for the tier 2 share, the tier 3 line '
@@ -1274,10 +1274,10 @@ test('the policy read answers the per-model record and names the layer in force'
       /this session's own saved settings for the T1 size/,
       'the size the owner saved is the session\'s, and the line says so');
     assert.equal((after['effective'] as Record<string, unknown>)['enabled'], false,
-      "ISSUE-1421: the entry's switch still answers the state after a session write");
+      "the entry's switch still answers the state after a session write");
   });
 
-test('ISSUE-1403: a file naming one value does not name the layer that holds the bar',
+test('a file naming one value does not name the layer that holds the bar',
   { timeout: 5000 }, async (t) => {
     const root = makeRoot(t);
     const store = new SessionPolicyStore();
@@ -1319,7 +1319,7 @@ test('ISSUE-1403: a file naming one value does not name the layer that holds the
     assert.equal(full['settingsStatus'], "In force: this session's own saved settings");
   });
 
-test('ISSUE-1404: one place names the window a journal row acted under', () => {
+test('one place names the window a journal row acted under', () => {
   assert.equal(windowSourceOf(640_000, 200_000), 'config',
     'a configured window is the config, whatever the host answered for the pair');
   assert.equal(windowSourceOf(null, 200_000), 'host-model-info',
@@ -1522,7 +1522,7 @@ test('a subagent with the override on answers only the parent\'s file',
   });
 runSuite('test/policy-route.test.ts');
 
-test('ADR-0129: the GET reports the armed fold and the point it runs at', async (t) => {
+test('the GET reports the armed fold and the point it runs at', async (t) => {
   const root = makeRoot(t);
   const store = new SessionPolicyStore();
   const at = (trigger: PolicyTriggerView) => new Map<string, PolicyRouteSession>([
@@ -1577,7 +1577,7 @@ test('ADR-0129: the GET reports the armed fold and the point it runs at', async 
   assert.equal(idleTrigger['foldAtTokens'], undefined);
 });
 
-test('ISSUE-1379: a load repairs only the value that does not fit and spends its words on the open', async (t) => {
+test('a load repairs only the value that does not fit and spends its words on the open', async (t) => {
   const root = makeRoot(t);
   const store = new SessionPolicyStore();
   store.write(root, 's-reset', {

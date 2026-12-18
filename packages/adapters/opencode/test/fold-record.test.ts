@@ -31,7 +31,7 @@ const IDLE_TIERED: TieredCompactionConfig = Object.freeze({
   pruneThresholdTokens: 200_000,
 });
 
-const FOLD_TEXT = '[cremator-folded v1] folded: the first four turns, sealed by ISSUE-1417.';
+const FOLD_TEXT = '[cremator-folded v1] folded: the first four turns, sealed.';
 
 function scratch(): string {
   return mkdtempSync(join(tmpdir(), 'racoons-oc-fold-record-'));
@@ -125,7 +125,7 @@ async function pressAndHandOff(mount: OpencodeMount, id: string, raw: OpencodeMe
   assert.notEqual(entry.tiers.fold, null, 'the fold is recorded before the host answers');
 }
 
-test('ISSUE-1417: a failed compaction clears the fold record and the next request replays nothing',
+test('a failed compaction clears the fold record and the next request replays nothing',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -172,7 +172,7 @@ test('ISSUE-1417: a failed compaction clears the fold record and the next reques
   }
 });
 
-test('ISSUE-1417: an ended compaction keeps the clear it already had and adds no line',
+test('an ended compaction keeps the clear it already had and adds no line',
   { timeout: 20000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');
@@ -242,7 +242,7 @@ async function openOverSeededFold(id: string, root: string, rows: Record<string,
   }
 }
 
-test('ISSUE-1417: our own completed compaction row is not a host compaction at open', async () => {
+test('our own completed compaction row is not a host compaction at open', async () => {
   const dir = scratch();
   const root = join(dir, 'store');
   const raw = tierConversation();
@@ -268,7 +268,7 @@ test('ISSUE-1417: our own completed compaction row is not a host compaction at o
   }
 });
 
-test('ISSUE-1354: a model switch cold boundary with an over-line chat still folds',
+test('a model switch cold boundary with an over-line chat still folds',
   { timeout: 20_000 }, async () => {
   const dir = scratch();
   const root = join(dir, 'store');

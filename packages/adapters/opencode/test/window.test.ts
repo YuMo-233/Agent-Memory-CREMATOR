@@ -136,7 +136,7 @@ test('the window removes the units, receipts them and keeps every other byte', (
     'the summary is the receipt lines, newline-joined');
 });
 
-test('ISSUE-801: the receipt message carries an id, so a later request never names it by position', () => {
+test('the receipt message carries an id, so a later request never names it by position', () => {
   const array = fakeArray();
   const asked = removals();
   const built = buildStoredRemovalWindow(array, asked, { sessionId });
@@ -202,7 +202,7 @@ test('a unit the window cannot place is named, and the rest still builds', () =>
     'the applied receipt carries its own line');
 });
 
-test('ISSUE-1407: a model change lifts the window-record stand-down', async () => {
+test('a model change lifts the window-record stand-down', async () => {
   const derived = deriveOpencodeSnapshot(fakeArray(), { sessionId });
   const units = pendingUnits();
   const state = newWindowRecordAskState();

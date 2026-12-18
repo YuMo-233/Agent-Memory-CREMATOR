@@ -177,7 +177,7 @@ function seedArgumentsOnly(session: FakeSession): void {
     body: 'tiny\n' });
 }
 
-test('ISSUE-423: a compaction inside the prune window defers the latch and refuses the pass',
+test('a compaction inside the prune window defers the latch and refuses the pass',
   async () => {
     const h = harness({ id: 's-compaction-prune', answer: FORGET_ONE, gated: true });
     const llm = h.llm;
@@ -222,7 +222,7 @@ test('ISSUE-423: a compaction inside the prune window defers the latch and refus
     }
   });
 
-test('ISSUE-548: a surface replacement without a compaction event refuses the prune pass',
+test('a surface replacement without a compaction event refuses the prune pass',
   async () => {
     const h = harness({ id: 's-surface-prune', answer: FORGET_ONE, gated: true });
     const llm = h.llm;
@@ -261,7 +261,7 @@ test('ISSUE-548: a surface replacement without a compaction event refuses the pr
     }
   });
 
-test('ISSUE-1028: a refused pass stores no withheld or kept verdict', async () => {
+test('a refused pass stores no withheld or kept verdict', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-refused-verdicts-'));
   const h = harness({ id: 's-refused-verdicts', gated: true, root,
     askScope: 'expanded', fixture: seedArgumentsOnly,

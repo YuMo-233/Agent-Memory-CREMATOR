@@ -46,7 +46,7 @@ function fakeSession(id: string): FakeSession {
   return session;
 }
 
-test('ISSUE-1395: a second apply with a changed window lowers the tier-3 arm', async () => {
+test('a second apply with a changed window lowers the tier-3 arm', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-window-arm-'));
   const root = join(dir, 'racoons');
   const journal: RacoonsJournalRecord[] = [];
@@ -94,7 +94,7 @@ test('ISSUE-1395: a second apply with a changed window lowers the tier-3 arm', a
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('ISSUE-1401: a first resolution lowers the arm and leaves the latch alone', async () => {
+test('a first resolution lowers the arm and leaves the latch alone', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'racoons-window-first-'));
   const root = join(dir, 'racoons');
   const journal: RacoonsJournalRecord[] = [];
@@ -144,7 +144,7 @@ async function until(done: () => boolean, turns = 200): Promise<boolean> {
   return done();
 }
 
-test('ISSUE-1395 face 2: a changed host answer for the pair in force reaches a running session',
+test('face 2: a changed host answer for the pair in force reaches a running session',
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'racoons-window-face2-'));
     const root = join(dir, 'racoons');

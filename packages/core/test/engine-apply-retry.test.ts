@@ -4,7 +4,7 @@ import { runSuite, test } from '../../../test/support/cases.mjs';
 import { RacoonsEngine } from '../src/engine/engine.js';
 import { fixture } from './engine-fixtures.js';
 
-test('a same-eventId retry after a prepare throw applies the removal (ISSUE-309)', async () => {
+test('a same-eventId retry after a prepare throw applies the removal', async () => {
   const f = await fixture();
   const engine = await RacoonsEngine.open(f.options);
   await engine.process(f.present);

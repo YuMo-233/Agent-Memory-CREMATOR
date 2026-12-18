@@ -168,7 +168,7 @@ test('a live session yields the seam, and the mount declares revertHistory true'
   }
 });
 
-test('a landed copy is one node in the seam and the transcript (ISSUE-691, ISSUE-820)', () => {
+test('a landed copy is one node in the seam and the transcript', () => {
   const session = fakeSession('session-with-copy');
   seedTurn(session, 'giant body', 'call-1');
   const call = session.log[4]?.data as Record<string, unknown>;
@@ -224,7 +224,7 @@ test('a session that cannot honour the seam yields none, and the flag stays fals
   }
 });
 
-test('with a seam and an unknown cache, a prune pass applies and seals a receipt (ADR-0012)', async () => {
+test('with a seam and an unknown cache, a prune pass applies and seals a receipt', async () => {
   const session = fakeSession('session-settled');
   seedTurn(session, OVERSIZED);
   session.push('turn/end', { turn: 1 });

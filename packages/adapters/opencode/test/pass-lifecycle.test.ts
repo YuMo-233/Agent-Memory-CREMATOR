@@ -31,11 +31,11 @@ function twoUnitMessages(): OpencodeMessage[] {
   return [
     userMessage('msg_u1', [text('Read both notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'), toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'), toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(NOTE_RESULT))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'), toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'), toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(OTHER_RESULT))]),
     assistantMessage('msg_a3', [text('Both notes say body.')]),
@@ -236,18 +236,18 @@ test('an apply publishes applied once for new removals, never on a banked re-app
     } finally { await cleanup(); host.stream.close(); }
   });
 
-test('an applied event carries the line share of a partial keep (ISSUE-1361)', async () => {
+test('an applied event carries the line share of a partial keep', async () => {
   const PARTIAL_RESULT = `${'alpha-'.repeat(120)}\nline two\nline three\nline four\nline five`;
   const PARTIAL_REMOVALS = '{"1":{"keeplines":[[1,2]],"summary":"keep the head"}}\n'
     + '{"2":{"forgetall":true,"summary":"bravo"}}';
   const messages = () => [
     userMessage('msg_u1', [text('Read both notes.')]),
     assistantMessage('msg_a1', [
-      text('Reading NOTES.md.'), toolCall('call_1', 'read', { filePath: 'NOTES.md' }),
+      text('Reading NOTES.txt.'), toolCall('call_1', 'read', { filePath: 'NOTES.txt' }),
     ]),
     toolMessage('msg_t1', [toolResult('call_1', 'read', textResult(PARTIAL_RESULT))]),
     assistantMessage('msg_a2', [
-      text('Reading OTHER.md.'), toolCall('call_2', 'read', { filePath: 'OTHER.md' }),
+      text('Reading OTHER.txt.'), toolCall('call_2', 'read', { filePath: 'OTHER.txt' }),
     ]),
     toolMessage('msg_t2', [toolResult('call_2', 'read', textResult(OTHER_RESULT))]),
     assistantMessage('msg_a3', [text('Both notes say body.')]),
@@ -293,7 +293,7 @@ test('a host whose registration has no event channel still runs the pass', async
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-926: a readable reply that keeps every row is no-fire, not fired', async () => {
+test('a readable reply that keeps every row is no-fire, not fired', async () => {
   const host = fakeHost({ reply: '{"1":{"keepall":true}}\n{"2":{"keepall":true}}' });
   const cleanup = await createOpencodePlugin({
     storage: { databasePath: ':memory:' },
@@ -317,7 +317,7 @@ test('ISSUE-926: a readable reply that keeps every row is no-fire, not fired', a
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-926: a thrown ask is a named failure, not no-fire', async () => {
+test('a thrown ask is a named failure, not no-fire', async () => {
   const host = fakeHost({
     generate: async () => { throw new Error('host refused the ask'); },
   });
@@ -340,7 +340,7 @@ test('ISSUE-926: a thrown ask is a named failure, not no-fire', async () => {
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-926: a timed-out ask is a named failure, not no-fire', async () => {
+test('a timed-out ask is a named failure, not no-fire', async () => {
   const host = fakeHost({ generate: () => new Promise(() => {}) });
   const cleanup = await createOpencodePlugin({
     storage: { databasePath: ':memory:' },
@@ -362,7 +362,7 @@ test('ISSUE-926: a timed-out ask is a named failure, not no-fire', async () => {
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-927: a second /cremate while the first runs answers busy and emits no event',
+test('a second /cremate while the first runs answers busy and emits no event',
   async () => {
     let release: (answer: { text: string }) => void = () => {};
     const host = fakeHost({
@@ -407,7 +407,7 @@ const TIERED_MOUNT = {
   askGrammar: 'prune-two-option',
 } as const;
 
-test('ISSUE-1192: policy.set writes one session and policy.get reads it back', async () => {
+test('policy.set writes one session and policy.get reads it back', async () => {
   const host = fakeHost();
   const cleanup = await createOpencodePlugin({
     ...TIERED_MOUNT, journal: record => host.journal.push(record),
@@ -422,7 +422,7 @@ test('ISSUE-1192: policy.set writes one session and policy.get reads it back', a
     assert.equal(before.t1BarTokens, 100_000, 'the answer carries the unclamped bar');
     assert.equal(before.storedPercent, undefined, 'no record means the mount decides');
     assert.equal(before.maxPercent.t3, 99,
-      'ADR-0112: the T3 slider ceiling is the whole-percent ceiling, not the host point');
+      'the T3 slider ceiling is the whole-percent ceiling, not the host point');
 
     const wrote = await host.policy(CREMATE_RPC_METHOD_POLICY_SET,
       { sessionID: sessionId, t1Percent: 10 });
@@ -437,7 +437,7 @@ test('ISSUE-1192: policy.set writes one session and policy.get reads it back', a
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-1192: a refusal names its reason, keeps the record, and changes nothing', async () => {
+test('a refusal names its reason, keeps the record, and changes nothing', async () => {
   const host = fakeHost();
   const cleanup = await createOpencodePlugin({
     ...TIERED_MOUNT, journal: record => host.journal.push(record),
@@ -446,7 +446,7 @@ test('ISSUE-1192: a refusal names its reason, keeps the record, and changes noth
     await host.runContext([userMessage('msg_install', [text('Session start.')])]);
     const pristine = await host.policy(CREMATE_RPC_METHOD_POLICY_SET,
       { sessionID: sessionId, t3Percent: 99 });
-    assert.equal(pristine.ok, true, 'ADR-0112: a T3 above the host point is stored');
+    assert.equal(pristine.ok, true, 'a T3 above the host point is stored');
     assert.deepEqual(pristine.storedPercent, { t3: 99 });
     const aboveRange = await host.policy(CREMATE_RPC_METHOD_POLICY_SET,
       { sessionID: sessionId, t3Percent: 100 });
@@ -470,7 +470,7 @@ test('ISSUE-1192: a refusal names its reason, keeps the record, and changes noth
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-1197: a named T2 50 above T3 40 is stored and reads back unchanged', async () => {
+test('a named T2 50 above T3 40 is stored and reads back unchanged', async () => {
   const host = fakeHost();
   const cleanup = await createOpencodePlugin({
     ...TIERED_MOUNT, journal: record => host.journal.push(record),
@@ -479,7 +479,7 @@ test('ISSUE-1197: a named T2 50 above T3 40 is stored and reads back unchanged',
     await host.runContext([userMessage('msg_install', [text('Session start.')])]);
     const crossed = await host.policy(CREMATE_RPC_METHOD_POLICY_SET,
       { sessionID: sessionId, t2Percent: 50, t3Percent: 40 });
-    assert.equal(crossed.ok, true, 'ADR-0112: T2 50 above T3 40 is a valid pair');
+    assert.equal(crossed.ok, true, 'T2 50 above T3 40 is a valid pair');
     assert.deepEqual(crossed.storedPercent, { t2: 50, t3: 40 },
       'the named pair is stored exactly as written');
     assert.equal(crossed.effective?.t2, 200_001, 'T2 is floor(0.50 × 400,000) + 1');
@@ -491,14 +491,14 @@ test('ISSUE-1197: a named T2 50 above T3 40 is stored and reads back unchanged',
       'the effective T2 is not clamped to T3');
     const abovePoint = await host.policy(CREMATE_RPC_METHOD_POLICY_SET,
       { sessionID: sessionId, t3Percent: 90 });
-    assert.equal(abovePoint.ok, true, 'ADR-0112: a T3 above the host point is stored');
+    assert.equal(abovePoint.ok, true, 'a T3 above the host point is stored');
     assert.deepEqual(abovePoint.storedPercent, { t2: 50, t3: 90 });
     assert.equal(abovePoint.effective?.t3, 360_000,
       'the effective T3 is ceil(0.90 × 400,000), not the host point');
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-1192: Reset removes the record and the mount decides again', async () => {
+test('Reset removes the record and the mount decides again', async () => {
   const host = fakeHost();
   const cleanup = await createOpencodePlugin({
     ...TIERED_MOUNT, journal: record => host.journal.push(record),
@@ -516,7 +516,7 @@ test('ISSUE-1192: Reset removes the record and the mount decides again', async (
   } finally { await cleanup(); host.stream.close(); }
 });
 
-test('ISSUE-1192: a durable record survives a remount; a non-tiered mount refuses', async () => {
+test('a durable record survives a remount; a non-tiered mount refuses', async () => {
   const root = mkdtempSync(join(tmpdir(), 'racoons-oc-policy-life-'));
   try {
     const first = fakeHost();
@@ -561,7 +561,7 @@ test('ISSUE-1192: a durable record survives a remount; a non-tiered mount refuse
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1199: the registered policy handlers return a Promise the host can .then', async () => {
+test('the registered policy handlers return a Promise the host can.then', async () => {
   const host = fakeHost();
   const cleanup = await createOpencodePlugin({
     ...TIERED_MOUNT, journal: record => host.journal.push(record),

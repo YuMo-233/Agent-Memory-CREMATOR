@@ -98,7 +98,7 @@ function cleanup(dir: string): void {
 
 type Line = { kind: string; [field: string]: unknown };
 
-test('ISSUE-377: session/end drains owed appends, then releases the entry', async () => {
+test('session/end drains owed appends, then releases the entry', async () => {
   const lines: Line[] = [];
   const mainWire = createMainWireCapture();
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -144,7 +144,7 @@ test('ISSUE-377: session/end drains owed appends, then releases the entry', asyn
   }
 });
 
-test('ISSUE-377: reopen after end restores the durable baseline; a drained intent is cleared', async () => {
+test('reopen after end restores the durable baseline; a drained intent is cleared', async () => {
   const root = scratch();
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -165,14 +165,14 @@ test('ISSUE-377: reopen after end restores the durable baseline; a drained inten
 
     assert.equal(recordCount(session, 'rec-377-2'), 1, 'the graceful end flushed the owed record');
     assert.equal(readPendingAppends(target).length, 0,
-      'a full drain clears the durable intent (ISSUE-374)');
+      'a full drain clears the durable intent');
     assert.equal(mount.sessions.has(session.id), false, 'the entry released');
 
     const reopened = await mount.sessionFor(session.id, session);
     assert.notEqual(reopened, entry, 'the reopen built a fresh entry');
     assert.equal(reopened.pruneRounds, 2, 'the round baseline came back from the round file');
     assert.equal(reopened.pruneTrigger.snapshot().lastFireUsage, 1000,
-      'the latch baseline came back (ISSUE-336)');
+      'the latch baseline came back');
     assert.ok(reopened.persistPendingAppends !== undefined,
       'the durable target was restored for the reopened entry');
   } finally {
@@ -181,7 +181,7 @@ test('ISSUE-377: reopen after end restores the durable baseline; a drained inten
   }
 });
 
-test('ISSUE-377: a failed flush still releases; the durable intent replays on reopen', async () => {
+test('a failed flush still releases; the durable intent replays on reopen', async () => {
   const root = scratch();
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -210,7 +210,7 @@ test('ISSUE-377: a failed flush still releases; the durable intent replays on re
       'the failed flush is journalled');
     assert.equal(recordCount(session, 'rec-377-3'), 0, 'the host holds no record yet');
     assert.equal(readPendingAppends(target).length, 1,
-      'the durable intent survived the failed flush (ISSUE-374)');
+      'the durable intent survived the failed flush');
 
     session.refuseRecords = false;
     await mount.runStep(session, { turn: 1, step: 2 });
@@ -224,7 +224,7 @@ test('ISSUE-377: a failed flush still releases; the durable intent replays on re
   }
 });
 
-test('ISSUE-893: a live teardown reason flushes, clears the typed request, releases', async () => {
+test('a live teardown reason flushes, clears the typed request, releases', async () => {
   const root = scratch();
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -267,7 +267,7 @@ test('ISSUE-893: a live teardown reason flushes, clears the typed request, relea
   }
 });
 
-test('ISSUE-893: session/disposed evicts an id that only the store held', async () => {
+test('session/disposed evicts an id that only the store held', async () => {
   const root = scratch();
   const lines: Line[] = [];
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -302,7 +302,7 @@ test('ISSUE-893: session/disposed evicts an id that only the store held', async 
   }
 });
 
-test('ISSUE-1127: a peer mount\'s pass leaves the typed request it did not write', async () => {
+test('a peer mount\'s pass leaves the typed request it did not write', async () => {
   const root = scratch();
   const id = 'session-1127-pass';
   const peerLines: Line[] = [];
@@ -353,7 +353,7 @@ test('ISSUE-1127: a peer mount\'s pass leaves the typed request it did not write
   }
 });
 
-test('ISSUE-1127: a true ending leaves a peer mount\'s typed request', async () => {
+test('a true ending leaves a peer mount\'s typed request', async () => {
   const root = scratch();
   const id = 'session-1127-end';
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -390,7 +390,7 @@ test('ISSUE-1127: a true ending leaves a peer mount\'s typed request', async () 
   }
 });
 
-test('ISSUE-1127: a tokenless legacy record clears on the pass that captured it', async () => {
+test('a tokenless legacy record clears on the pass that captured it', async () => {
   const root = scratch();
   const id = 'session-1127-legacy';
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -398,7 +398,7 @@ test('ISSUE-1127: a tokenless legacy record clears on the pass that captured it'
   try {
     const target = resolveSessionStorage(root, id);
     assert.equal(writeTypedPruneRequest(target, { seq: 7 }, () => {}, id), true,
-      'a pre-1037 record carries no token');
+      'an older record carries no token');
     const session = fakeSession(id);
     assert.notEqual(await mount.runPrune(session), null, 'the pass ran');
     assert.equal(readTypedPruneRequest(target), null,
@@ -409,7 +409,7 @@ test('ISSUE-1127: a tokenless legacy record clears on the pass that captured it'
   }
 });
 
-test('ISSUE-1142: a true ending clears a typed request a previous process wrote', async () => {
+test('a true ending clears a typed request a previous process wrote', async () => {
   const root = scratch();
   const id = 'sess-typed-pre';
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -442,7 +442,7 @@ test('ISSUE-1142: a true ending clears a typed request a previous process wrote'
   }
 });
 
-test('ISSUE-1154: a true ending on an id this mount never opened leaves a live peer\'s request', async () => {
+test('a true ending on an id this mount never opened leaves a live peer\'s request', async () => {
   const root = scratch();
   const id = 'session-1154-unopened';
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -471,7 +471,7 @@ test('ISSUE-1154: a true ending on an id this mount never opened leaves a live p
   }
 });
 
-test('ISSUE-1155: a peer spelling the root with a trailing separator still owns its request', async () => {
+test('a peer spelling the root with a trailing separator still owns its request', async () => {
   const root = scratch();
   const id = 'session-1155-root-spelling';
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -499,7 +499,7 @@ test('ISSUE-1155: a peer spelling the root with a trailing separator still owns 
   }
 });
 
-test('ISSUE-1156: a true ending on an opened id clears a closed writer\'s record', async () => {
+test('a true ending on an opened id clears a closed writer\'s record', async () => {
   const root = scratch();
   const id = 'session-1156-closed-writer';
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -543,7 +543,7 @@ test('ISSUE-1156: a true ending on an opened id clears a closed writer\'s record
   }
 });
 
-test('ISSUE-1157: a rootless durable mount still owns its captured request', async () => {
+test('a rootless durable mount still owns its captured request', async () => {
   const dir = scratch();
   const id = 'session-1157-rootless';
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
@@ -569,7 +569,7 @@ test('ISSUE-1157: a rootless durable mount still owns its captured request', asy
   }
 });
 
-test('ISSUE-1158: a rootless plan and the rooted mount over its session directory are peers', async () => {
+test('a rootless plan and the rooted mount over its session directory are peers', async () => {
   const root = scratch();
   const id = 'session-1158-rooted-rootless';
   const target = resolveSessionStorage(root, id);
@@ -644,7 +644,7 @@ function seedReadTurns(session: FakeSession): void {
   }
 }
 
-test('ISSUE-1159: a refused pass-start clear is retried before the record replays', async () => {
+test('a refused pass-start clear is retried before the record replays', async () => {
   const root = scratch();
   const id = 'session-1159-consume';
   const llm = keepAllLlm();
@@ -705,7 +705,7 @@ test('ISSUE-1159: a refused pass-start clear is retried before the record replay
   }
 });
 
-test('ISSUE-1159: a refused true-ending clear is retried before the record replays', async () => {
+test('a refused true-ending clear is retried before the record replays', async () => {
   const root = scratch();
   const id = 'session-1159-ending';
   const llm = keepAllLlm();
@@ -762,7 +762,7 @@ test('ISSUE-1159: a refused true-ending clear is retried before the record repla
   }
 });
 
-test('ISSUE-1158: rootless plans spelling one session directory differently are peers', async () => {
+test('rootless plans spelling one session directory differently are peers', async () => {
   const dir = scratch();
   const id = 'session-1158-rootless-spelling';
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
@@ -810,7 +810,7 @@ test('ISSUE-1158: rootless plans spelling one session directory differently are 
   }
 });
 
-test('ISSUE-1160: a true ending leaves a record a live mount wrote for another session', async () => {
+test('a true ending leaves a record a live mount wrote for another session', async () => {
   const dir = scratch();
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -845,7 +845,7 @@ test('ISSUE-1160: a true ending leaves a record a live mount wrote for another s
   }
 });
 
-test('ISSUE-1160: the rooted mount leaves the rootless plan\'s record for another session', async () => {
+test('the rooted mount leaves the rootless plan\'s record for another session', async () => {
   const root = scratch();
   const target = resolveSessionStorage(root, 'session-a');
   const plan = { databasePath: target.databasePath, blobRoot: target.blobRoot };
@@ -871,7 +871,7 @@ test('ISSUE-1160: the rooted mount leaves the rootless plan\'s record for anothe
   }
 });
 
-test('ISSUE-1160: a record naming the ending session and a legacy record still clear', async () => {
+test('a record naming the ending session and a legacy record still clear', async () => {
   const dir = scratch();
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
   const mountA = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -885,7 +885,7 @@ test('ISSUE-1160: a record naming the ending session and a legacy record still c
       'the ending cleared the record naming its own session');
 
     assert.equal(writeTypedPruneRequest(plan, { seq: 9 }, () => {}, 'session-a'), true,
-      'a pre-1074 record carries no owner');
+      'an older record carries no owner');
     await mountA.endSession(fakeSession('session-a'), 'session/disposed');
     assert.equal(readTypedPruneRequest(plan), null,
       'the owner fallback clears the legacy record as today');
@@ -895,7 +895,7 @@ test('ISSUE-1160: a record naming the ending session and a legacy record still c
   }
 });
 
-test('ISSUE-1161: a true ending leaves the ending mount\'s capture under another id', async () => {
+test('a true ending leaves the ending mount\'s capture under another id', async () => {
   const dir = scratch();
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
   const mount = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -921,7 +921,7 @@ test('ISSUE-1161: a true ending leaves the ending mount\'s capture under another
   }
 });
 
-test('ISSUE-1161: a true ending leaves a replay capture keyed by the opening id', async () => {
+test('a true ending leaves a replay capture keyed by the opening id', async () => {
   const dir = scratch();
   const plan = { databasePath: join(dir, 'ledger.sqlite'), blobRoot: join(dir, 'blobs') };
   const mountC = createRacoonsMount({ config: resolvePluginConfig({}),
@@ -983,7 +983,7 @@ test('ISSUE-1161: a true ending leaves a replay capture keyed by the opening id'
   }
 });
 
-test('ISSUE-1162: a refused true-ending clear of an uncaptured record is retried at close', async () => {
+test('a refused true-ending clear of an uncaptured record is retried at close', async () => {
   const root = scratch();
   const id = 'session-1162-uncaptured';
   const llm = keepAllLlm();
@@ -1045,7 +1045,7 @@ test('ISSUE-1162: a refused true-ending clear of an uncaptured record is retried
     'a previous process left a durable typed request');
     await control.endSession(fakeSession(controlId), 'agent/disposed');
     assert.equal(readTypedPruneRequest(controlTarget), null,
-      'the writable ending cleared the uncaptured record (ISSUE-1142)');
+      'the writable ending cleared the uncaptured record');
   } finally {
     await control.close();
     cleanup(controlRoot);
@@ -1053,7 +1053,7 @@ test('ISSUE-1162: a refused true-ending clear of an uncaptured record is retried
   }
 });
 
-test('ISSUE-1163: a refused second request does not shadow the served record\'s owed clear', async () => {
+test('a refused second request does not shadow the served record\'s owed clear', async () => {
   const root = scratch();
   const id = 'session-1163-shadow';
   const llm = keepAllLlm();
@@ -1145,7 +1145,7 @@ test('ISSUE-1163: a refused second request does not shadow the served record\'s 
 
     await control.close();
     const kept = readTypedPruneRequest(controlTarget);
-    assert.notEqual(kept, null, 'the unserved queued request survived the close (ISSUE-947)');
+    assert.notEqual(kept, null, 'the unserved queued request survived the close');
     assert.equal(kept?.token, queued?.token, 'with its own token');
   } finally {
     await control.close();
@@ -1164,7 +1164,7 @@ test('ISSUE-1163: a refused second request does not shadow the served record\'s 
   }
 });
 
-test('ISSUE-1164: a reopen after a refused true-ending clear does not replay the condemned record', async () => {
+test('a reopen after a refused true-ending clear does not replay the condemned record', async () => {
   const root = scratch();
   const id = 'session-1164-reopen';
   const llm = keepAllLlm();
@@ -1266,7 +1266,7 @@ test('ISSUE-1164: a reopen after a refused true-ending clear does not replay the
   }
 });
 
-test('ISSUE-1165: a refused read at the owed-clear retry keeps the debt', async (t) => {
+test('a refused read at the owed-clear retry keeps the debt', async (t) => {
   const root = scratch();
   const id = 'session-1165-read';
   const lines: Line[] = [];
@@ -1360,7 +1360,7 @@ test('ISSUE-1165: a refused read at the owed-clear retry keeps the debt', async 
   }
 });
 
-test('ISSUE-1166: a refused pass-start read keeps the served record owed', async (t) => {
+test('a refused pass-start read keeps the served record owed', async (t) => {
   const root = scratch();
   const id = 'session-1166-consume';
   const llm = keepAllLlm();
@@ -1464,7 +1464,7 @@ test('ISSUE-1166: a refused pass-start read keeps the served record owed', async
   }
 });
 
-test('ISSUE-1166: a refused true-ending read keeps the dead session\'s record owed', async (t) => {
+test('a refused true-ending read keeps the dead session\'s record owed', async (t) => {
   const root = scratch();
   const id = 'session-1166-ending';
   const lines: Line[] = [];

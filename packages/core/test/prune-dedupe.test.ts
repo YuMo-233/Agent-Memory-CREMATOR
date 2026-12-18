@@ -274,7 +274,7 @@ test("a write to the same path between the reads splits two states; another path
   ]);
 });
 
-test("invisible mutations between the reads withhold the burn (ISSUE-330)", () => {
+test("invisible mutations between the reads withhold the burn", () => {
   eachRow([
     ["a shell result between the reads may have changed the file: nothing is planned", row => {
       const nodes = [
@@ -422,7 +422,7 @@ test("class 1 plans a whole-result removal only for an exact echo of the request
   ]);
 });
 
-test("a stale unit whose source no longer matches the node plans no call-echo removal (ISSUE-337)", () => {
+test("a stale unit whose source no longer matches the node plans no call-echo removal", () => {
   eachRow([
     ["a unit with a mismatched source sha256 is refused, never removed from wrong bytes", row => {
       const nodes = echoPair();
@@ -495,7 +495,7 @@ test("the planner is pure, and every switch off plans nothing with a zero count 
 });
 
 
-test("the answered set reads the array's current content, not a cached identity (ISSUE-382)", () => {
+test("the answered set reads the array's current content, not a cached identity", () => {
   eachRow([
     ["a result appended to the SAME array after a call answers the window's call", row => {
       const nodes: TranscriptNode[] = [

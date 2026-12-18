@@ -225,7 +225,7 @@ function requestLog(fetchCalls: string[]): string[] {
   return fetchCalls;
 }
 
-test('ISSUE-1274: the page prints the tier sentence with the percent and the count', async (t) => {
+test('the page prints the tier sentence with the percent and the count', async (t) => {
   const client = loadClient({
     fetch: async () => ({ ok: true, status: 200, json: async () => PAGE_ANSWER }),
   });
@@ -267,7 +267,7 @@ test('ISSUE-1274: the page prints the tier sentence with the percent and the cou
     '增量每 > 60% (240k)时触发 T1 自动焚化', 'the ticket reads as one sentence on screen');
 });
 
-test('ISSUE-1274: a page save inside the reset window drops the reset', async (t) => {
+test('a page save inside the reset window drops the reset', async (t) => {
   const calls: string[] = [];
   const client = loadClient({
     fetch: async (url, init) => {
@@ -338,7 +338,7 @@ const PARENT_VIEW = {
   modelKey: 'p/m',
 };
 
-test('ISSUE-1375: a subagent with the override on shows the parent bar and cannot move it',
+test('a subagent with the override on shows the parent bar and cannot move it',
   async (t) => {
     const client = loadClient({
       seeds: [null, true, { left: 8, bottom: 8 }, false, false, null, null, '', null, 0],
@@ -379,7 +379,7 @@ const INHERIT_VIEW = {
   modelKey: 'p/m',
 };
 
-test('ISSUE-1375: the override on shows every parent tier and no stored text',
+test('the override on shows every parent tier and no stored text',
   { timeout: 5000 }, async (t) => {
     const client = loadClient({
       seeds: [null, true, { left: 8, bottom: 8 }, false, false, null, null, '', null, 0],
@@ -402,7 +402,7 @@ test('ISSUE-1375: the override on shows every parent tier and no stored text',
     assert.doesNotMatch(textOf(tree), /stored/iu,
       'no tier row prints a stored reading from the child\'s file');
   });
-test('ISSUE-1274: a popover save inside the page reset window drops the reset', async (t) => {
+test('a popover save inside the page reset window drops the reset', async (t) => {
   const calls: string[] = [];
   const client = loadClient({
     seeds: seedDock(),
@@ -473,7 +473,7 @@ test('ISSUE-1274: a popover save inside the page reset window drops the reset', 
 });
 
 
-test('ISSUE-1274: a page reset with no save inside its window still runs', async (t) => {
+test('a page reset with no save inside its window still runs', async (t) => {
   const calls: string[] = [];
   const client = loadClient({
     fetch: async (url, init) => {
@@ -495,7 +495,7 @@ test('ISSUE-1274: a page reset with no save inside its window still runs', async
     'the reset runs at the end of its window');
 });
 
-test('ISSUE-1274: the popover save item stays clickable while the page reset waits', async (t) => {
+test('the popover save item stays clickable while the page reset waits', async (t) => {
   const client = loadClient({
     seeds: seedDock(),
     fetch: async () => ({ ok: true, status: 200, json: async () => ({ ...POLICY_VIEW }) }),

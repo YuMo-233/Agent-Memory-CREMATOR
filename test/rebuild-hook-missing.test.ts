@@ -33,7 +33,7 @@ const verdictOf = (unitId: string): RebuildPendingVerdict => ({
   digest: sha256Sync(toBytes(`reasoning ${unitId}`)),
 });
 
-test('rebuild-hook-missing: one silent step raises the line once per pass round (ISSUE-694, ISSUE-858 spend)', async () => {
+test('rebuild-hook-missing: one silent step raises the line once per pass round', async () => {
   const tree = installedDshTree();
   const load = (path: string): Promise<unknown> =>
     import(pathToFileURL(join(tree.packages, path)).href);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { runSuite, test } from './support/cases.mjs';
 import type { DshMountContext } from '../src/plugin.js';
 import { createRacoonsMount, createRacoonsPlugin, resolvePluginConfig } from '../src/plugin.js';
@@ -117,7 +117,7 @@ const ROWS: readonly Row[] = [
     assert.equal(defaultStorageRoot({ DSH_HOME: '.dsh-alt' }, home),
       join(home, '.dsh-alt', 'storages', 'cremator-v2'),
       at('a relative DSH_HOME is read under the home directory'));
-    const driveDshHome = 'C:/dsh-home';
+    const driveDshHome = win32.join('C:', 'dsh-home');
     assert.equal(defaultStorageRoot({ DSH_HOME: driveDshHome }, home),
       process.platform === 'win32'
         ? join(driveDshHome, 'storages', 'cremator-v2')
@@ -129,7 +129,7 @@ const ROWS: readonly Row[] = [
   { name: 'relative-or-lone-value-is-refused', run(at) {
     assert.throws(() => resolveStorage(undefined, 'relative/root'),
       storageCode('relative-root'), at('a relative durable root is refused'));
-    assert.throws(() => resolveStorage({ databasePath: 'ledger.sqlite', blobRoot: 'C:/b' }),
+    assert.throws(() => resolveStorage({ databasePath: 'ledger.sqlite', blobRoot: join(tmpdir(), 'b') }),
       (error: unknown) => error instanceof RacoonsStorageError
         && error.code === 'explicit-storage-paths' && error.path === 'ledger.sqlite',
       at('a lone relative databasePath is refused and named'));

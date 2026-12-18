@@ -150,7 +150,7 @@ const EVIDENCE_ROWS: readonly EvidenceRow[] = [
   },
 ];
 
-test("forgetting the first member keeps the episode id and blocks a duplicate seal (ISSUE-335)", () => {
+test("forgetting the first member keeps the episode id and blocks a duplicate seal", () => {
   const tracker = new EpisodeTracker({ noNewPathSteps: 3 });
   const a1 = result("a1", "alpha", 1, [path("a.ts")]);
   const a2 = result("a2", "alpha", 2, [path("a.ts")]);
@@ -176,7 +176,7 @@ test("forgetting the first member keeps the episode id and blocks a duplicate se
     "the re-keyed episode bypassed the seal duplicate-check and re-sealed");
 });
 
-test("a late hit reconciles into the sealed episode; no false negative fact (ISSUE-329)", () => {
+test("a late hit reconciles into the sealed episode; no false negative fact", () => {
   const tracker = new EpisodeTracker({ noNewPathSteps: 3 });
   const miss = result("m1", "alpha", 1, [path("a.ts")]);
   const closed = episodeAt(tracker.detect(input([miss], 4, 1)));
@@ -207,7 +207,7 @@ test("a late hit reconciles into the sealed episode; no false negative fact (ISS
   })), null, "the committed seal was re-asserted after the late hit");
 });
 
-test("a path observed unknown then missed is a miss in the closed episode (ISSUE-1326)", () => {
+test("a path observed unknown then missed is a miss in the closed episode", () => {
   const closed = episodeAt(new EpisodeTracker({ noNewPathSteps: null }).detect(input([
     result("u1", "alpha", 1, [path("file.ts", "unknown")]),
     result("m1", "alpha", 2, [path("file.ts")]),

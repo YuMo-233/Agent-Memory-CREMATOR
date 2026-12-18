@@ -136,7 +136,7 @@ test('a host without a webserver registrar is a silent null, not a throw', () =>
   assert.equal(registerCrematedRoute({ register() { throw new Error('duplicate route'); } }, mountWith([])), null);
 });
 
-test('ISSUE-974: a throwing register for the counter route is named once; no web server stays silent', () => {
+test('a throwing register for the counter route is named once; no web server stays silent', () => {
   const mount = mountWith([]);
   const warnings: string[] = [];
   const journaled: Record<string, unknown>[] = [];
@@ -160,7 +160,7 @@ test('ISSUE-974: a throwing register for the counter route is named once; no web
   assert.match(String(journaled[0]?.['reason']), /duplicate route/u);
 });
 
-test('ADR-0107: the counter payload carries the net term beside every raw term', async () => {
+test('the counter payload carries the net term beside every raw term', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-route-cremated-'));
   try {
     const target = resolveSessionStorage(root, SESSION);
@@ -215,7 +215,7 @@ test('ADR-0107: the counter payload carries the net term beside every raw term',
   }
 });
 
-test('ISSUE-1170: a route with no round doc answers known zero sums and no-store', async () => {
+test('a route with no round doc answers known zero sums and no-store', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-route-no-round-'));
   try {
     const zero = { shadowed: 0, replacement: 0, superseded: 0, removals: 0 };
@@ -240,7 +240,7 @@ test('ISSUE-1170: a route with no round doc answers known zero sums and no-store
   }
 });
 
-test('ADR-0107: a missing generated figure makes the net partial, never gross', async () => {
+test('a missing generated figure makes the net partial, never gross', async () => {
   const { route } = install(mountWith([
     prepared('a', 512), preparedCounts('b', 24, 8), applied('a'), applied('b'),
   ]));
@@ -258,7 +258,7 @@ test('ADR-0107: a missing generated figure makes the net partial, never gross', 
   });
 });
 
-test('ADR-0107: a malformed or unreadable T2/T3 carrier is partial, never zero', async () => {
+test('a malformed or unreadable T2/T3 carrier is partial, never zero', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-route-partial-'));
   try {
     const target = resolveSessionStorage(root, SESSION);
@@ -320,7 +320,7 @@ function rebuildPrepared(
 
 const ZERO_TIERS = { shadowed: 0, replacement: 0, superseded: 0, removals: 0 };
 
-test('ADR-0107: a stored rebuild row with a legacy generated 0 shows partial, not gross', async () => {
+test('a stored rebuild row with a legacy generated 0 shows partial, not gross', async () => {
   const { route } = install(mountWith([
     rebuildPrepared('legacy', 900, 0), applied('legacy'),
   ]));
@@ -338,7 +338,7 @@ test('ADR-0107: a stored rebuild row with a legacy generated 0 shows partial, no
   });
 });
 
-test('ADR-0107: a stored rebuild row with exact receipt bytes still nets precisely', async () => {
+test('a stored rebuild row with exact receipt bytes still nets precisely', async () => {
   const { route } = install(mountWith([
     rebuildPrepared('fixed', 536, 72), applied('fixed'),
     preparedCounts('plain', 300, 0), applied('plain'),
@@ -357,7 +357,7 @@ test('ADR-0107: a stored rebuild row with exact receipt bytes still nets precise
   });
 });
 
-test('ADR-0107: a known negative net is a signed result, not unknown', async () => {
+test('a known negative net is a signed result, not unknown', async () => {
   const { route } = install(mountWith([
     rebuildPrepared('deficit', 77, 270), applied('deficit'),
   ]));
@@ -375,7 +375,7 @@ test('ADR-0107: a known negative net is a signed result, not unknown', async () 
   });
 });
 
-test('ADR-0107: a mixed session with one legacy rebuild stays partial and null', async () => {
+test('a mixed session with one legacy rebuild stays partial and null', async () => {
   const { route } = install(mountWith([
     rebuildPrepared('legacy', 900, 0), preparedCounts('plain', 300, 40),
     applied('legacy'), applied('plain'),
@@ -413,7 +413,7 @@ function storedCounterRows(target: ReturnType<typeof resolveSessionStorage>): vo
   } finally { db.close(); }
 }
 
-test('ISSUE-1472: a cold session counter reads its stored ledger after eviction', async () => {
+test('a cold session counter reads its stored ledger after eviction', async () => {
   const root = mkdtempSync(join(tmpdir(), 'cremator-route-cold-'));
   try {
     const target = resolveSessionStorage(root, SESSION);

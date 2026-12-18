@@ -88,18 +88,19 @@ function spawnSetupCli(args: readonly string[]) {
     join(ROOT, 'src', 'setup-cli.ts'), ...args], { encoding: 'utf8' });
 }
 
-test('ADR-0083: the harness home resolves like dsh does', () => {
-  assert.equal(resolveHarnessHome({ DSH_HOME: 'C:/custom/dsh' }, 'C:/Users/x'),
-    resolve('C:/custom/dsh'));
-  assert.equal(resolveHarnessHome({}, 'C:/Users/x'), join('C:/Users/x', '.dsh'));
-  assert.equal(resolveHarnessHome({ DSH_HOME: '   ' }, 'C:/Users/x'), join('C:/Users/x', '.dsh'));
-  assert.equal(resolveHarnessHome({ DSH_HOME: '~/home-dsh' }, 'C:/Users/x'),
-    join('C:/Users/x', 'home-dsh'));
-  assert.equal(resolveHarnessHome({ DSH_HOME: 'relative-dsh' }, 'C:/Users/x'),
+test('the harness home resolves like dsh does', () => {
+  const home = resolve('harness-home');
+  const custom = resolve('custom-dsh');
+  assert.equal(resolveHarnessHome({ DSH_HOME: custom }, home), custom);
+  assert.equal(resolveHarnessHome({}, home), join(home, '.dsh'));
+  assert.equal(resolveHarnessHome({ DSH_HOME: '   ' }, home), join(home, '.dsh'));
+  assert.equal(resolveHarnessHome({ DSH_HOME: '~/home-dsh' }, home),
+    join(home, 'home-dsh'));
+  assert.equal(resolveHarnessHome({ DSH_HOME: 'relative-dsh' }, home),
     resolve('relative-dsh'), 'a relative DSH_HOME resolves against the cwd, as dsh reads it');
 });
 
-test('ADR-0083: a dry run writes nothing and reports the plan', () => {
+test('a dry run writes nothing and reports the plan', () => {
   const home = scratch();
   try {
     const dir = writeProfile(home, 'headless', {
@@ -117,7 +118,7 @@ test('ADR-0083: a dry run writes nothing and reports the plan', () => {
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: the base shape turns the native rows off, backs up once and is idempotent', () => {
+test('the base shape turns the native rows off, backs up once and is idempotent', () => {
   const home = scratch();
   try {
     const dir = writeProfile(home, 'headless', {
@@ -143,7 +144,7 @@ test('ADR-0083: the base shape turns the native rows off, backs up once and is i
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: a dependency-only install inserts the plugin row and the client probe', () => {
+test('a dependency-only install inserts the plugin row and the client probe', () => {
   const home = scratch();
   try {
     const dir = writeProfile(home, 'headless', {
@@ -157,7 +158,7 @@ test('ADR-0083: a dependency-only install inserts the plugin row and the client 
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: rows that already say disabled need no change, and a conflicting row refuses', () => {
+test('rows that already say disabled need no change, and a conflicting row refuses', () => {
   const home = scratch();
   try {
     const satisfied = writeProfile(home, 'done', {
@@ -179,7 +180,7 @@ test('ADR-0083: rows that already say disabled need no change, and a conflicting
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: the web shape reaches inside each preset and keeps the rest of the preset', () => {
+test('the web shape reaches inside each preset and keeps the rest of the preset', () => {
   const home = scratch();
   try {
     installWebBundle(home, BASE_PRESET);
@@ -203,7 +204,7 @@ test('ADR-0083: the web shape reaches inside each preset and keeps the rest of t
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: a web dependency-only install inserts the plugin mount row at the root', () => {
+test('a web dependency-only install inserts the plugin mount row at the root', () => {
   const home = scratch();
   try {
     installWebBundle(home, BASE_PRESET);
@@ -233,7 +234,7 @@ test('ADR-0083: a web dependency-only install inserts the plugin mount row at th
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: a re-run after a dsh update regenerates the preset override', () => {
+test('a re-run after a dsh update regenerates the preset override', () => {
   const home = scratch();
   try {
     const webDir = installWebBundle(home, BASE_PRESET);
@@ -255,7 +256,7 @@ test('ADR-0083: a re-run after a dsh update regenerates the preset override', ()
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: a preset with no native rows is skipped, and a user override refuses', () => {
+test('a preset with no native rows is skipped, and a user override refuses', () => {
   const home = scratch();
   try {
     installWebBundle(home, NO_NATIVE_PRESET, 'minimal.patch.yml');
@@ -275,7 +276,7 @@ test('ADR-0083: a preset with no native rows is skipped, and a user override ref
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: the command refuses, in one sentence, until the package provides the service', () => {
+test('the command refuses, in one sentence, until the package provides the service', () => {
   const home = scratch();
   try {
     const dir = writeProfile(home, 'headless', {
@@ -293,7 +294,7 @@ test('ADR-0083: the command refuses, in one sentence, until the package provides
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: an absent package is refused by name, and credentials are never touched', () => {
+test('an absent package is refused by name, and credentials are never touched', () => {
   const home = scratch();
   try {
     const dir = writeProfile(home, 'headless', { bundles: ['@deepseek-ai/dsh-base'] }, '[]\n');
@@ -307,7 +308,7 @@ test('ADR-0083: an absent package is refused by name, and credentials are never 
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: profiles are discovered under the harness home only', () => {
+test('profiles are discovered under the harness home only', () => {
   const home = scratch();
   try {
     writeProfile(home, 'one', { bundles: ['@deepseek-ai/dsh-base', 'cremator-dsh'] });
@@ -322,7 +323,7 @@ test('ADR-0083: profiles are discovered under the harness home only', () => {
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1138: --dsh-home rejects a following flag as a missing directory', () => {
+test('--dsh-home rejects a following flag as a missing directory', () => {
   const refused = spawnSetupCli(['--dsh-home', '--write']);
   assert.equal(refused.status, 1, 'a dash-led value is a usage error, not a harness home');
   assert.match(refused.stderr, /--dsh-home needs a directory/u);
@@ -338,7 +339,7 @@ test('ISSUE-1138: --dsh-home rejects a following flag as a missing directory', (
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ISSUE-1139: a named profile that is missing or unreadable fails the run', () => {
+test('a named profile that is missing or unreadable fails the run', () => {
   const home = scratch();
   try {
     writeProfile(home, 'broken', { bundles: ['@deepseek-ai/dsh-base', 'cremator-dsh'] });
@@ -366,7 +367,7 @@ test('ISSUE-1139: a named profile that is missing or unreadable fails the run', 
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ADR-0083: an unexpected preset shape is a named refusal, never a guessed edit', () => {
+test('an unexpected preset shape is a named refusal, never a guessed edit', () => {
   assert.equal(buildPresetOverride('[]\n').status, 'error');
   assert.equal(buildPresetOverride('- insert:\n    - id: not-a-preset\n      config: {}\n').status,
     'error');
@@ -375,7 +376,7 @@ test('ADR-0083: an unexpected preset shape is a named refusal, never a guessed e
   assert.equal(edit.status, 'skip');
 });
 
-test('ISSUE-959: every cremator-dsh subpath a setup row names is exported and loads', async () => {
+test('every cremator-dsh subpath a setup row names is exported and loads', async () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
     exports?: Record<string, unknown>;
   };

@@ -94,7 +94,7 @@ function harness(t: CaseContext): Harness {
   };
 }
 
-test('ISSUE-1460: a /cremate reply lost after a started event reports no failure', async (t) => {
+test('a /cremate reply lost after a started event reports no failure', async (t) => {
   const h = harness(t);
   let reject!: (error: Error) => void;
   h.reply(() => new Promise<unknown>((_resolve, rejectCall) => { reject = rejectCall; }));
@@ -114,7 +114,7 @@ test('ISSUE-1460: a /cremate reply lost after a started event reports no failure
   assert.match(outcomes[0]?.message ?? '', /^Cremation asked 2 row\(s\)/u);
 });
 
-test('ISSUE-1460: a /cremate reply lost without a started event reports the failure', async (t) => {
+test('a /cremate reply lost without a started event reports the failure', async (t) => {
   const h = harness(t);
   h.reply(() => Promise.reject(new Error(LOST_REPLY)));
   await h.command().run();
@@ -124,7 +124,7 @@ test('ISSUE-1460: a /cremate reply lost without a started event reports the fail
   assert.equal(failures[0]?.message, `Cremation failed: ${LOST_REPLY}`);
 });
 
-test('ISSUE-1460: a started event from an earlier press does not hide a later failure', async (t) => {
+test('a started event from an earlier press does not hide a later failure', async (t) => {
   const h = harness(t);
   let reject!: (error: Error) => void;
   h.reply(() => new Promise<unknown>((_resolve, rejectCall) => { reject = rejectCall; }));
